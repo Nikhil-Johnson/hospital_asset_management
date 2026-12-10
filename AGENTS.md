@@ -9,9 +9,9 @@ This file is the contract between the database (done) and the React frontend (St
 | Region / engine | ap-southeast-1 / PostgreSQL 17.12 |
 | Frontend env | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (see `.env`) |
 | Schema state | 23 tables, 21 enums, 52 triggers, 66 policies, 1 private bucket |
-| Migrations | `supabase/migrations/001_initial_schema.sql`, `002_seed_data.sql` |
-| Applied versions | `20261210182836` (001), `20261210182931` (002) |
-| Frontend | **Not scaffolded yet.** Stage 2 work. |
+| Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql` |
+| Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004) |
+| Frontend | Scaffolded — React 19 + Vite 8 + TypeScript + Tailwind v4. See §10. |
 
 ---
 
@@ -19,7 +19,7 @@ This file is the contract between the database (done) and the React frontend (St
 
 1. **No hard deletes, ever.** `DELETE` is blocked by a `BEFORE DELETE` trigger on every table, no `DELETE` RLS policy exists, and `DELETE` is revoked from `anon` / `authenticated`. Soft-delete with `UPDATE ... SET is_deleted = true`.
 2. **Every operational row carries `hospital_id`.** `hospitals` itself is the only exception (it is the anchor). Do not insert child rows without it — RLS will reject them.
-3. **`public.users` is not `auth.users`.** `users.auth_user_id` links to `auth.users.id`; it is `NULL` for all 9 seeded users until Stage 2 provisions real auth accounts.
+3. **`public.users` is not `auth.users`.** `users.auth_user_id` links to `auth.users.id`. Stage 2 provisioned matching auth identities for all 9 seeded users (migration 003) and linked them; they share the demo password documented in §10. New self-signups still need an admin-provisioned `public.users` row.
 4. **`permanent_asset_code` is immutable.** Never change it on transfer, relocation, or re-categorisation. Transfers update `current_department_id` / `current_location_id` only.
 5. **PM schedules and spare stock are trigger-owned.** Do not insert `pm_schedules` when creating an asset (the trigger does it), and never write `spares_inventory.current_stock` directly — insert into `spare_transactions`.
 6. **`audit_logs` is append-only.** No client INSERT/UPDATE/DELETE policies; rows are written by SECURITY DEFINER triggers only.
@@ -245,6 +245,7 @@ notifications_alerts      notification_id, hospital_id, recipient_user_id,
 
 ## 5. RLS & auth model
 
+- **Table privileges (migration 004):** `authenticated` has `SELECT, INSERT, UPDATE` on all 23 tables; `DELETE` stays revoked. `anon` has no table privileges at all (only the `/auth/v1` endpoints). `TRUNCATE/REFERENCES/TRIGGER` were revoked from both roles — `TRUNCATE` bypasses RLS *and* row triggers, so it must never be reachable from the API roles. RLS policies alone are not enough: PostgreSQL checks GRANTs first.
 - RLS enabled on all 23 tables. No `DELETE` policy anywhere.
 - Phase-1 policies (20 tables): `hospital_scope_select`, `hospital_scope_insert`, `hospital_scope_update`, `TO authenticated`, scoped by `hospital_id = app_current_hospital_id()`. SELECT/UPDATE also require `NOT is_deleted` (soft-deleted rows disappear from the app).
 - `audit_logs`: SELECT only.
@@ -263,7 +264,7 @@ SET search_path = public, pg_temp AS $$
 $$;
 ```
 
-To use it from the frontend, `public.users.auth_user_id` must be populated. Seeded users have `NULL` until auth accounts are created and linked (match on email, then update `auth_user_id`).
+To use the user-scoped version from the frontend, `public.users.auth_user_id` must be populated — it now is for all 9 seeded accounts plus any self-signup the auth context links. Stage 2 deliberately keeps the code-based body so the login-time auto-link can still read/update the unlinked `users` row; swapping first would deadlock (no `auth.uid()` → no hospital → no SELECT/UPDATE policy). Swap in Stage 3 once provisioning is admin-only.
 
 ---
 
@@ -296,7 +297,7 @@ Private bucket ⇒ use signed URLs (`createSignedUrl`) for PDFs/certificates.
 
 **Locations:** Cardiology Wing / CCU, Neurology Wing / Neuro ICU, Diagnostics Block / CT & Ultrasound Suite, Service Block / BME Workshop.
 
-**Users (9)** — all `auth_user_id = NULL`, passwordless until Stage 2. Login identity = email.
+**Users (9)** — all linked to `auth.users` (migration 003), shared demo password `Bmamms#2026` (Phase 1 only). Login identity = email.
 
 | Role | Email | Name | Department | user_id |
 |---|---|---|---|---|
@@ -392,3 +393,183 @@ supabase/migrations/003_<change>.sql
 ```
 
 Apply with the Supabase MCP `apply_migration` tool, then update this file and the seed reference. Use `execute_sql` for read-only queries; `apply_migration` for DDL.
+
+---
+
+## 10. Stage 2 frontend architecture
+
+**Status:** Stage 2 complete — scaffold, Supabase client + generated types, 9-role auth/RBAC, shared shell and live dashboard. Module pages are stubs by design.
+
+| Item | Value |
+|---|---|
+| Stack | React 19.3 · Vite 8.4 · TypeScript 5.9 (strict) · Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config.js`) |
+| Router | `react-router-dom` 7 (declarative `<Routes>`) |
+| Supabase | `@supabase/supabase-js` 2.120 — publishable key only, **no service-role key in the browser** |
+| Installed, unused until later stages | `recharts`, `qrcode.react`, `jspdf`, `xlsx` (SheetJS 0.20.3 CDN tarball) |
+| Scripts | `npm run dev` · `npm run build` (`tsc -b && vite build`) · `npm run typecheck` · `npm run preview` · `npm run types` |
+
+### 10.1 Folder structure
+
+```
+D:\Hosptal_Asset_Management_System
+├── index.html
+├── package.json
+├── vite.config.ts                 # react + tailwind plugins, alias "@" → ./src
+├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
+├── .env                           # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
+├── .env.example                   # adds VITE_ENABLE_DEMO_LOGIN
+├── supabase/migrations/           # 001 … 004
+└── src/
+    ├── main.tsx                   # StrictMode → BrowserRouter → AuthProvider → App
+    ├── App.tsx                    # every route + guards
+    ├── index.css                  # Tailwind v4 @theme tokens (clinical palette)
+    ├── vite-env.d.ts
+    ├── config/navigation.ts       # SINGLE SOURCE OF TRUTH: routes + role matrix + labels
+    ├── context/AuthContext.tsx    # session, public.users profile, link-on-login, demo login
+    ├── components/
+    │   ├── auth/ProtectedRoute.tsx    # ProtectedRoute + RequireModule
+    │   ├── layout/AppShell.tsx        # sidebar + topbar + Outlet + footer
+    │   ├── layout/Sidebar.tsx         # role-filtered nav, user card, logout
+    │   ├── layout/Topbar.tsx          # hospital header, search placeholder, quick action
+    │   ├── layout/NotificationBell.tsx
+    │   └── ui/{Card,Badge,StatCard,Feedback}.tsx
+    ├── hooks/
+    │   ├── useDashboardStats.ts   # phase-1 KPI counts, dept scoping
+    │   └── useNotifications.ts    # alerts by user OR role, mark-all-read
+    ├── lib/
+    │   ├── supabase.ts            # ← import { supabase } from "@/lib/supabase"
+    │   ├── env.ts                 # fails fast on missing VITE_ vars
+    │   ├── constants.ts           # hospital name/code, demo password, dept-scoped roles
+    │   ├── demoAccounts.ts        # 9 seeded accounts for the login panel
+    │   └── format.ts              # dates, relative time, initials
+    ├── pages/
+    │   ├── Login.tsx              # email/password + sign-up + one-click role tester
+    │   ├── Dashboard.tsx          # live KPI cards
+    │   ├── StubPage.tsx           # "Ready for Stage 3/4/5" placeholders
+    │   ├── NotAuthorized.tsx      # UI 403 for role-gated routes
+    │   └── NotFound.tsx
+    └── types/
+        ├── database.ts            # generated, do not hand-edit
+        └── bmamms.ts              # Row/Insert aliases for all 23 tables + all 21 enums
+```
+
+### 10.2 Routes
+
+| Path | Component | Allowed roles |
+|---|---|---|
+| `/login` | `Login` | public |
+| `/` | redirect → `/dashboard` | authenticated |
+| `/dashboard` | `Dashboard` (live) | all 9 |
+| `/assets` | stub · Stage 3 | all 9 |
+| `/masters` | stub · Stage 3 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, PURCHASE_DEPT |
+| `/procurement` | stub · Stage 3 | SUPER_ADMIN, HOSPITAL_ADMIN, DEPT_HOD, DEPT_USER, PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/transfers` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD |
+| `/pm` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, TECHNICIAN |
+| `/tickets` | stub · Stage 4 | all except PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/calibration` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN |
+| `/spares` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN, PURCHASE_DEPT |
+| `/utilization` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, DEPT_USER, TECHNICIAN |
+| `/reports` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/settings` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN |
+| `*` | `NotFound` | public |
+
+`+ Create Service Call` (topbar, links to `/tickets?new=1`) is shown to every role except PURCHASE_DEPT and ACCOUNTS_ADMIN. A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
+
+### 10.3 `useAuth()` contract
+
+```ts
+type AuthStatus = "loading" | "unauthenticated" | "authenticated" | "profile_missing";
+type AuthResult = { ok: boolean; message?: string; needsConfirmation?: boolean };
+
+type AuthContextValue = {
+  status: AuthStatus;
+  session: Session | null;
+  authUser: AuthUser | null;          // Supabase auth user
+  appUser: UserRow | null;            // public.users row (role, hospital_id, department_id)
+  role: UserRole | null;
+  hospitalId: string | null;
+  departmentId: string | null;
+  hospitalName: string;               // "Govt. Medical College Hospital"
+  hospitalCode: string;               // "GMCH-01"
+  demoLoginEnabled: boolean;
+  notice: string | null;
+  signInWithPassword(email: string, password: string): Promise<AuthResult>;
+  signUpWithPassword(email: string, password: string, fullName?: string): Promise<AuthResult>;
+  signInAsDemoRole(email: string): Promise<AuthResult>;
+  signOut(): Promise<void>;
+  refreshAppUser(): Promise<void>;
+  hasRole(...roles: UserRole[]): boolean;
+  canAccess(navKey: NavKey): boolean;
+};
+```
+
+Behaviour:
+1. `getSession()` + `onAuthStateChange` (deferred via `setTimeout(0)` so Supabase's auth lock is released).
+2. On a session, `SELECT * FROM public.users WHERE email = <auth email>`.
+   - `auth_user_id IS NULL` → `UPDATE users SET auth_user_id = auth.uid()` (allowed by the existing scope policy).
+   - already linked to this uid → proceed.
+   - linked to a different uid → sign out with an explicit message.
+   - no row → `status = "profile_missing"` screen.
+3. Sign-up creates the auth user only. If no `public.users` row exists, the user sees "no profile — contact an admin" and is signed out. Email confirmation may be enabled in the project; seeded accounts are pre-confirmed so the role tester never hits it.
+4. Demo login = `signOut({ scope: "local" })` → `signInWithPassword(email, DEMO_PASSWORD)`.
+
+### 10.4 Seeded login accounts (Quick Role Login panel)
+
+Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, shipped in the bundle).
+
+| Role | Email | Department |
+|---|---|---|
+| `SUPER_ADMIN` | `super.admin@gmch.example.org` | BME |
+| `HOSPITAL_ADMIN` | `hospital.admin@gmch.example.org` | BME |
+| `BME_ENGINEER` | `bme.engineer@gmch.example.org` | BME |
+| `BME_STAFF` | `bme.staff@gmch.example.org` | BME |
+| `DEPT_HOD` | `car.hod@gmch.example.org` | CAR |
+| `DEPT_USER` | `car.user@gmch.example.org` | CAR |
+| `TECHNICIAN` | `biomed.tech@gmch.example.org` | BME |
+| `PURCHASE_DEPT` | `purchase.officer@gmch.example.org` | BME |
+| `ACCOUNTS_ADMIN` | `accounts.officer@gmch.example.org` | BME |
+
+`VITE_ENABLE_DEMO_LOGIN=false` hides the panel (panel is visible when unset). Before any real deployment: rotate/disable these accounts.
+
+### 10.5 Dashboard data & scoping
+
+`useDashboardStats(appUser)` issues `count: "exact", head: true` queries:
+
+| Card | Table | Filter |
+|---|---|---|
+| Assets tracked | `assets` | `operational_status = ACTIVE`, plus `UNDER_MAINTENANCE`/`EXTERNAL_SERVICE` and total |
+| Open service calls | `breakdown_tickets` | `status NOT IN (RESOLVED, CLOSED)`, `priority = CRITICAL` |
+| Indents awaiting approval | `equipment_indents` | `status IN (PENDING_HOD, PENDING_PRINCIPAL)` |
+| PM due in 30 days | `pm_schedules` | `status = SCHEDULED` and `scheduled_date <= today+30`; `OVERDUE` count |
+| Low-stock spares | `spares_inventory` | `current_stock <= reorder_level` (**column compare done client-side** — PostgREST cannot compare two columns) |
+
+- Department-scoped for `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN`; hospital-wide for the other six.
+- `pm_schedules` and `spares_inventory` have no `department_id` → the hook first resolves the department's `asset_id[]` and filters with `IN (...)`. An empty asset list short-circuits to 0.
+- `TECHNICIAN` is also matched via `assigned_to = user_id` on tickets (the seeded technician is in BME, which owns no assets — department-only scoping would show zeros).
+- `notifications_alerts` is queried as `recipient_user_id = uid OR recipient_role = role`, which is what surfaces the seeded `SP-VENT-FILTER` low-stock alert to `BME_ENGINEER` and the admins.
+
+### 10.6 Auth/RLS notes that matter for Stage 3
+
+- **Migration 003** created 9 confirmed `auth.users` + `auth.identities` rows (bcrypt via `extensions.crypt`) and linked `public.users.auth_user_id`. Idempotent; only touches unlinked users. `confirmed_at` is a **generated column** — insert `email_confirmed_at` only.
+- **Migration 004** granted `SELECT/INSERT/UPDATE` to `authenticated` on all 23 tables (Stage 1 had revoked `DELETE` but never granted the rest, so every REST call returned `42501 permission denied`). It also revoked `TRUNCATE/REFERENCES/TRIGGER` from `anon`/`authenticated` and left `anon` with no table privileges.
+- `app_current_hospital_id()` is still the **code-based GMCH-01** body, so RLS is hospital-scoped: a DEPT_HOD can still read other departments via direct API calls. Role gating is UI-level until the Stage 3 function swap (see §5).
+- `audit_logs` and `spare_transactions` remain read-only from the client by policy; the client never writes audit rows.
+- Types are generated, not hand-written: `npx supabase gen types typescript --project-id kyqhxivgcewsnzsklexi > src/types/database.ts` (needs a Supabase access token) or MCP `generate_typescript_types`.
+
+### 10.7 Adding a Stage 3 module
+
+1. Add the page under `src/pages/<module>/`.
+2. In `src/config/navigation.ts`, set that item's `stage` and keep the path unchanged (routes are generated from `NAV_ITEMS`).
+3. In `src/App.tsx`, replace the `StubPage` element for that route with the new page — the guard, sidebar entry and active states come for free.
+4. Use `RowOf<"table">` / `InsertOf<"table">` from `src/types/bmamms.ts` and `supabase` from `src/lib/supabase.ts`.
+5. Never insert `pm_schedules` for a new asset, never write `spares_inventory.current_stock`, and soft-delete with `UPDATE ... is_deleted = true`.
+
+### 10.8 Verification
+
+```bash
+npm run typecheck   # tsc -b --noEmit
+npm run build       # tsc -b && vite build → dist/
+npm run dev         # http://localhost:5173
+```
+
+Smoke-tested against the live project: password grant for all 9 accounts, `assets` (6 rows), `pm_schedules` (39 due ≤30d), `spares_inventory` (1 low stock), `notifications_alerts` (1 role-targeted alert), and CAR-scoped assets (2) as `car.hod@gmch.example.org`.
