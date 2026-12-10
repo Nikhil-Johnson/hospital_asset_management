@@ -139,8 +139,8 @@ export function Dashboard() {
 
         <Card>
           <CardHeader
-            title="Stage 2 is live"
-            description="Scaffold, Supabase client, auth/RBAC and the shell are complete."
+            title="Stage 3 is live"
+            description="Master catalogue & vendors, the indent → PO → payment chain, and the central asset registry with QR labels."
             action={
               <Badge tone="success">
                 <BadgeCheck className="size-3" aria-hidden="true" />
@@ -151,7 +151,7 @@ export function Dashboard() {
           <CardBody>
             <ol className="space-y-3 text-sm">
               {[
-                { stage: "Stage 3", text: "Asset registry, master catalogue & vendors, indents and procurement" },
+                { stage: "Stage 3", text: "Catalogues, indents, PO uploads, payments, asset registration & bulk import" },
                 { stage: "Stage 4", text: "PM, breakdown calls, calibration, spares, transfers and utilization" },
                 { stage: "Stage 5", text: "Reports & exports, settings and the read-only audit trail" },
               ].map((entry) => (
@@ -167,12 +167,13 @@ export function Dashboard() {
               {NAV_ITEMS.filter((item) => item.stage === 3)
                 .slice(0, 3)
                 .map((item) => (
-                  <span
+                  <Link
                     key={item.key}
-                    className="rounded-lg border border-dashed border-slate-300 px-2 py-1 text-[11px] text-slate-500"
+                    to={item.path}
+                    className="rounded-lg border border-clinical-200 bg-clinical-50 px-2 py-1 text-[11px] font-semibold text-clinical-800 hover:border-clinical-400"
                   >
                     {item.label}
-                  </span>
+                  </Link>
                 ))}
             </div>
           </CardBody>

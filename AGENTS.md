@@ -1,7 +1,7 @@
 # AGENTS.md — BMAMMS
 
-**Biomedical Asset & Maintenance Management System** — Phase 1 (single hospital), Stage 1 complete.
-This file is the contract between the database (done) and the React frontend (Stage 2).
+**Biomedical Asset & Maintenance Management System** — Phase 1 (single hospital), Stage 4 complete.
+This file is the contract between the database (done) and the React frontend (Stages 2–4 built).
 
 | Item | Value |
 |---|---|
@@ -11,7 +11,7 @@ This file is the contract between the database (done) and the React frontend (St
 | Schema state | 23 tables, 21 enums, 52 triggers, 66 policies, 1 private bucket |
 | Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql` |
 | Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004) |
-| Frontend | Scaffolded — React 19 + Vite 8 + TypeScript + Tailwind v4. See §10. |
+| Frontend | Stage 4 complete — Stage 3 masters/procurement/asset registry plus PM, breakdown calls & gate passes, calibration, spares, transfers/condemnation and utilisation. See §10–§12. |
 
 ---
 
@@ -398,14 +398,14 @@ Apply with the Supabase MCP `apply_migration` tool, then update this file and th
 
 ## 10. Stage 2 frontend architecture
 
-**Status:** Stage 2 complete — scaffold, Supabase client + generated types, 9-role auth/RBAC, shared shell and live dashboard. Module pages are stubs by design.
+**Status:** Stage 2 shell complete (scaffold, Supabase client + generated types, 9-role auth/RBAC, shared shell, live dashboard). Stage 3 replaced the `/masters`, `/procurement` and `/assets` stubs with real modules — see §11. All other module pages remain stubs.
 
 | Item | Value |
 |---|---|
 | Stack | React 19.3 · Vite 8.4 · TypeScript 5.9 (strict) · Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config.js`) |
 | Router | `react-router-dom` 7 (declarative `<Routes>`) |
 | Supabase | `@supabase/supabase-js` 2.120 — publishable key only, **no service-role key in the browser** |
-| Installed, unused until later stages | `recharts`, `qrcode.react`, `jspdf`, `xlsx` (SheetJS 0.20.3 CDN tarball) |
+| Installed | `qrcode.react` and `xlsx` used by the asset registry; `recharts` and `jspdf` reserved for Stage 5 reporting |
 | Scripts | `npm run dev` · `npm run build` (`tsc -b && vite build`) · `npm run typecheck` · `npm run preview` · `npm run types` |
 
 ### 10.1 Folder structure
@@ -428,24 +428,35 @@ D:\Hosptal_Asset_Management_System
     ├── context/AuthContext.tsx    # session, public.users profile, link-on-login, demo login
     ├── components/
     │   ├── auth/ProtectedRoute.tsx    # ProtectedRoute + RequireModule
+    │   ├── documents/DocumentLink.tsx # signed-URL opener for private bucket paths
     │   ├── layout/AppShell.tsx        # sidebar + topbar + Outlet + footer
     │   ├── layout/Sidebar.tsx         # role-filtered nav, user card, logout
     │   ├── layout/Topbar.tsx          # hospital header, search placeholder, quick action
     │   ├── layout/NotificationBell.tsx
-    │   └── ui/{Card,Badge,StatCard,Feedback}.tsx
+    │   └── ui/{Card,Badge,StatCard,Feedback,Form,Modal,Tabs}.tsx
     ├── hooks/
     │   ├── useDashboardStats.ts   # phase-1 KPI counts, dept scoping
-    │   └── useNotifications.ts    # alerts by user OR role, mark-all-read
+    │   ├── useNotifications.ts    # alerts by user OR role, mark-all-read
+    │   ├── useMastersData.ts      # catalogue + vendor CRUD, breakdown stats
+    │   ├── useProcurementData.ts  # role-scoped indents, POs, payments
+    │   └── useAssetsData.ts       # asset register, registration, verification
     ├── lib/
     │   ├── supabase.ts            # ← import { supabase } from "@/lib/supabase"
     │   ├── env.ts                 # fails fast on missing VITE_ vars
     │   ├── constants.ts           # hospital name/code, demo password, dept-scoped roles
     │   ├── demoAccounts.ts        # 9 seeded accounts for the login panel
-    │   └── format.ts              # dates, relative time, initials
+    │   ├── display.ts             # enum → label + badge tone
+    │   ├── errors.ts              # PostgREST/Postgres → user-facing copy
+    │   ├── storage.ts             # upload + signed URL helpers (bmamms-documents)
+    │   ├── assetCodes.ts          # permanent code / indent no / QR payload
+    │   └── format.ts              # dates, currency, expiry state, initials
     ├── pages/
     │   ├── Login.tsx              # email/password + sign-up + one-click role tester
     │   ├── Dashboard.tsx          # live KPI cards
-    │   ├── StubPage.tsx           # "Ready for Stage 3/4/5" placeholders
+    │   ├── masters/               # MastersPage + CatalogTab + VendorsTab
+    │   ├── procurement/           # ProcurementPage + Indents/POs/Payments tabs
+    │   ├── assets/                # AssetsPage + register, bulk import, detail/QR
+    │   ├── StubPage.tsx           # Stage 4/5 placeholders
     │   ├── NotAuthorized.tsx      # UI 403 for role-gated routes
     │   └── NotFound.tsx
     └── types/
@@ -460,15 +471,15 @@ D:\Hosptal_Asset_Management_System
 | `/login` | `Login` | public |
 | `/` | redirect → `/dashboard` | authenticated |
 | `/dashboard` | `Dashboard` (live) | all 9 |
-| `/assets` | stub · Stage 3 | all 9 |
-| `/masters` | stub · Stage 3 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, PURCHASE_DEPT |
-| `/procurement` | stub · Stage 3 | SUPER_ADMIN, HOSPITAL_ADMIN, DEPT_HOD, DEPT_USER, PURCHASE_DEPT, ACCOUNTS_ADMIN |
-| `/transfers` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD |
-| `/pm` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, TECHNICIAN |
-| `/tickets` | stub · Stage 4 | all except PURCHASE_DEPT, ACCOUNTS_ADMIN |
-| `/calibration` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN |
-| `/spares` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN, PURCHASE_DEPT |
-| `/utilization` | stub · Stage 4 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, DEPT_USER, TECHNICIAN |
+| `/assets` | `AssetsPage` (live) | all 9 |
+| `/masters` | `MastersPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, PURCHASE_DEPT |
+| `/procurement` | `ProcurementPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, DEPT_USER, PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/transfers` | `TransfersPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD |
+| `/pm` | `PmPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, TECHNICIAN |
+| `/tickets` | `TicketsPage` (live) | all except PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/calibration` | `CalibrationPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN |
+| `/spares` | `SparesPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN, PURCHASE_DEPT |
+| `/utilization` | `UtilizationPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER, TECHNICIAN |
 | `/reports` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, PURCHASE_DEPT, ACCOUNTS_ADMIN |
 | `/settings` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN |
 | `*` | `NotFound` | public |
@@ -573,3 +584,255 @@ npm run dev         # http://localhost:5173
 ```
 
 Smoke-tested against the live project: password grant for all 9 accounts, `assets` (6 rows), `pm_schedules` (39 due ≤30d), `spares_inventory` (1 low stock), `notifications_alerts` (1 role-targeted alert), and CAR-scoped assets (2) as `car.hod@gmch.example.org`.
+
+---
+
+## 11. Stage 3 Modules Built
+
+**Status:** complete. No database migration was needed — Stage 3 is a frontend layer over the Stage-1 schema, the `bmamms-documents` bucket and the existing RLS policies. Stage 4 must not rebuild these modules; it should reuse the hooks, form primitives and document helpers below.
+
+### 11.1 Routes and role access
+
+| Path | Page | Notes |
+|---|---|---|
+| `/masters` | `src/pages/masters/MastersPage.tsx` | Tabs: equipment/furniture catalogue + vendors. Edit: SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER. PURCHASE_DEPT read-only. |
+| `/procurement` | `src/pages/procurement/ProcurementPage.tsx` | Tabs: indents, purchase orders, payment milestones. |
+| `/assets` | `src/pages/assets/AssetsPage.tsx` | Central register, single stock-in, verification, soft-delete, QR sticker, bulk import. |
+
+`ROLE_MATRIX` change: `BME_ENGINEER` now includes `procurement` (read-only). Payments tab is rendered **only** for `ACCOUNTS_ADMIN` and `SUPER_ADMIN`; PO upload is limited to `PURCHASE_DEPT` and `SUPER_ADMIN`.
+
+Indent visibility:
+
+| Role | Scope |
+|---|---|
+| `DEPT_USER`, `DEPT_HOD` | `department_id = appUser.department_id` |
+| `HOSPITAL_ADMIN`, `BME_ENGINEER`, `SUPER_ADMIN` | all hospital indents |
+| `PURCHASE_DEPT`, `ACCOUNTS_ADMIN` | `APPROVED_FOR_PURCHASE`, `PO_UPLOADED`, `FULFILLED` |
+
+Department-scoped roles also see only POs linked to their visible indents (filtered in `useProcurementData`).
+
+### 11.2 New shared libraries
+
+| File | Contract |
+|---|---|
+| `src/lib/storage.ts` | `uploadHospitalDocument({hospitalId, folder, file, nameHint})` → `{path, fileName}`; validates 50 MB / PDF-JPEG-PNG-WebP; writes `{hospital_id}/{folder}/{timestamp}-{name}`. `getSignedDocumentUrl(path)` and `openDocument(path)` (synchronous popup then signed URL). `DOCUMENT_BUCKET = "bmamms-documents"`. |
+| `src/lib/assetCodes.ts` | `nextPermanentAssetCode(hospitalId, deptCode)` → `<DEPT><7-digit>` scanning existing codes for the prefix (`CAR0028802` style). `nextIndentNumber(hospitalId)` → `IND-YYYY-NNNN`. `buildQrPayload` / `qrValueForAsset`. |
+| `src/lib/display.ts` | Enum → label + badge-tone maps for risk, operational status, indent status, payment status, AMC/CMC, vendor types, roles, funding. |
+| `src/lib/errors.ts` | `friendlyError()` converts PostgREST/Postgres errors (23505, 42501, FK/check, network) into user-facing copy. |
+| `src/lib/format.ts` | Added `formatCurrency`, `formatDateTime`, `todayIso`, `addMonthsIso`, `expiryState`, `humanizeEnum`, `sanitizeFileName`. |
+
+### 11.3 New UI / document primitives
+
+| File | Contract |
+|---|---|
+| `src/components/ui/Form.tsx` | `inputClass`, `selectClass`, `textareaClass`, `Field`, `Button`, `FormGrid`, `FormSection`. Reuse these for Stage 4 forms. |
+| `src/components/ui/Modal.tsx` | Portal-based `Modal` (Escape/backdrop close, body scroll lock, size variants) and `ConfirmDialog`. |
+| `src/components/ui/Tabs.tsx` | Generic `Tabs` with badges/icons used by `/masters` and `/procurement`. |
+| `src/components/documents/DocumentLink.tsx` | `<DocumentLink path label>` opens a private bucket path through a fresh signed URL and handles per-link errors. Use for every future PDF (`calibration_records`, `decommissioning_records`). |
+
+### 11.4 Data hooks
+
+| Hook | Returns / actions |
+|---|---|
+| `useMastersData(hospitalId)` | `catalogs` enriched with `registered_assets` and historical `breakdown_count` (tickets joined via assets), `vendors`; `createCatalog`, `updateCatalog`, `softDeleteCatalog`, `createVendor`, `updateVendor`, `softDeleteVendor`. |
+| `useProcurementData({hospitalId, appUser, canViewPayments})` | Role-scoped enriched `indents`, `purchaseOrders`, `payments`; lookups (`catalogs`, `vendors`, `departments`, `assets` minimal); `raiseIndent`, `approveIndent`, `rejectIndent`, `createPurchaseOrder`, `recordPayments`. |
+| `useAssetsData(hospitalId, appUser)` | Department/hospital-scoped enriched `assets`; lookups (`catalogs`, `departments`, `locations`, `vendors`, `customFields`, `indentOptions` = `PO_UPLOADED` indents with PO); `registerAsset`, `bulkRegister`, `verifyAsset`, `softDeleteAsset`. |
+
+All hooks use the same pattern: `requestRef` to discard stale responses, `loading` / `error` / `refresh`, and reload after every mutation.
+
+### 11.5 Procurement workflow details
+
+1. **Raise indent** (`DEPT_HOD`, `DEPT_USER` only). Department comes from the profile, `requested_by` from `appUser.user_id`.
+   - `DEPT_USER` → `PENDING_HOD`
+   - `DEPT_HOD` → `PENDING_PRINCIPAL` and `hod_approved_by/at` are set at insert
+   - `indent_no` is generated as `IND-YYYY-NNNN` and retried on a duplicate-key race.
+   - Supporting PDF path is stored in `supporting_doc_url`; only the **path** is stored, never a signed URL.
+2. **Approvals.** `DEPT_HOD` can approve only own-department `PENDING_HOD` → `PENDING_PRINCIPAL`. `HOSPITAL_ADMIN` approves `PENDING_PRINCIPAL` → `APPROVED_FOR_PURCHASE`. Reject requires `rejection_remarks` (≥5 chars) and sets `REJECTED`.
+3. **PO upload** (`PURCHASE_DEPT`, `SUPER_ADMIN`). Required: indent, vendor, unique `po_number`, `po_date`, `total_amount`, signed PDF. Inserts `purchase_orders`, then updates the indent to `PO_UPLOADED`. If the status update fails after the insert, the hook surfaces a specific partial-success error.
+4. **Payments** (`ACCOUNTS_ADMIN`, `SUPER_ADMIN`). One modal can submit multiple `asset_payments` rows (Advance / Delivery / Final Settlement); status is per milestone (`PENDING` / `PARTIALLY_PAID` / `FULLY_PAID`). Asset is optional and filtered by `assets.po_id`.
+
+### 11.6 Asset registry details
+
+- **Register** (`BME_STAFF`, `BME_ENGINEER`): optional link to a `PO_UPLOADED` indent (prefills catalogue/department and stores `indent_id`/`po_id`), catalogue, vendor, custodian department, location, serial, cost, installation date, risk, calibration cycle (6/12), warranty/AMC/CMC/insurance dates and all `custom_field_definitions` (values converted into `custom_attributes` JSONB).
+- **Permanent code:** `<dept_code><7-digit sequence>` generated by scanning existing codes; retried up to 3 times on a unique violation. Never editable in the UI.
+- **QR payload:** new assets store JSON `{v:1, code, hospital, equipment, department, serial}` in `qr_code_payload`. The seeded legacy rows still contain `BMAMMS|GMCH-01|CODE`; the detail modal renders whatever payload exists and falls back to the code. Stage 4 scanners must accept both forms.
+- **PM schedules:** the client never inserts `pm_schedules`. `pm_frequency_per_month` is set explicitly from risk (`HIGH` 4, `MEDIUM` 2, `LOW` 1) and the `trg_assets_generate_pm` trigger creates the schedule rows.
+- **Indent fulfilment:** after a successful register, the hook counts non-deleted `assets` with that `indent_id`; when `count >= equipment_indents.quantity`, it updates the indent to `FULFILLED`. Direct stock-in (no indent) never changes indent status.
+- **Verify:** `BME_ENGINEER` only → `is_verified = true`, `verified_by = appUser.user_id`.
+- **Soft-delete gate:** `BME_ENGINEER` may soft-delete **unverified** assets; `SUPER_ADMIN` may soft-delete **verified** assets. Always `UPDATE ... is_deleted = true` — never DELETE.
+- **Bulk import** (`BME_STAFF`, `BME_ENGINEER`): downloadable `.xlsx` template with headers `Catalog`, `Department Code`, `Serial Number`, `Risk Level`, `Installation Date`, `Purchase Cost`, `Vendor`, `Location`. The parser matches catalogue by UUID/name/model, department by `dept_code`, validates risk/date/cost/duplicate serials and optional vendor/location; valid rows are previewed and batch-inserted with generated codes. Invalid rows are skipped and listed with row numbers.
+- **Department scoping in the register:** `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN` filter by `current_department_id`; all other roles are hospital-wide. `SUPER_ADMIN` verification is not offered (BME_ENGINEER owns verification).
+
+### 11.7 Storage paths used in Stage 3
+
+```
+bmamms-documents/{hospital_id}/indents/{timestamp}-{file}
+bmamms-documents/{hospital_id}/purchase_orders/{timestamp}-{file}
+```
+
+Both forms satisfy `bmamms_documents_insert` because the first path segment is the hospital UUID. The bucket is private; every open/download goes through `createSignedUrl`. Stage 4 certificate/condemnation uploads must use the same helper and folder shape.
+
+### 11.8 Verification
+
+```bash
+npm run typecheck   # tsc -b --noEmit — clean
+npm run build       # tsc -b && vite build — clean, dist/ emitted
+```
+
+Build note: SheetJS (`xlsx`) and Supabase are in the main chunk, so Vite warns about a >500 kB bundle. This is a size warning, not a build error; Stage 5 can code-split the importer/reporting routes if needed.
+
+**RLS write smoke test (run once, inside a rolled-back transaction).** Every Stage-3 write path was exercised against the live project with `set local role authenticated` and a real `request.jwt.claims` subject:
+
+1. `assets` INSERT as `BME_STAFF` → PM trigger generated ≥3 `pm_schedules` rows; audit trigger wrote exactly one `CREATE` row.
+2. `assets` UPDATE (verify) as `BME_ENGINEER` → `is_verified` / `verified_by` persisted.
+3. `equipment_indents` INSERT as `DEPT_HOD` → `PENDING_PRINCIPAL` with HOD stamp.
+4. Indent UPDATE as `HOSPITAL_ADMIN` → `APPROVED_FOR_PURCHASE` + `APPROVE` audit row.
+5. `purchase_orders` INSERT as `PURCHASE_DEPT` + indent UPDATE to `PO_UPLOADED`.
+6. `asset_payments` INSERT (two milestones, one with `asset_id`, one without) as `ACCOUNTS_ADMIN`.
+7. `DELETE FROM assets` as `SUPER_ADMIN` → still blocked (`restrict_violation` / `insufficient_privilege`).
+
+The transaction was rolled back and verified empty afterwards (`ZZZ0099999`, `IND-2026-9001`, `PO-2026-9001`, `UTR-SMOKE%` all 0 rows), so the seed data is unchanged. Repeat this pattern for Stage 4 modules instead of writing test rows to the live tables.
+
+---
+
+## 12. Stage 4 Modules Built
+
+**Status:** complete. Like Stage 3 this is a pure frontend layer — **no migration was written**. Every module maps onto the Stage-1 tables, the existing triggers (`trg_spare_transactions_apply`, `trg_assets_generate_pm`, audit triggers) and the `bmamms-documents` bucket. `/reports` and `/settings` remain Stage-5 stubs.
+
+### 12.1 Routes, role access and navigation changes
+
+| Path | Page | Notes |
+|---|---|---|
+| `/pm` | `src/pages/pm/PmPage.tsx` | Queue tabs: All open, Due, Upcoming, Overdue, Completed, Escalated. |
+| `/tickets` | `src/pages/tickets/TicketsPage.tsx` | Register + create/detail modals; reads `?new=1` and `?ticket=<id>`. |
+| `/calibration` | `src/pages/calibration/CalibrationPage.tsx` | Summary tiles + Completed/Scheduled/Due/Overdue buckets. |
+| `/spares` | `src/pages/spares/SparesPage.tsx` | Stock master with reorder highlighting + append-only ledger. |
+| `/transfers` | `src/pages/transfers/TransfersPage.tsx` | Tabs: asset transfers and decommissioning/disposal. |
+| `/utilization` | `src/pages/utilization/UtilizationPage.tsx` | Department-scoped shift log table + log modal. |
+
+`ROLE_MATRIX` changes:
+
+- `BME_STAFF` gained `transfers` and `utilization` (now: dashboard, assets, transfers, pm, tickets, calibration, spares, utilization).
+- `CREATE_SERVICE_CALL_ROLES` was narrowed to `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. `TECHNICIAN` no longer sees the topbar "Create Service Call" link (the topbar and `/tickets` both read this constant) but still works the calls assigned to them.
+
+Write permissions inside the pages (UI gates on top of hospital-wide RLS):
+
+| Action | Roles |
+|---|---|
+| Assign PM schedule | `BME_ENGINEER`, `HOSPITAL_ADMIN`, `SUPER_ADMIN` |
+| Complete PM / record calibration | `BME_STAFF`, `BME_ENGINEER` |
+| Assign/resolve service call, vendor notes | `BME_STAFF`, `BME_ENGINEER` (+ admins for assign/note) |
+| Close service call | `BME_ENGINEER` only |
+| Issue spare from a ticket | `BME_STAFF`, `BME_ENGINEER`, `TECHNICIAN`, `SUPER_ADMIN` |
+| Gate pass raise/return | `BME_STAFF`, `BME_ENGINEER`, `HOSPITAL_ADMIN`, `SUPER_ADMIN` |
+| Add spare / stock receipt / adjustment | `BME_ENGINEER`, `BME_STAFF`, `TECHNICIAN`, `SUPER_ADMIN`; `PURCHASE_DEPT` is read-only |
+| Initiate transfer | `BME_ENGINEER`, `BME_STAFF` |
+| Acknowledge handover / confirm receipt | `DEPT_HOD` of the outgoing / receiving department (BME_ENGINEER and SUPER_ADMIN may also complete receipt) |
+| Initiate condemnation | `BME_ENGINEER` |
+| Approve condemnation / log disposal | `HOSPITAL_ADMIN`, `SUPER_ADMIN` |
+| Log shift utilisation | `TECHNICIAN`, `BME_STAFF`, `BME_ENGINEER` |
+
+### 12.2 New shared libraries
+
+| File | Contract |
+|---|---|
+| `src/lib/docNumbers.ts` | `nextTicketNumber(hospitalId)` gives `BT-YYYY-NNNN`; `nextGatePassNumber(hospitalId)` gives `GP-YYYY-NNNN`. Scans the highest existing number for the year; callers retry on `23505`. |
+| `src/lib/tickets.ts` | `createBreakdownTicket({hospitalId, asset, reportedBy, priority, faultDescription, assetStatus?, departmentId?})` — the single shared flow used by the service-call modal **and** PM fault escalation. Generates the number with retry, inserts `breakdown_tickets` (status `OPEN`, `department_id` from the asset), then sets `assets.operational_status`. |
+| `src/lib/storage.ts` | `UploadFolder` extended with `pm_reports`, `calibrations`, `condemnations`, `gate_passes`. Uploads still write `{hospital_id}/{folder}/{timestamp}-{name}` and open via signed URLs. |
+| `src/lib/display.ts` | Added label/tone maps: `PM_SCHEDULE_*`, `TICKET_PRIORITY_*`, `TICKET_STATUS_*`, `GATE_PASS_PURPOSE_LABELS`, `GATE_PASS_STATUS_*`, `CALIBRATION_*`, `TRANSFER_*`, `DECOMMISSION_*`, `SPARE_TXN_*`, `SHIFT_LABELS`. |
+| `src/lib/errors.ts` | Duplicate-key copy for `ticket_no`, `gate_pass_no`, `spare_code` and `(asset_id, log_date, shift_name)`. |
+
+### 12.3 New UI primitives
+
+| File | Contract |
+|---|---|
+| `src/components/ui/SummaryTile.tsx` | Compact KPI tile (`label`, `value`, `hint`, `tone: clinical \| warning \| danger \| success \| neutral`) used by all six pages. |
+| `src/pages/pm/CompletePmModal.tsx` | Date, pass/fail checklist (6 items), optional report upload, remarks, fault toggle. |
+| `src/pages/tickets/CreateServiceCallModal.tsx` | Asset + priority + fault description; delegates insertion to `createBreakdownTicket`. |
+| `src/pages/tickets/TicketDetailModal.tsx` | Overview / Spares / Gate passes tabs with assignment, vendor notes, resolution, closing, spare issue and gate-pass actions. |
+| `src/pages/calibration/RecordCalibrationModal.tsx` | Asset selection with auto `next_due_date` from `calibration_cycle_months`, CALIBRATION_LAB vendor, certificate no + PDF. |
+| `src/pages/spares/SpareModals.tsx` | `AddSpareModal` (always zero opening stock) and `StockMovementModal` (receipt vs signed adjustment). |
+| `src/pages/transfers/InitiateTransferModal.tsx` | Asset selection with receiving department/location, effective date, reason. |
+| `src/pages/transfers/DecommissionModals.tsx` | `InitiateDecommissionModal` (reason + optional condemnation doc) and `DisposeModal` (method, date, salvage value). |
+| `src/pages/utilization/LogShiftModal.tsx` | Date, shift (default `MORNING`), operating hours, cases/scans and the mandatory "no patient identifiers" checkbox. |
+
+### 12.4 Data hooks
+
+| Hook | Returns / actions |
+|---|---|
+| `usePmData(hospitalId, appUser)` | `schedules` (asset/catalog/department/assignee enriched), `pmLogs`, `assets`, `users`, `departments`; `assignSchedule(scheduleId, userId)`, `completePm(input)` returns the linked ticket id or `null`. |
+| `useTicketsData(hospitalId, appUser)` | `tickets` (+`outward_gate_passes`), `gatePasses`, `spares`, `spareTransactions`, `assets`, `catalogs`, `departments`, `vendors`, `users`; `createTicket`, `assignTicket`, `addVendorNote`, `resolveTicket`, `closeTicket`, `issueSpare`, `createGatePass`, `returnGatePass`. |
+| `useCalibrationData(hospitalId, appUser)` | `records` (asset/catalog/department/agency/logger enriched), `assets`, `catalogs`, `vendors`, `agencies` (= vendors where `vendor_type = CALIBRATION_LAB`); `recordCalibration`. Exports `calibrationStatusForDate(nextDueDate)`. |
+| `useSparesData(hospitalId, appUser)` | `spares`, `transactions` (spare/actor enriched), `catalogs`; `addSpare`, `recordStockIn`, `recordAdjustment`. |
+| `useTransfersData(hospitalId, appUser)` | `transfers`, `decommissions`, `assets`, `catalogs`, `departments`, `locations`; `initiateTransfer`, `acknowledgeHandover`, `completeTransfer`, `initiateDecommission`, `approveDecommission`, `disposeAsset`. |
+| `useUtilizationData(hospitalId, appUser)` | `logs` (asset/catalog/department/logger enriched), `assets`, `catalogs`, `departments`; `logShift`. |
+
+All follow the Stage-3 pattern: `requestRef` stale-response guard, `loading`/`error`/`refresh`, reload after each mutation.
+
+### 12.5 PM workflow details (`/pm`)
+
+- Schedule rows are **never inserted**; they come from `trg_assets_generate_pm`.
+- UI buckets are derived from `scheduled_date` (DB status stays `SCHEDULED` / `OVERDUE` / `COMPLETED` / `ESCALATED_TO_BREAKDOWN`): `OVERDUE` (past today), `DUE` (within 7 days), `UPCOMING` (more than 7 days), `COMPLETED`, `ESCALATED_TO_BREAKDOWN`. "All open" = Due + Upcoming + Overdue.
+- Scope: `DEPT_HOD` = schedules for assets in their department; `BME_STAFF`/`TECHNICIAN` = assigned to them **or unassigned**; everyone else hospital-wide.
+- **Complete PM** inserts `pm_logs` with `checklist_summary = { items:[{label,passed}], report_path, completed_on }`, `performed_at` and the optional `pm_reports/` path, then sets the schedule to `COMPLETED`.
+- **Fault detected** instead creates a `HIGH` priority OPEN ticket through `createBreakdownTicket` (asset becomes `UNDER_MAINTENANCE`), stores `generated_ticket_id`, and sets the schedule to `ESCALATED_TO_BREAKDOWN`.
+
+### 12.6 Service call workflow details (`/tickets`)
+
+- `?new=1` opens the create modal (only for `CREATE_SERVICE_CALL_ROLES`); `?ticket=<id>` opens the detail modal. Closing a modal removes the query param with `replace: true`.
+- Scope: `DEPT_HOD`/`DEPT_USER` see their department; `TECHNICIAN` sees their department plus calls assigned to them; the rest hospital-wide.
+- **Vendor notes** are appended as `[ISO-timestamp] note` lines in `vendor_communication_notes` (no separate notes table).
+- **Resolve** requires at least 5 characters of notes, writes `RESOLVED`, `resolution_notes`, `downtime_hours`, `resolved_at`. The asset stays `UNDER_MAINTENANCE`.
+- **Close** (`BME_ENGINEER`) is blocked while any `OUTWARD` gate pass exists for the ticket; on success it writes `CLOSED`, `closed_by`, `closed_at` and restores the asset to `ACTIVE`.
+- **Gate pass outward** (`gate_passes`, `vendor_id` required): sets the asset to `EXTERNAL_SERVICE` and moves the ticket to `EXTERNAL_SERVICE` unless it is already resolved/closed.
+- **Gate pass return**: writes `RETURNED` + `inward_date`; the asset becomes `ACTIVE` if the ticket is resolved/closed, otherwise `UNDER_MAINTENANCE`.
+- **Issue spare** inserts a `spare_transactions` row of type `ISSUED_TO_TICKET`; "insufficient stock" comes from the trigger and is surfaced as a validation message.
+
+### 12.7 Calibration details (`/calibration`)
+
+- The database enum only accepts `VALID` / `DUE_SOON` / `OVERDUE`; the page derives its four UI buckets from `next_due_date` (past today = Overdue, within 30 days = Due, beyond = Scheduled, while "Completed" is the full certificate history).
+- The saved row status is computed at insert time by `calibrationStatusForDate(next_due_date)`; the UI recomputes buckets on every render so ageing certificates move to Due/Overdue without a write.
+- `next_due_date` = `calibrated_date` + `assets.calibration_cycle_months` (defaults to 12 when null). The certificate is uploaded to `calibrations/` and opened through `DocumentLink`.
+
+### 12.8 Spares details (`/spares`)
+
+- `spares_inventory.current_stock` is **never** written by the client. `addSpare` inserts the SKU with `current_stock: 0`; receipts and adjustments insert `spare_transactions` (`STOCK_IN` / `ADJUSTMENT`) and the trigger applies them, blocks negative stock and raises the role-targeted low-stock alert.
+- Rows with `current_stock = 0` render rose, rows at/below `reorder_level` render amber; the header badge lists every low SKU.
+- `PURCHASE_DEPT` gets a read-only master + ledger (no Add/Stock In/Adjust buttons) for reordering.
+- Adjustments require a signed non-zero quantity plus remarks; the modal pre-checks the resulting balance so the trigger error is rarely the first signal.
+
+### 12.9 Transfers & condemnation details (`/transfers`)
+
+- **Transfer:** `initiateTransfer` snapshots the asset's current department/location into the `from_` columns and creates `PENDING_HANDOVER`. The receiving department must differ from the current one.
+- `acknowledgeHandover` (outgoing `DEPT_HOD`) stamps `from_hod_ack_by/at` and moves to `PENDING_RECEIPT`; `completeTransfer` (receiving `DEPT_HOD`, or `BME_ENGINEER`/`SUPER_ADMIN`) stamps `to_hod_ack_by/at`, sets `COMPLETED` and updates **only** `assets.current_department_id` and `current_location_id`. `permanent_asset_code` is never touched.
+- `DEPT_HOD` sees transfers where their department is either side; admins and BME see all.
+- **Condemnation:** `initiateDecommission` writes `reason = "<permanent_asset_code> — <remarks>"` with `PENDING_APPROVAL` and an optional `condemnations/` document. Approval writes `CONDEMNED` + `approved_by/at` and sets the asset to `CONDEMNED`. Disposal writes `DISPOSED`, `disposal_method`, `disposal_date`, `scrap_value` and sets the asset to `DISPOSED`. Assets are never deleted.
+
+### 12.10 Utilisation details (`/utilization`)
+
+- One row per `(asset_id, log_date, shift_name)`; duplicates are rejected by the unique index and mapped to a friendly message.
+- `department_id` comes from the asset's current custodian department at log time, not the logger's profile.
+- Scope: `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN` are department-scoped; others hospital-wide.
+- The log modal blocks submission until the user ticks the "no patient identifiers" confirmation; only aggregate counts and operating hours are stored.
+
+### 12.11 Storage paths used in Stage 4
+
+```
+bmamms-documents/{hospital_id}/pm_reports/{timestamp}-{file}
+bmamms-documents/{hospital_id}/calibrations/{timestamp}-{file}
+bmamms-documents/{hospital_id}/condemnations/{timestamp}-{file}
+bmamms-documents/{hospital_id}/gate_passes/{timestamp}-{file}
+```
+
+All satisfy `bmamms_documents_insert` because the first segment is the hospital UUID. Stage 4 uploads PM reports, calibration certificates and condemnation documents; the `gate_passes` folder is reserved for Stage-5 gate-pass attachments (the Stage 4 gate pass form stores dates/vendor only).
+
+### 12.12 Verification
+
+```bash
+npm run typecheck   # tsc -b --noEmit - clean
+npm run build       # tsc -b && vite build - clean, dist/ emitted
+```
+
+Build note: `xlsx`, Supabase and every Stage-4 page are still in the single main chunk (~1.3 MB raw / ~380 kB gzip), so Vite keeps warning about the 500 kB threshold. It is a size warning, not an error; Stage 5 can code-split `/reports` and the importer.
+
+What Stage 5 must not rebuild: these six pages, their hooks and `createBreakdownTicket`. Reporting should query the same tables read-only. If the Stage-2 `app_current_hospital_id()` swap is applied later, every policy here follows automatically - only the function body changes.

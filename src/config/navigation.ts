@@ -175,6 +175,7 @@ export const ROLE_MATRIX: Record<UserRole, readonly NavKey[]> = {
   BME_ENGINEER: [
     "dashboard",
     "masters",
+    "procurement",
     "assets",
     "transfers",
     "pm",
@@ -184,7 +185,16 @@ export const ROLE_MATRIX: Record<UserRole, readonly NavKey[]> = {
     "utilization",
     "reports",
   ],
-  BME_STAFF: ["dashboard", "assets", "pm", "tickets", "calibration", "spares"],
+  BME_STAFF: [
+    "dashboard",
+    "assets",
+    "transfers",
+    "pm",
+    "tickets",
+    "calibration",
+    "spares",
+    "utilization",
+  ],
   DEPT_HOD: [
     "dashboard",
     "procurement",
@@ -208,7 +218,6 @@ export const CREATE_SERVICE_CALL_ROLES: readonly UserRole[] = [
   "BME_STAFF",
   "DEPT_HOD",
   "DEPT_USER",
-  "TECHNICIAN",
 ];
 
 export const ROLE_LABELS: Record<UserRole, string> = {

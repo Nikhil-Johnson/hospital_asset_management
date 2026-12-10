@@ -1,0 +1,173 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { supabase } from "@/lib/supabase";
+import type {
+  AssetRow,
+  DepartmentRow,
+  MasterCatalogRow,
+  ShiftName,
+  UserRow,
+  UtilizationLogRow,
+} from "@/types/bmamms";
+
+export type UtilizationWithRefs = UtilizationLogRow & {
+  asset: AssetRow | null;
+  catalog: MasterCatalogRow | null;
+  department: DepartmentRow | null;
+  logger: UserRow | null;
+};
+
+export type LogShiftInput = {
+  assetId: string;
+  logDate: string;
+  shift: ShiftName;
+  operatingHours: number | null;
+  casesOrScans: number;
+  remarks: string | null;
+};
+
+/** Shift utilisation logs — deliberately no patient identifiers. */
+export function useUtilizationData(hospitalId: string | null, appUser: UserRow | null) {
+  const [logs, setLogs] = useState<UtilizationWithRefs[]>([]);
+  const [assets, setAssets] = useState<AssetRow[]>([]);
+  const [catalogs, setCatalogs] = useState<MasterCatalogRow[]>([]);
+  const [departments, setDepartments] = useState<DepartmentRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const requestRef = useRef(0);
+
+  const load = useCallback(async () => {
+    if (!hospitalId || !appUser) {
+      setLogs([]);
+      setAssets([]);
+      setCatalogs([]);
+      setDepartments([]);
+      setLoading(false);
+      return;
+    }
+
+    const requestId = ++requestRef.current;
+    setLoading(true);
+    setError(null);
+
+    try {
+      const [logResult, assetResult, catalogResult, departmentResult, userResult] =
+        await Promise.all([
+          supabase
+            .from("daily_utilization_logs")
+            .select("*")
+            .eq("hospital_id", hospitalId)
+            .eq("is_deleted", false)
+            .order("log_date", { ascending: false }),
+          supabase
+            .from("assets")
+            .select("*")
+            .eq("hospital_id", hospitalId)
+            .eq("is_deleted", false),
+          supabase
+            .from("master_equipment_catalog")
+            .select("*")
+            .eq("hospital_id", hospitalId)
+            .eq("is_deleted", false),
+          supabase
+            .from("departments")
+            .select("*")
+            .eq("hospital_id", hospitalId)
+            .eq("is_deleted", false)
+            .order("dept_name", { ascending: true }),
+          supabase.from("users").select("*").eq("hospital_id", hospitalId).eq("is_deleted", false),
+        ]);
+
+      for (const result of [logResult, assetResult, catalogResult, departmentResult, userResult]) {
+        if (result.error) throw new Error(result.error.message);
+      }
+
+      if (requestId !== requestRef.current) return;
+
+      const assetRows = assetResult.data ?? [];
+      const departmentRows = departmentResult.data ?? [];
+      const assetMap = new Map(assetRows.map((row) => [row.asset_id, row]));
+      const catalogMap = new Map((catalogResult.data ?? []).map((row) => [row.catalog_id, row]));
+      const departmentMap = new Map(departmentRows.map((row) => [row.department_id, row]));
+      const userMap = new Map((userResult.data ?? []).map((row) => [row.user_id, row]));
+
+      const deptScoped =
+        appUser.role === "DEPT_HOD" ||
+        appUser.role === "DEPT_USER" ||
+        appUser.role === "TECHNICIAN";
+
+      const enriched = (logResult.data ?? [])
+        .map((log) => {
+          const asset = assetMap.get(log.asset_id) ?? null;
+          return {
+            ...log,
+            asset,
+            catalog: asset ? (catalogMap.get(asset.catalog_id) ?? null) : null,
+            department: departmentMap.get(log.department_id) ?? null,
+            logger: userMap.get(log.logged_by) ?? null,
+          };
+        })
+        .filter((log) => {
+          if (!deptScoped) return true;
+          return log.department_id === appUser.department_id;
+        });
+
+      setLogs(enriched);
+      setAssets(assetRows);
+      setCatalogs(catalogResult.data ?? []);
+      setDepartments(departmentRows);
+    } catch (cause) {
+      if (requestId !== requestRef.current) return;
+      setError(cause instanceof Error ? cause.message : "Could not load utilization logs.");
+    } finally {
+      if (requestId === requestRef.current) setLoading(false);
+    }
+  }, [hospitalId, appUser]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const logShift = useCallback(
+    async (input: LogShiftInput) => {
+      if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
+      const asset = assets.find((row) => row.asset_id === input.assetId);
+      if (!asset) throw new Error("Select the machine being logged.");
+      if (!input.logDate) throw new Error("Enter the log date.");
+      if (!Number.isInteger(input.casesOrScans) || input.casesOrScans < 0) {
+        throw new Error("Cases / scans must be a whole number of zero or more.");
+      }
+      if (
+        input.operatingHours !== null &&
+        (!Number.isFinite(input.operatingHours) || input.operatingHours < 0 || input.operatingHours > 24)
+      ) {
+        throw new Error("Operating hours must be between 0 and 24.");
+      }
+
+      const { error: insertError } = await supabase.from("daily_utilization_logs").insert({
+        hospital_id: hospitalId,
+        asset_id: asset.asset_id,
+        department_id: asset.current_department_id,
+        log_date: input.logDate,
+        shift_name: input.shift,
+        operating_hours: input.operatingHours,
+        cases_or_scans_count: input.casesOrScans,
+        logged_by: appUser.user_id,
+        remarks: input.remarks?.trim() || null,
+      });
+      if (insertError) throw new Error(insertError.message);
+      await load();
+    },
+    [appUser, assets, hospitalId, load],
+  );
+
+  return {
+    logs,
+    assets,
+    catalogs,
+    departments,
+    loading,
+    error,
+    refresh: load,
+    logShift,
+  };
+}

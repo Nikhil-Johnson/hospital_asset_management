@@ -49,3 +49,67 @@ export function greeting(): string {
   if (hour < 17) return "Good afternoon";
   return "Good evening";
 }
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function formatCurrency(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
+export function todayIso(): string {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+
+export function addMonthsIso(iso: string, months: number): string {
+  const date = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return iso;
+  date.setMonth(date.getMonth() + months);
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+}
+
+export type ExpiryState = "none" | "valid" | "soon" | "expired";
+
+/** Classifies a warranty/AMC/insurance/calibration date for badge display. */
+export function expiryState(iso: string | null | undefined, soonDays = 60): ExpiryState {
+  if (!iso) return "none";
+  const target = new Date(`${iso}T23:59:59`).getTime();
+  if (Number.isNaN(target)) return "none";
+  const days = Math.ceil((target - Date.now()) / 86_400_000);
+  if (days < 0) return "expired";
+  if (days <= soonDays) return "soon";
+  return "valid";
+}
+
+export function humanizeEnum(value: string | null | undefined): string {
+  if (!value) return "—";
+  const lower = value.toLowerCase().replace(/_/g, " ");
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+export function sanitizeFileName(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/[^\w.\-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 120);
+}
