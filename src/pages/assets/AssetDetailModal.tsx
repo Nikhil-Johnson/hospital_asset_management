@@ -190,7 +190,7 @@ export function AssetDetailModal({
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Custom attributes</h3>
                 {customKeys.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">
-                    No custom field definitions exist yet. Add them under System Settings in Stage 5.
+                    No custom field definitions exist yet. Add them under System Settings → Custom fields.
                   </p>
                 ) : (
                   <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 p-3 text-xs sm:grid-cols-2">
@@ -201,7 +201,7 @@ export function AssetDetailModal({
                         <Spec
                           key={key}
                           label={definition?.field_label ?? key}
-                          value={raw === undefined || raw === null || raw === "" ? "—" : String(raw)}
+                          value={formatAttribute(raw, definition)}
                         />
                       );
                     })}
@@ -294,6 +294,26 @@ function derivedPm(risk: AssetWithRefs["risk_level"]): number {
 function normalizeAttributes(value: Json): Record<string, Json | undefined> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   return value as Record<string, Json | undefined>;
+}
+
+/** Booleans render as Yes/No; legacy string booleans are tolerated. */
+function formatAttribute(
+  raw: Json | undefined,
+  definition: CustomFieldDefinitionRow | undefined,
+): string {
+  if (raw === undefined || raw === null || raw === "") return "—";
+  if (typeof raw === "boolean") return raw ? "Yes" : "No";
+  if (definition?.field_type === "BOOLEAN" && (raw === "true" || raw === "false")) {
+    return raw === "true" ? "Yes" : "No";
+  }
+  if (typeof raw === "object") {
+    try {
+      return JSON.stringify(raw);
+    } catch {
+      return "—";
+    }
+  }
+  return String(raw);
 }
 
 function escapeHtml(value: string): string {

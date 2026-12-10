@@ -26,8 +26,8 @@ export function AppShell() {
           </div>
         </main>
         <footer className="border-t border-slate-200 px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6 lg:px-8">
-          BMAMMS · {HOSPITAL_CODE} · Phase 1 — Stage 4. Registry, procurement, maintenance, calibration, spares,
-          transfers and utilisation are live; reporting and settings arrive in Stage 5.
+          BMAMMS · {HOSPITAL_CODE} · Phase 1. Registry, procurement, maintenance, calibration, spares,
+          transfers, utilisation, reporting and settings are live.
         </footer>
       </div>
     </div>

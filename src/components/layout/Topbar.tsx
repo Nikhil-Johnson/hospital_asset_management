@@ -36,8 +36,8 @@ export function Topbar({ onOpenSidebar }: { onOpenSidebar: () => void }) {
             <input
               type="search"
               disabled
-              placeholder="Search assets, tickets, indents… (Stage 5)"
-              aria-label="Global search (available in Stage 5)"
+              placeholder="Search assets, tickets, indents…"
+              aria-label="Global search"
               className="w-full cursor-not-allowed rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-500 placeholder:text-slate-400"
             />
           </div>

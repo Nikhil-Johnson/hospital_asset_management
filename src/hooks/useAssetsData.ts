@@ -45,7 +45,7 @@ export type RegisterAssetInput = {
   amc_cmc_end_date: string | null;
   insurance_policy_no: string | null;
   insurance_expiry_date: string | null;
-  custom_attributes: Record<string, string | number | null>;
+  custom_attributes: Record<string, string | number | boolean | null>;
   indent_id: string | null;
   po_id: string | null;
 };

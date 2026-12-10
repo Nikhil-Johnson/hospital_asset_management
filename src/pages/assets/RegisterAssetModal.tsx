@@ -66,7 +66,7 @@ export function RegisterAssetModal({
     insurance_policy_no: "",
     insurance_expiry_date: "",
   });
-  const [customValues, setCustomValues] = useState<Record<string, string>>({});
+  const [customValues, setCustomValues] = useState<Record<string, string | boolean>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -76,19 +76,28 @@ export function RegisterAssetModal({
 
   const customFieldError = useMemo(() => {
     for (const field of customFields) {
-      if (field.is_required && !(customValues[field.field_key] ?? "").trim()) {
+      const value = customValues[field.field_key];
+      if (field.field_type === "BOOLEAN") {
+        if (field.is_required && value !== true) {
+          return `${field.field_label} must be confirmed.`;
+        }
+        continue;
+      }
+      const textValue = typeof value === "string" ? value.trim() : "";
+      if (field.is_required && !textValue) {
         return `${field.field_label} is required.`;
       }
-      if (
-        field.field_type === "NUMBER" &&
-        customValues[field.field_key] &&
-        Number.isNaN(Number(customValues[field.field_key]))
-      ) {
+      if (field.field_type === "NUMBER" && textValue && Number.isNaN(Number(textValue))) {
         return `${field.field_label} must be a number.`;
       }
     }
     return null;
   }, [customFields, customValues]);
+
+  function customText(key: string): string {
+    const value = customValues[key];
+    return typeof value === "string" ? value : "";
+  }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -113,9 +122,15 @@ export function RegisterAssetModal({
       return;
     }
 
-    const attributes: Record<string, string | number | null> = {};
+    const attributes: Record<string, string | number | boolean | null> = {};
     for (const field of customFields) {
-      const raw = (customValues[field.field_key] ?? "").trim();
+      const value = customValues[field.field_key];
+      if (field.field_type === "BOOLEAN") {
+        // Stored as a real JSON boolean, not the string "true".
+        attributes[field.field_key] = value === true;
+        continue;
+      }
+      const raw = typeof value === "string" ? value.trim() : "";
       if (!raw) {
         attributes[field.field_key] = null;
       } else if (field.field_type === "NUMBER") {
@@ -480,10 +495,26 @@ export function RegisterAssetModal({
                   required={field.is_required}
                   htmlFor={`custom-${field.field_key}`}
                 >
-                  {field.field_type === "DROPDOWN" ? (
+                  {field.field_type === "BOOLEAN" ? (
+                    <label
+                      htmlFor={`custom-${field.field_key}`}
+                      className="flex h-[38px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 shadow-sm"
+                    >
+                      <input
+                        id={`custom-${field.field_key}`}
+                        type="checkbox"
+                        checked={customValues[field.field_key] === true}
+                        onChange={(event) =>
+                          setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.checked }))
+                        }
+                        className="size-4 rounded border-slate-300 text-clinical-600 focus:ring-clinical-200"
+                      />
+                      Yes
+                    </label>
+                  ) : field.field_type === "DROPDOWN" ? (
                     <select
                       id={`custom-${field.field_key}`}
-                      value={customValues[field.field_key] ?? ""}
+                      value={customText(field.field_key)}
                       onChange={(event) =>
                         setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
                       }
@@ -500,7 +531,7 @@ export function RegisterAssetModal({
                     <input
                       id={`custom-${field.field_key}`}
                       type="date"
-                      value={customValues[field.field_key] ?? ""}
+                      value={customText(field.field_key)}
                       onChange={(event) =>
                         setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
                       }
@@ -510,7 +541,7 @@ export function RegisterAssetModal({
                     <input
                       id={`custom-${field.field_key}`}
                       type="number"
-                      value={customValues[field.field_key] ?? ""}
+                      value={customText(field.field_key)}
                       onChange={(event) =>
                         setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
                       }
@@ -519,7 +550,7 @@ export function RegisterAssetModal({
                   ) : (
                     <input
                       id={`custom-${field.field_key}`}
-                      value={customValues[field.field_key] ?? ""}
+                      value={customText(field.field_key)}
                       onChange={(event) =>
                         setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
                       }

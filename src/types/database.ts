@@ -1783,7 +1783,7 @@ export type Database = {
         | "TRANSFER"
         | "SOFT_DELETE"
       calibration_status: "VALID" | "DUE_SOON" | "OVERDUE"
-      custom_field_type: "TEXT" | "NUMBER" | "DATE" | "DROPDOWN"
+      custom_field_type: "TEXT" | "NUMBER" | "DATE" | "DROPDOWN" | "BOOLEAN"
       decommission_status: "PENDING_APPROVAL" | "CONDEMNED" | "DISPOSED"
       funding_category: "PLAN_FUND" | "CSR" | "DONATION" | "HOSPITAL_FUND"
       gate_pass_purpose: "EXTERNAL_REPAIR" | "CALIBRATION" | "DEMO_RETURN"
@@ -1978,7 +1978,7 @@ export const Constants = {
         "SOFT_DELETE",
       ],
       calibration_status: ["VALID", "DUE_SOON", "OVERDUE"],
-      custom_field_type: ["TEXT", "NUMBER", "DATE", "DROPDOWN"],
+      custom_field_type: ["TEXT", "NUMBER", "DATE", "DROPDOWN", "BOOLEAN"],
       decommission_status: ["PENDING_APPROVAL", "CONDEMNED", "DISPOSED"],
       funding_category: ["PLAN_FUND", "CSR", "DONATION", "HOSPITAL_FUND"],
       gate_pass_purpose: ["EXTERNAL_REPAIR", "CALIBRATION", "DEMO_RETURN"],

@@ -2,6 +2,7 @@ import type { BadgeTone } from "@/components/ui/Badge";
 import type {
   AmcCmcType,
   CalibrationStatus,
+  CustomFieldType,
   DecommissionStatus,
   GatePassPurpose,
   GatePassStatus,
@@ -235,6 +236,23 @@ export const SHIFT_LABELS: Record<ShiftName, string> = {
   EVENING: "Evening",
   NIGHT: "Night",
   FULL_DAY: "Full day",
+};
+
+/** Dynamic attribute types, including the Stage-5 BOOLEAN addition. */
+export const CUSTOM_FIELD_TYPE_LABELS: Record<CustomFieldType, string> = {
+  TEXT: "Text",
+  NUMBER: "Number",
+  DATE: "Date",
+  DROPDOWN: "Dropdown",
+  BOOLEAN: "Yes / No",
+};
+
+export const CUSTOM_FIELD_TYPE_TONES: Record<CustomFieldType, BadgeTone> = {
+  TEXT: "neutral",
+  NUMBER: "info",
+  DATE: "warning",
+  DROPDOWN: "clinical",
+  BOOLEAN: "success",
 };
 
 export function labelOrHumanize(value: string | null | undefined): string {

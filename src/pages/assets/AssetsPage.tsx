@@ -88,7 +88,6 @@ export function AssetsPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-slate-900">Central Asset Registry</h1>
-            <Badge tone="clinical">Stage 3</Badge>
             {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">

@@ -74,11 +74,6 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                               aria-hidden="true"
                             />
                             <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                            {item.stage > 4 ? (
-                              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[10px] font-semibold text-slate-400">
-                                S{item.stage}
-                              </span>
-                            ) : null}
                           </>
                         )}
                       </NavLink>

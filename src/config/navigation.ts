@@ -49,13 +49,12 @@ export type NavItem = {
   label: string;
   group: NavGroupId;
   icon: LucideIcon;
-  stage: 2 | 3 | 4 | 5;
   description: string;
 };
 
 /**
- * Single source of truth for routes + sidebar. Stage 3 only needs to replace
- * the element in App.tsx and set `stage` here — paths must not change.
+ * Single source of truth for routes + sidebar. All Phase-1 modules are live;
+ * paths must not change.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
   {
@@ -64,7 +63,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Dashboard",
     group: "overview",
     icon: LayoutDashboard,
-    stage: 2,
     description: "Live Phase-1 KPIs scoped to your role and department.",
   },
   {
@@ -73,7 +71,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Asset Registry",
     group: "assets",
     icon: Boxes,
-    stage: 3,
     description: "Every biomedical asset with permanent code, QR label, risk level and custom attributes.",
   },
   {
@@ -82,7 +79,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Master Catalog & Vendors",
     group: "assets",
     icon: Stethoscope,
-    stage: 3,
     description: "Equipment catalogue, vendor/agency master and dynamic custom-field definitions.",
   },
   {
@@ -91,7 +87,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Transfers & Condemnation",
     group: "assets",
     icon: ArrowLeftRight,
-    stage: 4,
     description: "HOD handover/receipt transfers and the condemnation to disposal workflow.",
   },
   {
@@ -100,7 +95,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Indents & Procurement",
     group: "procurement",
     icon: ClipboardList,
-    stage: 3,
     description: "Indent approval chain, purchase orders and milestone payments.",
   },
   {
@@ -109,7 +103,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Preventive Maintenance",
     group: "maintenance",
     icon: CalendarCheck,
-    stage: 4,
     description: "Trigger-generated PM schedules, checklists and PM logs.",
   },
   {
@@ -118,7 +111,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Breakdown Service Calls",
     group: "maintenance",
     icon: Wrench,
-    stage: 4,
     description: "Corrective maintenance tickets, assignment, downtime and vendor follow-up.",
   },
   {
@@ -127,7 +119,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Calibration",
     group: "maintenance",
     icon: Gauge,
-    stage: 4,
     description: "Calibration certificates, next-due tracking and overdue escalation.",
   },
   {
@@ -136,7 +127,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Spares Inventory",
     group: "inventory",
     icon: PackageSearch,
-    stage: 4,
     description: "Stock ledger, reorder alerts and issuing spares against a ticket.",
   },
   {
@@ -145,7 +135,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Daily Utilization Logs",
     group: "inventory",
     icon: Activity,
-    stage: 4,
     description: "Shift-wise operating hours and case/scan counts — never patient data.",
   },
   {
@@ -154,8 +143,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Reports",
     group: "governance",
     icon: BarChart3,
-    stage: 5,
-    description: "KPI dashboards with XLSX and PDF export across every module.",
+    description: "Thirteen cross-module reports with CSV, Excel and PDF export.",
   },
   {
     key: "settings",
@@ -163,8 +151,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "System Settings & Audit Logs",
     group: "governance",
     icon: ShieldCheck,
-    stage: 5,
-    description: "Users, departments, locations and the append-only audit trail.",
+    description: "Hospital structure, custom fields, users/roles and the append-only audit trail.",
   },
 ];
 

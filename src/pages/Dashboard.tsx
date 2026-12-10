@@ -15,9 +15,8 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { StatCard } from "@/components/ui/StatCard";
 import { Banner } from "@/components/ui/Feedback";
-import { NAV_ITEMS, ROLE_LABELS, navItemsForRole } from "@/config/navigation";
+import { ROLE_LABELS, navItemsForRole } from "@/config/navigation";
 import { greeting, todayLong } from "@/lib/format";
-
 export function Dashboard() {
   const { appUser, role, canAccess } = useAuth();
   const { stats, scope, loading, error, refresh } = useDashboardStats(appUser);
@@ -139,42 +138,52 @@ export function Dashboard() {
 
         <Card>
           <CardHeader
-            title="Stage 3 is live"
-            description="Master catalogue & vendors, the indent → PO → payment chain, and the central asset registry with QR labels."
+            title="Phase 1 modules"
+            description="Every module reads and writes the same live schema — there is no mock data in the app."
             action={
               <Badge tone="success">
                 <BadgeCheck className="size-3" aria-hidden="true" />
-                Done
+                Live
               </Badge>
             }
           />
           <CardBody>
             <ol className="space-y-3 text-sm">
               {[
-                { stage: "Stage 3", text: "Catalogues, indents, PO uploads, payments, asset registration & bulk import" },
-                { stage: "Stage 4", text: "PM, breakdown calls, calibration, spares, transfers and utilization" },
-                { stage: "Stage 5", text: "Reports & exports, settings and the read-only audit trail" },
+                {
+                  label: "Registry & procurement",
+                  text: "Catalogues, indents, PO uploads, payments, asset registration & bulk import",
+                },
+                {
+                  label: "Maintenance",
+                  text: "PM schedules, breakdown calls, calibration, spares, transfers and utilisation",
+                },
+                {
+                  label: "Governance",
+                  text: "Thirteen reports with CSV/Excel/PDF export, settings, custom fields and the audit trail",
+                },
               ].map((entry) => (
-                <li key={entry.stage} className="flex items-start gap-3">
+                <li key={entry.label} className="flex items-start gap-3">
                   <span className="mt-0.5 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    {entry.stage}
+                    {entry.label}
                   </span>
                   <span className="text-slate-600">{entry.text}</span>
                 </li>
               ))}
             </ol>
             <div className="mt-4 flex flex-wrap gap-2">
-              {NAV_ITEMS.filter((item) => item.stage === 3)
-                .slice(0, 3)
-                .map((item) => (
-                  <Link
-                    key={item.key}
-                    to={item.path}
-                    className="rounded-lg border border-clinical-200 bg-clinical-50 px-2 py-1 text-[11px] font-semibold text-clinical-800 hover:border-clinical-400"
-                  >
-                    {item.label}
-                  </Link>
-                ))}
+              {(allowedModules.filter((item) => item.key === "reports" || item.key === "settings").length > 0
+                ? allowedModules.filter((item) => item.key === "reports" || item.key === "settings")
+                : allowedModules.slice(0, 3)
+              ).map((item) => (
+                <Link
+                  key={item.key}
+                  to={item.path}
+                  className="rounded-lg border border-clinical-200 bg-clinical-50 px-2 py-1 text-[11px] font-semibold text-clinical-800 hover:border-clinical-400"
+                >
+                  {item.label}
+                </Link>
+              ))}
             </div>
           </CardBody>
         </Card>

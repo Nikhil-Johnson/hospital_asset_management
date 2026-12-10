@@ -139,7 +139,6 @@ export function PmPage() {
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-semibold text-slate-900">Preventive Maintenance</h1>
-            <Badge tone="clinical">Stage 4</Badge>
             {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">

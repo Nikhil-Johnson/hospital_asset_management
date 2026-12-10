@@ -19,17 +19,22 @@ export function SummaryTile({
   hint: string;
   tone?: SummaryTone;
 }) {
+  const compact = String(value).length <= 6;
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-panel">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-        <span
-          className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ring-1 ring-inset ${TONES[tone]}`}
-        >
-          {value}
-        </span>
+        {compact ? (
+          <span
+            className={`grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold ring-1 ring-inset ${TONES[tone]}`}
+          >
+            {value}
+          </span>
+        ) : null}
       </div>
-      <p className="mt-2 text-2xl font-bold text-slate-900">{value}</p>
+      <p className="mt-2 truncate text-2xl font-bold text-slate-900" title={String(value)}>
+        {value}
+      </p>
       <p className="mt-0.5 text-[11px] text-slate-500">{hint}</p>
     </div>
   );

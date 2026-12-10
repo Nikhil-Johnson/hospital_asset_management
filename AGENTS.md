@@ -1,7 +1,7 @@
 # AGENTS.md — BMAMMS
 
-**Biomedical Asset & Maintenance Management System** — Phase 1 (single hospital), Stage 4 complete.
-This file is the contract between the database (done) and the React frontend (Stages 2–4 built).
+**Biomedical Asset & Maintenance Management System** — Phase 1 (single hospital), Stage 5 complete.
+This file is the contract between the database (done) and the React frontend (Stages 2–5 built).
 
 | Item | Value |
 |---|---|
@@ -9,9 +9,9 @@ This file is the contract between the database (done) and the React frontend (St
 | Region / engine | ap-southeast-1 / PostgreSQL 17.12 |
 | Frontend env | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (see `.env`) |
 | Schema state | 23 tables, 21 enums, 52 triggers, 66 policies, 1 private bucket |
-| Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql` |
-| Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004) |
-| Frontend | Stage 4 complete — Stage 3 masters/procurement/asset registry plus PM, breakdown calls & gate passes, calibration, spares, transfers/condemnation and utilisation. See §10–§12. |
+| Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql`, `005_custom_field_boolean.sql` |
+| Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004), `20261210213234` (005) |
+| Frontend | Stage 5 complete — the Stage 3 masters/procurement/asset registry, Stage 4 maintenance modules, and the Stage 5 reports + settings/governance layer. All twelve navigation routes are live. See §10–§13. |
 
 ---
 
@@ -37,7 +37,7 @@ This file is the contract between the database (done) and the React frontend (St
 | `operational_status` | `ACTIVE`, `UNDER_MAINTENANCE`, `EXTERNAL_SERVICE`, `CONDEMNED`, `DISPOSED` |
 | `amc_cmc_type` | `NONE`, `WARRANTY`, `AMC`, `CMC` |
 | `vendor_type` | `MANUFACTURER`, `SUPPLIER`, `AMC_SERVICE_AGENCY`, `CALIBRATION_LAB` |
-| `custom_field_type` | `TEXT`, `NUMBER`, `DATE`, `DROPDOWN` |
+| `custom_field_type` | `TEXT`, `NUMBER`, `DATE`, `DROPDOWN`, `BOOLEAN` |
 | `funding_category` | `PLAN_FUND`, `CSR`, `DONATION`, `HOSPITAL_FUND` |
 | `indent_status` | `PENDING_HOD`, `PENDING_PRINCIPAL`, `APPROVED_FOR_PURCHASE`, `REJECTED`, `PO_UPLOADED`, `FULFILLED` |
 | `payment_status` | `PENDING`, `PARTIALLY_PAID`, `FULLY_PAID` |
@@ -398,14 +398,14 @@ Apply with the Supabase MCP `apply_migration` tool, then update this file and th
 
 ## 10. Stage 2 frontend architecture
 
-**Status:** Stage 2 shell complete (scaffold, Supabase client + generated types, 9-role auth/RBAC, shared shell, live dashboard). Stage 3 replaced the `/masters`, `/procurement` and `/assets` stubs with real modules — see §11. All other module pages remain stubs.
+**Status:** Stage 2 shell (scaffold, Supabase client + generated types, 9-role auth/RBAC, shared shell, live dashboard) with every later module layered on top. Stage 3 built `/masters`, `/procurement` and `/assets` (§11); Stage 4 built `/pm`, `/tickets`, `/calibration`, `/spares`, `/transfers` and `/utilization` (§12); Stage 5 built `/reports` and `/settings` (§13). No stub pages remain — `src/pages/StubPage.tsx` was deleted and `NavItem.stage` was removed.
 
 | Item | Value |
 |---|---|
 | Stack | React 19.3 · Vite 8.4 · TypeScript 5.9 (strict) · Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config.js`) |
 | Router | `react-router-dom` 7 (declarative `<Routes>`) |
 | Supabase | `@supabase/supabase-js` 2.120 — publishable key only, **no service-role key in the browser** |
-| Installed | `qrcode.react` and `xlsx` used by the asset registry; `recharts` and `jspdf` reserved for Stage 5 reporting |
+| Installed | `qrcode.react`, `xlsx`, `recharts` and `jspdf` — all four are used (asset QR/import, charts and PDF export) |
 | Scripts | `npm run dev` · `npm run build` (`tsc -b && vite build`) · `npm run typecheck` · `npm run preview` · `npm run types` |
 
 ### 10.1 Folder structure
@@ -418,7 +418,7 @@ D:\Hosptal_Asset_Management_System
 ├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
 ├── .env                           # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 ├── .env.example                   # adds VITE_ENABLE_DEMO_LOGIN
-├── supabase/migrations/           # 001 … 004
+├── supabase/migrations/           # 001 … 005
 └── src/
     ├── main.tsx                   # StrictMode → BrowserRouter → AuthProvider → App
     ├── App.tsx                    # every route + guards
@@ -439,16 +439,24 @@ D:\Hosptal_Asset_Management_System
     │   ├── useNotifications.ts    # alerts by user OR role, mark-all-read
     │   ├── useMastersData.ts      # catalogue + vendor CRUD, breakdown stats
     │   ├── useProcurementData.ts  # role-scoped indents, POs, payments
-    │   └── useAssetsData.ts       # asset register, registration, verification
+    │   ├── useAssetsData.ts       # asset register, registration, verification
+    │   ├── use{Pm,Tickets,Calibration,Spares,Transfers,Utilization}Data.ts   # Stage 4
+    │   ├── useReportsData.ts      # one read-only dataset for all 13 reports
+    │   ├── useSettingsData.ts     # structure + custom fields + users writes
+    │   └── useAuditLogs.ts        # paginated/filtered audit_logs reads
     ├── lib/
     │   ├── supabase.ts            # ← import { supabase } from "@/lib/supabase"
     │   ├── env.ts                 # fails fast on missing VITE_ vars
     │   ├── constants.ts           # hospital name/code, demo password, dept-scoped roles
     │   ├── demoAccounts.ts        # 9 seeded accounts for the login panel
-    │   ├── display.ts             # enum → label + badge tone
+    │   ├── display.ts             # enum → label + badge tone (incl. custom field types)
     │   ├── errors.ts              # PostgREST/Postgres → user-facing copy
     │   ├── storage.ts             # upload + signed URL helpers (bmamms-documents)
     │   ├── assetCodes.ts          # permanent code / indent no / QR payload
+    │   ├── docNumbers.ts          # ticket / gate-pass numbers
+    │   ├── tickets.ts             # createBreakdownTicket shared flow
+    │   ├── exports.ts             # CSV / XLSX / PDF report exports + chart capture
+    │   ├── audit.ts               # audit old/new JSON normalisation + diff
     │   └── format.ts              # dates, currency, expiry state, initials
     ├── pages/
     │   ├── Login.tsx              # email/password + sign-up + one-click role tester
@@ -456,7 +464,9 @@ D:\Hosptal_Asset_Management_System
     │   ├── masters/               # MastersPage + CatalogTab + VendorsTab
     │   ├── procurement/           # ProcurementPage + Indents/POs/Payments tabs
     │   ├── assets/                # AssetsPage + register, bulk import, detail/QR
-    │   ├── StubPage.tsx           # Stage 4/5 placeholders
+    │   ├── pm/ tickets/ calibration/ spares/ transfers/ utilization/   # Stage 4
+    │   ├── reports/               # ReportsPage, ReportChart, reportDefinitions
+    │   ├── settings/              # SettingsPage + Structure/CustomFields/Users/Audit tabs
     │   ├── NotAuthorized.tsx      # UI 403 for role-gated routes
     │   └── NotFound.tsx
     └── types/
@@ -480,8 +490,8 @@ D:\Hosptal_Asset_Management_System
 | `/calibration` | `CalibrationPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN |
 | `/spares` | `SparesPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN, PURCHASE_DEPT |
 | `/utilization` | `UtilizationPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER, TECHNICIAN |
-| `/reports` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, PURCHASE_DEPT, ACCOUNTS_ADMIN |
-| `/settings` | stub · Stage 5 | SUPER_ADMIN, HOSPITAL_ADMIN |
+| `/reports` | `ReportsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, PURCHASE_DEPT, ACCOUNTS_ADMIN |
+| `/settings` | `SettingsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN |
 | `*` | `NotFound` | public |
 
 `+ Create Service Call` (topbar, links to `/tickets?new=1`) is shown to every role except PURCHASE_DEPT and ACCOUNTS_ADMIN. A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
@@ -567,11 +577,11 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 - `audit_logs` and `spare_transactions` remain read-only from the client by policy; the client never writes audit rows.
 - Types are generated, not hand-written: `npx supabase gen types typescript --project-id kyqhxivgcewsnzsklexi > src/types/database.ts` (needs a Supabase access token) or MCP `generate_typescript_types`.
 
-### 10.7 Adding a Stage 3 module
+### 10.7 Adding a module
 
 1. Add the page under `src/pages/<module>/`.
-2. In `src/config/navigation.ts`, set that item's `stage` and keep the path unchanged (routes are generated from `NAV_ITEMS`).
-3. In `src/App.tsx`, replace the `StubPage` element for that route with the new page — the guard, sidebar entry and active states come for free.
+2. In `src/config/navigation.ts`, add the `NAV_ITEMS` entry and the roles in `ROLE_MATRIX`; keep existing paths unchanged.
+3. In `src/App.tsx`, add a guarded `<Route>` with `<RequireModule navKey="…">` — the sidebar entry and active states come for free.
 4. Use `RowOf<"table">` / `InsertOf<"table">` from `src/types/bmamms.ts` and `supabase` from `src/lib/supabase.ts`.
 5. Never insert `pm_schedules` for a new asset, never write `spares_inventory.current_stock`, and soft-delete with `UPDATE ... is_deleted = true`.
 
@@ -833,6 +843,102 @@ npm run typecheck   # tsc -b --noEmit - clean
 npm run build       # tsc -b && vite build - clean, dist/ emitted
 ```
 
-Build note: `xlsx`, Supabase and every Stage-4 page are still in the single main chunk (~1.3 MB raw / ~380 kB gzip), so Vite keeps warning about the 500 kB threshold. It is a size warning, not an error; Stage 5 can code-split `/reports` and the importer.
+Build note: `xlsx`, Supabase and every Stage-4 page were in the single main chunk (~1.3 MB raw / ~380 kB gzip) after Stage 4, so Vite warned about the 500 kB threshold. It is a size warning, not an error; Stage 5 grew the chunk further — see §13.7 for the current figure and the suggested `React.lazy` split.
 
-What Stage 5 must not rebuild: these six pages, their hooks and `createBreakdownTicket`. Reporting should query the same tables read-only. If the Stage-2 `app_current_hospital_id()` swap is applied later, every policy here follows automatically - only the function body changes.
+What must not be rebuilt: these six pages, their hooks and `createBreakdownTicket`. Reporting queries the same tables read-only. If the Stage-2 `app_current_hospital_id()` swap is applied later, every policy here follows automatically - only the function body changes.
+
+---
+
+## 13. Stage 5 Modules Built
+
+**Status:** complete. Stage 5 is a reporting and governance layer over the Stage-1 schema. It adds **one** migration (`005_custom_field_boolean.sql`) and no new tables, buckets or triggers. `/reports` is strictly read-only; `/settings` writes only hospital metadata, departments, locations, custom-field definitions and `users` role/department fields.
+
+### 13.1 Migration 005 — boolean custom fields
+
+```sql
+ALTER TYPE public.custom_field_type ADD VALUE IF NOT EXISTS 'BOOLEAN';
+```
+
+- Applied through MCP as version `20261210213234` (`005_custom_field_boolean`). Enum order is now `TEXT, NUMBER, DATE, DROPDOWN, BOOLEAN`.
+- `src/types/database.ts` was regenerated with `generate_typescript_types`; do not hand-edit it.
+- `assets.custom_attributes` stores **real JSON booleans** (`true` / `false`) for these fields. `RegisterAssetModal` renders a checkbox, `AssetDetailModal` renders `Yes` / `No`, and Settings manages the definition lifecycle. Legacy string booleans are still rendered tolerantly.
+
+### 13.2 Routes and role access
+
+| Path | Page | Notes |
+|---|---|---|
+| `/reports` | `src/pages/reports/ReportsPage.tsx` | 13 reports (RPT-01 … RPT-13), selected with `?report=RPT-0x`; CSV / Excel / PDF export. |
+| `/settings` | `src/pages/settings/SettingsPage.tsx` | Tabs `structure`, `fields`, `users`, `audit`; selected with `?tab=…`. |
+
+- `/reports` is visible to `SUPER_ADMIN`, `HOSPITAL_ADMIN`, `BME_ENGINEER`, `DEPT_HOD`, `PURCHASE_DEPT`, `ACCOUNTS_ADMIN`.
+- `/settings` is visible to `SUPER_ADMIN` and `HOSPITAL_ADMIN` only (all edits are UI-gated on top of hospital-wide RLS).
+- `NavItem.stage` and every `Stage N` badge/roadmap label were removed; `src/pages/StubPage.tsx` was deleted and `App.tsx` now declares all twelve routes explicitly.
+
+### 13.3 Report library (RPT-01 … RPT-13)
+
+| Code | Report | Primary tables |
+|---|---|---|
+| RPT-01 | Asset Register & Valuation | `assets`, `master_equipment_catalog`, `departments` |
+| RPT-02 | Asset Risk & PM Coverage | `assets` |
+| RPT-03 | Indent Pipeline & Approval Age | `equipment_indents` |
+| RPT-04 | PO Spend & Payment Milestones | `purchase_orders`, `asset_payments`, `equipment_indents` |
+| RPT-05 | Warranty, AMC & Insurance Expiry | `assets` |
+| RPT-06 | Preventive Maintenance Compliance | `pm_schedules`, `pm_logs` |
+| RPT-07 | Breakdown Volume & Downtime | `breakdown_tickets`, `assets`, `users` |
+| RPT-08 | Calibration Compliance | `calibration_records`, `vendors_agencies` |
+| RPT-09 | Spares Stock & Reorder Exposure | `spares_inventory`, `spare_transactions` |
+| RPT-10 | Transfers & Condemnation | `asset_transfers`, `decommissioning_records` |
+| RPT-11 | Equipment Utilisation | `daily_utilization_logs` |
+| RPT-12 | Gate Pass & External Movement | `gate_passes` |
+| RPT-13 | Audit Trail & Data Governance | `audit_logs`, `assets` |
+
+**Data flow.** `useReportsData(hospitalId, appUser)` loads every operational table once, builds `catalog/department/vendor/user/asset` maps and a department-scoped subset, then each `ReportDefinition.build(data)` returns `{ kpis, chart, columns, rows, note }` synchronously. Switching reports never re-queries Supabase; the refresh button reloads the whole dataset.
+
+- Scope: `DEPT_HOD` is filtered to their department (assets, indents, POs/payments, tickets, transfers, utilisation, gate passes, calibrations, PM, decommissions); the other reporting roles are hospital-wide. `audit_logs` is hospital-scoped with a 2,000-row sample for RPT-13.
+- Charts use Recharts (`bar`, `stackedBar`, `line`, `area`, `pie`) in `ReportChart.tsx`.
+- Detail tables and exports share the same `columns` / `rows`; long tables are not truncated except RPT-13 (first 100 events on screen — the audit diff viewer lives in Settings).
+
+### 13.4 Exports (`src/lib/exports.ts`)
+
+| Function | Behaviour |
+|---|---|
+| `exportReportCsv(meta)` | UTF-8 BOM CSV: report header, KPI block, the detail table and the report note. |
+| `exportReportXlsx(meta)` | SheetJS workbook: `Report` sheet (meta + KPIs + table) plus a `Chart data` sheet when a chart exists. |
+| `exportReportPdf(meta)` | Landscape A4 jsPDF: branded banner, KPI strip (max 4), optional chart rasterised to PNG, paginated table with repeated headers, footer page numbers. |
+
+- Filename base: `RPT-0x_<slug>_<YYYY-MM-DD>`.
+- PDF chart capture clones the rendered Recharts `<svg>`, serialises it, draws it to a canvas at 2× and embeds the PNG. A capture failure never blocks the table (`catch` in `ReportsPage`).
+- Exports are client-side only; no storage upload and no database write.
+
+### 13.5 Settings — structure, custom fields, users
+
+`useSettingsData(hospitalId)` loads the hospital, departments, locations, users, custom-field definitions and a minimal asset projection, with the standard `requestRef` / `loading` / `error` / `refresh` pattern.
+
+| Tab | Component | Actions |
+|---|---|---|
+| Structure | `StructureTab.tsx` | Edit hospital name/address/city/state (code immutable); create/edit/soft-delete departments (code, name, HOD); create/edit/soft-delete buildings/locations. Department delete is blocked while it still owns assets. |
+| Custom fields | `CustomFieldsTab.tsx` | Create/edit/soft-delete `custom_field_definitions`; supports `TEXT`, `NUMBER`, `DATE`, `DROPDOWN` and `BOOLEAN`; shows usage counts read from `assets.custom_attributes`. Field keys are immutable. |
+| Users & roles | `UsersTab.tsx` | Edit `full_name`, `designation`, `mobile`, `role`, `department_id`, `is_active` plus the auth-link state; email is read-only (Supabase Auth owns it). |
+| Audit logs | `AuditLogsTab.tsx` | Paginated (25/page) `audit_logs` read with entity/action/date filters, actor mapping and the JSON diff viewer. |
+
+- No hard deletes: department/location/field removal is `UPDATE ... SET is_deleted = true`. Users are deactivated (`is_active = false`), never deleted.
+- `hospitals.code` is immutable because `app_current_hospital_id()` (and therefore almost every RLS policy) depends on it.
+- Changing a department code changes only future asset-code prefixes; existing `permanent_asset_code` values are immutable.
+- Auth identities are provisioned outside this UI; role changes take effect on the next profile load.
+
+### 13.6 Audit diff viewer
+
+`src/lib/audit.ts` normalises `old_values` / `new_values` (`Json`) into flat records, unions the keys and flags changed fields with a stable JSON comparison.
+
+`src/pages/settings/AuditDiff.tsx` (`AuditLogDetail`) shows changed fields first (before/after side by side), a collapsible list of unchanged fields, and the raw `old_values` / `new_values` JSON. `audit_logs` remains append-only and read-only from the client — the UI never writes audit rows.
+
+### 13.7 Verification
+
+```bash
+npm run typecheck   # tsc -b --noEmit - clean
+npm run build       # tsc -b && vite build - clean, dist/ emitted
+```
+
+Build note: the single main chunk is now ~2.3 MB raw / ~670 kB gzip (Recharts, jsPDF, SheetJS and every page), so Vite still warns about the 500 kB threshold. It is a size warning, not an error. The obvious next optimisation is `React.lazy` code-splitting for `/reports`, `/settings` and `BulkImportModal`.
+
+Live-data safety: Stage 5 introduced no write path into reporting tables. If you extend Settings, keep the same guards — soft-delete only, never touch `assets.permanent_asset_code`, `spares_inventory.current_stock` or `audit_logs`, and reuse `uploadHospitalDocument` for any future file field.
