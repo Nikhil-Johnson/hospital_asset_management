@@ -1,15 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import {
-  BadgeCheck,
-  Building2,
-  HeartPulse,
-  KeyRound,
-  Layers,
-  ShieldCheck,
-  Stethoscope,
-  Users,
-} from "lucide-react";
+import { BadgeCheck, HeartPulse, KeyRound, Stethoscope } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { DEMO_ACCOUNTS } from "@/lib/demoAccounts";
 import { DEMO_PASSWORD, HOSPITAL_CODE, HOSPITAL_NAME } from "@/lib/constants";
@@ -67,7 +58,7 @@ export function Login() {
   return (
     <div className="min-h-dvh bg-slate-100 lg:grid lg:grid-cols-[1.05fr_1fr]">
       {/* Clinical brand panel */}
-      <section className="relative hidden overflow-hidden bg-slate-900 px-10 py-12 text-white lg:flex lg:flex-col lg:justify-between">
+      <section className="relative hidden overflow-hidden bg-slate-900 px-10 py-12 text-white lg:flex lg:flex-col">
         <div
           className="pointer-events-none absolute inset-0 opacity-40"
           style={{
@@ -76,49 +67,23 @@ export function Login() {
           }}
           aria-hidden="true"
         />
-        <div className="relative">
-          <div className="flex items-center gap-3">
-            <span className="grid size-11 place-items-center rounded-xl bg-clinical-600">
-              <HeartPulse className="size-6" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-lg font-bold tracking-wide">BMAMMS</p>
-              <p className="text-[11px] font-medium uppercase tracking-[0.2em] text-clinical-300">
-                {HOSPITAL_CODE} · Phase 1
-              </p>
-            </div>
+        <div className="relative flex items-center gap-3">
+          <span className="grid size-11 place-items-center rounded-xl bg-clinical-600">
+            <HeartPulse className="size-6" aria-hidden="true" />
+          </span>
+          <div>
+            <p className="text-lg font-bold tracking-wide">BMAMMS</p>
+            <p className="text-[11px] font-medium tracking-wide text-clinical-300">
+              Biomedical Asset &amp; Maintenance Management System
+            </p>
           </div>
-
-          <h1 className="mt-14 max-w-lg text-4xl font-semibold leading-tight">
-            Every biomedical asset, accountable at every step.
-          </h1>
-          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
-            Asset registry, preventive maintenance, breakdown calls, calibration and spares — connected to one
-            hospital-scoped database with a full audit trail.
-          </p>
-
-          <ul className="mt-10 space-y-4 text-sm text-slate-200">
-            <li className="flex items-start gap-3">
-              <ShieldCheck className="mt-0.5 size-5 shrink-0 text-clinical-300" aria-hidden="true" />
-              <span>
-                Row-level security on all 23 tables — no hard deletes, append-only audit log.
-              </span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Users className="mt-0.5 size-5 shrink-0 text-clinical-300" aria-hidden="true" />
-              <span>Nine hospital roles from Super Admin to Department User, each with its own navigation.</span>
-            </li>
-            <li className="flex items-start gap-3">
-              <Layers className="mt-0.5 size-5 shrink-0 text-clinical-300" aria-hidden="true" />
-              <span>Trigger-owned PM schedules and a stock ledger that cannot drift from inventory.</span>
-            </li>
-          </ul>
         </div>
 
-        <div className="relative flex items-center gap-2 text-xs text-slate-400">
-          <Building2 className="size-4" aria-hidden="true" />
-          {HOSPITAL_NAME} · {HOSPITAL_CODE}
+        <div className="relative flex flex-1 items-center justify-center">
+          <p className="text-center text-2xl font-semibold tracking-tight text-white">{HOSPITAL_NAME}</p>
         </div>
+
+        <p className="relative text-xs text-slate-400">Authorized hospital staff only</p>
       </section>
 
       {/* Auth panel */}
@@ -248,9 +213,6 @@ export function Login() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900">Quick Role Login</h3>
-                  <p className="text-[11px] text-slate-500">
-                    Seeded hospital accounts — one click per role (Phase 1 QA &amp; presentation)
-                  </p>
                 </div>
                 <Stethoscope className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
               </div>
