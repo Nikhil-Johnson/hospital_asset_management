@@ -1,15 +1,55 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { BadgeCheck, HeartPulse, KeyRound, Stethoscope } from "lucide-react";
+import {
+  BadgeCheck,
+  CalendarCheck2,
+  PackageSearch,
+  Stethoscope,
+  Wrench,
+} from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { DEMO_ACCOUNTS } from "@/lib/demoAccounts";
 import { DEMO_PASSWORD, HOSPITAL_CODE, HOSPITAL_NAME } from "@/lib/constants";
-import { Badge } from "@/components/ui/Badge";
 import { Banner, FullPageLoader, Spinner } from "@/components/ui/Feedback";
 import { initials } from "@/lib/format";
 
 const inputClass =
   "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-clinical-500 focus:outline-none focus:ring-2 focus:ring-clinical-500/20 disabled:bg-slate-50";
+
+const INFO_SLIDES = [
+  {
+    title: "Central Asset & QR Registry",
+    text: "Track medical equipment from purchase order to installation, warranty, AMC/CMC contracts, and printable QR labels.",
+    image: "/images/slide-registry.jpg",
+    icon: PackageSearch,
+  },
+  {
+    title: "Preventive Maintenance & Calibration",
+    text: "Stay ahead of risk-based PM schedules, calibration due dates, and digital audit documentation.",
+    image: "/images/slide-pm.jpg",
+    icon: CalendarCheck2,
+  },
+  {
+    title: "Breakdown Calls & Spares",
+    text: "Log ward service calls quickly, manage vendor gate passes, and track biomedical spare parts in real time.",
+    image: "/images/slide-spares.jpg",
+    icon: Wrench,
+  },
+] as const;
+
+/* Soft slate ambience so the outer #121822 page reads as depth, not flat black. */
+const ambientOverlay: React.CSSProperties = {
+  backgroundImage:
+    "radial-gradient(58% 52% at 8% 0%, rgba(64, 96, 148, 0.30) 0%, rgba(18, 24, 34, 0) 62%), radial-gradient(52% 55% at 96% 100%, rgba(44, 68, 104, 0.34) 0%, rgba(18, 24, 34, 0) 65%), radial-gradient(40% 40% at 50% 120%, rgba(30, 48, 74, 0.40) 0%, rgba(18, 24, 34, 0) 70%)",
+};
+
+const ambientGrid: React.CSSProperties = {
+  backgroundImage:
+    "linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px), linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px)",
+  backgroundSize: "64px 64px",
+  maskImage: "radial-gradient(85% 75% at 50% 35%, #000 0%, rgba(0,0,0,0.35) 60%, transparent 90%)",
+  WebkitMaskImage: "radial-gradient(85% 75% at 50% 35%, #000 0%, rgba(0,0,0,0.35) 60%, transparent 90%)",
+};
 
 export function Login() {
   const { status, signInWithPassword, signUpWithPassword, signInAsDemoRole, demoLoginEnabled } = useAuth();
@@ -23,6 +63,17 @@ export function Login() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
+
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [carouselPaused, setCarouselPaused] = useState(false);
+
+  useEffect(() => {
+    if (carouselPaused || status === "authenticated") return;
+    const timer = window.setInterval(() => {
+      setActiveSlide((prev) => (prev + 1) % INFO_SLIDES.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [carouselPaused, status]);
 
   if (status === "loading") return <FullPageLoader label="Connecting to Supabase…" />;
   if (status === "authenticated") return <Navigate to={redirectTo} replace />;
@@ -54,69 +105,145 @@ export function Login() {
   }
 
   const formBusy = busy === "form";
+  const currentSlide = INFO_SLIDES[activeSlide];
+  const CurrentSlideIcon = currentSlide.icon;
 
   return (
-    <div className="min-h-dvh bg-slate-100 lg:grid lg:grid-cols-[1.05fr_1fr]">
-      {/* Clinical brand panel */}
-      <section className="relative hidden overflow-hidden bg-slate-900 px-10 py-12 text-white lg:flex lg:flex-col">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-40"
-          style={{
-            background:
-              "radial-gradient(60% 60% at 20% 10%, rgba(13,148,136,0.55) 0%, transparent 60%), radial-gradient(50% 50% at 90% 80%, rgba(56,189,248,0.25) 0%, transparent 55%)",
-          }}
-          aria-hidden="true"
-        />
-        <div className="relative flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-xl bg-clinical-600">
-            <HeartPulse className="size-6" aria-hidden="true" />
-          </span>
-          <div>
-            <p className="text-lg font-bold tracking-wide">BMAMMS</p>
-            <p className="text-[11px] font-medium tracking-wide text-clinical-300">
-              Biomedical Asset &amp; Maintenance Management System
-            </p>
-          </div>
-        </div>
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#C3BBB3] px-3 py-6 sm:px-6 lg:px-8 lg:py-10">
+      <style>{`
+        @keyframes bmamms-slide-in {
+          from { opacity: 0; transform: translateX(20px); }
+          to { opacity: 1; transform: translateX(0); }
+        }
+        .bmamms-slide { animation: bmamms-slide-in 0.45s ease both; }
+      `}</style>
 
-        <div className="relative flex flex-1 items-center justify-center">
-          <p className="text-center text-2xl font-semibold tracking-tight text-white">{HOSPITAL_NAME}</p>
-        </div>
+      <div className="pointer-events-none absolute inset-0" style={ambientOverlay} aria-hidden="true" />
+      <div className="pointer-events-none absolute inset-0" style={ambientGrid} aria-hidden="true" />
 
-        <p className="relative text-xs text-slate-400">Authorized hospital staff only</p>
-      </section>
-
-      {/* Auth panel */}
-      <section className="flex min-h-dvh flex-col justify-center px-4 py-10 sm:px-8">
-        <div className="mx-auto w-full max-w-md">
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="grid size-10 place-items-center rounded-xl bg-clinical-600 text-white">
-              <HeartPulse className="size-5" aria-hidden="true" />
-            </span>
-            <div>
-              <p className="text-base font-bold text-slate-900">BMAMMS</p>
-              <p className="text-[11px] uppercase tracking-widest text-slate-500">
-                {HOSPITAL_CODE} · {HOSPITAL_NAME}
-              </p>
+      <div className="relative z-10 grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-[0_40px_100px_-32px_rgba(2,8,20,0.85)] lg:grid-cols-[1.02fr_1fr]">
+        {/* Institutional brand panel */}
+        <aside
+          className="relative flex flex-col overflow-hidden bg-[#18212F] text-white"
+          onMouseEnter={() => setCarouselPaused(true)}
+          onMouseLeave={() => setCarouselPaused(false)}
+        >
+          {/* Layer 1 — horizontal sliding photo track (z-0, behind everything) */}
+          <div className="z-0 absolute inset-0 overflow-hidden">
+            <div
+              className="flex h-full w-full transition-transform duration-700 ease-in-out"
+              style={{ transform: `translateX(-${activeSlide * 100}%)` }}
+            >
+              {INFO_SLIDES.map((slide) => (
+                <div key={slide.title} className="relative h-full w-full min-w-full shrink-0">
+                  <img
+                    src={slide.image}
+                    alt={slide.title}
+                    className="h-full w-full object-cover object-center opacity-45"
+                  />
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-panel">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">
-                  {mode === "signin" ? "Sign in to BMAMMS" : "Create your account"}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  {mode === "signin"
-                    ? "Use your hospital email, or pick a seeded role below."
-                    : "New accounts need a matching hospital profile before data is visible."}
+          {/* Layer 2 — semi-transparent dark slate wash keeps photos visible, text crisp */}
+          <div
+            className="z-10 pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/50 to-slate-950/70"
+            aria-hidden="true"
+          />
+
+          {/* Layer 3 — brand header, headline and frosted info card */}
+          <div className="relative z-20 flex h-full flex-col justify-between px-6 py-8 sm:px-9 sm:py-10 lg:px-11 lg:py-12">
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white backdrop-blur">
+                <svg viewBox="0 0 32 32" className="size-7" fill="none" aria-hidden="true">
+                  <rect
+                    x="1.75"
+                    y="1.75"
+                    width="28.5"
+                    height="28.5"
+                    rx="7"
+                    stroke="currentColor"
+                    strokeOpacity="0.55"
+                    strokeWidth="1.5"
+                  />
+                  <path d="M16 9v14M9 16h14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+                  <circle cx="7.5" cy="7.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
+                  <circle cx="24.5" cy="7.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
+                  <circle cx="7.5" cy="24.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
+                  <circle cx="24.5" cy="24.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
+                </svg>
+              </span>
+              <div className="min-w-0">
+                <p className="text-lg font-bold tracking-[0.18em] text-white">BMAMMS</p>
+                <p className="text-[11px] font-medium leading-snug text-slate-400">
+                  Biomedical Asset &amp; Maintenance Management System
                 </p>
               </div>
-              <Badge tone="clinical">
-                <KeyRound className="size-3" aria-hidden="true" />
-                Supabase Auth
-              </Badge>
+            </div>
+
+            <div className="mt-10 lg:mt-0">
+              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-200/80 backdrop-blur">
+                <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
+                {HOSPITAL_CODE}
+              </span>
+              <h1 className="mt-5 max-w-sm text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+                Biomedical Asset & Maintenance Management System
+              </h1>
+              <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
+                BMAMMS is a single hospital management dashboard for the asset management system at {HOSPITAL_NAME}s.
+                
+              </p>
+            </div>
+
+            <div className="mt-8">
+              <div className="rounded-2xl border border-white/15 bg-white/10 p-5 shadow-xl shadow-black/40 backdrop-blur-md">
+                <div key={activeSlide} className="bmamms-slide flex items-start gap-3">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/15 text-white ring-1 ring-white/20">
+                    <CurrentSlideIcon className="size-4" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">{currentSlide.title}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-200/90">{currentSlide.text}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-3 flex items-center gap-2">
+                {INFO_SLIDES.map((slide, index) => (
+                  <button
+                    key={slide.title}
+                    type="button"
+                    onClick={() => setActiveSlide(index)}
+                    aria-label={`Show ${slide.title}`}
+                    aria-current={index === activeSlide}
+                    className={`h-1.5 rounded-full transition-all ${
+                      index === activeSlide
+                        ? "w-6 bg-white"
+                        : "w-1.5 bg-white/35 hover:bg-white/60"
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        {/* Authentication panel */}
+        <section className="flex flex-col bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
+          <div className="mx-auto w-full max-w-md">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-clinical-700">
+                Secure access
+              </p>
+              <h2 className="mt-1 text-xl font-semibold text-slate-900">
+                {mode === "signin" ? "Sign in to BMAMMS" : "Create your account"}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                {mode === "signin"
+                  ? "Use your hospital email, or pick a role."
+                  : "New accounts need a matching hospital profile before data is visible."}
+              </p>
             </div>
 
             <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
@@ -206,65 +333,64 @@ export function Login() {
                 {mode === "signin" ? "Sign in" : "Create account"}
               </button>
             </form>
-          </div>
 
-          {demoLoginEnabled ? (
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-panel">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Quick Role Login</h3>
+            {demoLoginEnabled ? (
+              <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900">Quick Role Login</h3>
+                  </div>
+                  <Stethoscope className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
                 </div>
-                <Stethoscope className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
-              </div>
 
-              <ul className="scrollbar-slim mt-3 max-h-80 space-y-1.5 overflow-y-auto pr-1">
-                {DEMO_ACCOUNTS.map((account) => (
-                  <li key={account.email}>
-                    <button
-                      type="button"
-                      onClick={() => void handleDemoLogin(account.email)}
-                      disabled={busy !== null}
-                      className="flex w-full items-center gap-3 rounded-lg border border-slate-200 px-3 py-2 text-left transition hover:border-clinical-300 hover:bg-clinical-50/50 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
-                        {initials(account.fullName)}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center gap-2">
-                          <span className="truncate text-xs font-semibold text-slate-900">{account.roleLabel}</span>
-                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
-                            {account.deptCode}
+                <ul className="scrollbar-slim mt-3 max-h-80 space-y-1.5 overflow-y-auto pr-1">
+                  {DEMO_ACCOUNTS.map((account) => (
+                    <li key={account.email}>
+                      <button
+                        type="button"
+                        onClick={() => void handleDemoLogin(account.email)}
+                        disabled={busy !== null}
+                        className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-clinical-300 hover:bg-clinical-50/50 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                          {initials(account.fullName)}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="truncate text-xs font-semibold text-slate-900">{account.roleLabel}</span>
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
+                              {account.deptCode}
+                            </span>
                           </span>
+                          <span className="block truncate text-[11px] text-slate-500">{account.fullName}</span>
                         </span>
-                        <span className="block truncate text-[11px] text-slate-500">{account.fullName}</span>
-                      </span>
-                      {busy === account.email ? (
-                        <Spinner />
-                      ) : (
-                        <span className="text-[10px] font-semibold uppercase tracking-wide text-clinical-700">
-                          Enter
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+                        {busy === account.email ? (
+                          <Spinner />
+                        ) : (
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-clinical-700">
+                            Enter
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
 
-              <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-                Shared demo password:{" "}
-                <code className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700 ring-1 ring-slate-200">
-                  {DEMO_PASSWORD}
-                </code>{" "}
-                · provisioned by <code>003_auth_rls_bridge.sql</code>
-              </p>
-            </div>
-          ) : null}
+                <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[11px] text-slate-500 ring-1 ring-slate-200">
+                  Shared demo password:{" "}
+                  <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                    {DEMO_PASSWORD}
+                  </code>
+                </p>
+              </div>
+            ) : null}
 
-          <p className="mt-6 text-center text-[11px] text-slate-400">
-            BMAMMS · {HOSPITAL_CODE} · Biomedical Asset &amp; Maintenance Management System
-          </p>
-        </div>
-      </section>
+            <p className="mt-6 text-center text-[11px] text-slate-400">
+              {HOSPITAL_CODE} · Biomedical Asset &amp; Maintenance Management System
+            </p>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
