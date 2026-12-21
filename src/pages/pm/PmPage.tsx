@@ -16,7 +16,6 @@ import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, inputClass, selectClass } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
 import { Tabs } from "@/components/ui/Tabs";
-import { ROLE_LABELS } from "@/config/navigation";
 import { PM_SCHEDULE_TONES, RISK_LABELS, RISK_TONES, OPERATIONAL_LABELS } from "@/lib/display";
 import { formatDate } from "@/lib/format";
 import { CompletePmModal } from "@/pages/pm/CompletePmModal";
@@ -137,13 +136,10 @@ export function PmPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Preventive Maintenance</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Preventive Maintenance</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Trigger-generated PM queue. Complete a visit with a pass/fail checklist, attach the PM report, or escalate a
-            detected fault straight into a breakdown service call.
+            Scheduled preventive maintenance queue. Complete visits with a pass/fail checklist, attach service reports,
+            or escalate detected faults to a breakdown call.
           </p>
         </div>
         <button
@@ -168,7 +164,7 @@ export function PmPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         <SummaryTile label="Overdue" value={buckets.OVERDUE} hint="Past the scheduled date" tone="danger" />
         <SummaryTile label="Due in 7 days" value={buckets.DUE} hint="Complete this week" tone="warning" />
         <SummaryTile label="Upcoming" value={buckets.UPCOMING} hint="Scheduled beyond 7 days" />

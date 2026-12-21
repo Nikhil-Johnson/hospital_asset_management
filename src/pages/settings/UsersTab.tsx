@@ -74,7 +74,7 @@ function UserModal({
       open
       onClose={onClose}
       title={`Edit ${user.full_name}`}
-      description="Role and department drive sidebar access, default scope and approval rights."
+      description="Role and department drive navigation access, default scope and approval rights."
       size="lg"
       footer={
         <>

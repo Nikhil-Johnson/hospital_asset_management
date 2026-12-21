@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Banner } from "@/components/ui/Feedback";
 import { Tabs } from "@/components/ui/Tabs";
-import { ROLE_LABELS } from "@/config/navigation";
 import { CatalogTab } from "@/pages/masters/CatalogTab";
 import { VendorsTab } from "@/pages/masters/VendorsTab";
 
@@ -25,10 +24,7 @@ export function MastersPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Master Catalog & Vendors</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Master Catalog & Vendors</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             The catalogue every indent starts from, with historical breakdown counts per model, plus the vendor and
             agency directory used by procurement and maintenance.

@@ -8,7 +8,7 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, inputClass, selectClass } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
-import { CREATE_SERVICE_CALL_ROLES, ROLE_LABELS } from "@/config/navigation";
+import { CREATE_SERVICE_CALL_ROLES } from "@/config/navigation";
 import {
   TICKET_PRIORITY_LABELS,
   TICKET_PRIORITY_TONES,
@@ -121,10 +121,7 @@ export function TicketsPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Breakdown Service Calls</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Breakdown Service Calls</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Corrective maintenance lifecycle with assignment, timestamped vendor notes, spare issues, gate passes and
             downtime capture.
@@ -159,7 +156,7 @@ export function TicketsPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         <SummaryTile label="Open calls" value={stats.open} hint="OPEN → EXTERNAL_SERVICE" />
         <SummaryTile label="Critical" value={stats.critical} hint="Open critical priority" tone="danger" />
         <SummaryTile label="In progress" value={stats.active} hint="Assigned or being worked" tone="warning" />

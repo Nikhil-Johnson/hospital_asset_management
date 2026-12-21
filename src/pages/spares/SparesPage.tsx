@@ -15,7 +15,6 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, inputClass, selectClass } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
-import { ROLE_LABELS } from "@/config/navigation";
 import { SPARE_TXN_LABELS, SPARE_TXN_TONES } from "@/lib/display";
 import { formatCurrency, formatDateTime } from "@/lib/format";
 import { AddSpareModal, StockMovementModal } from "@/pages/spares/SpareModals";
@@ -70,14 +69,9 @@ export function SparesPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Biomedical Spares Inventory</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Biomedical Spares Inventory</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Stock levels, reorder alerts and the append-only transaction ledger. Every movement is a{" "}
-            <code className="rounded bg-slate-100 px-1 text-[11px]">spare_transactions</code> row — triggers deduct stock
-            and raise low-stock alerts.
+            Stock levels, reorder alerts and the append-only transaction ledger.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +103,7 @@ export function SparesPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         <SummaryTile label="SKUs tracked" value={stats.skus} hint="Soft-deleted spares excluded" />
         <SummaryTile label="At / below reorder" value={stats.low} hint="Trigger writes low-stock alerts" tone="warning" />
         <SummaryTile label="Out of stock" value={stats.out} hint="Cannot be issued to a ticket" tone="danger" />

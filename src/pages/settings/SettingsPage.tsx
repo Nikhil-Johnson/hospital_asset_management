@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Banner, Spinner } from "@/components/ui/Feedback";
 import { Tabs, type TabDefinition } from "@/components/ui/Tabs";
-import { ROLE_LABELS } from "@/config/navigation";
 import { AuditLogsTab } from "@/pages/settings/AuditLogsTab";
 import { CustomFieldsTab } from "@/pages/settings/CustomFieldsTab";
 import { StructureTab } from "@/pages/settings/StructureTab";
@@ -17,7 +16,7 @@ type SettingsTabKey = "structure" | "fields" | "users" | "audit";
 const TAB_KEYS: SettingsTabKey[] = ["structure", "fields", "users", "audit"];
 
 export function SettingsPage() {
-  const { role, hospitalId } = useAuth();
+  const { hospitalId } = useAuth();
   const settings = useSettingsData(hospitalId);
   const [params, setParams] = useSearchParams();
 
@@ -64,8 +63,7 @@ export function SettingsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">System Settings &amp; Audit Logs</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">System Settings &amp; Audit Logs</h1>
             <Badge tone="clinical">
               <ShieldCheck className="size-3" aria-hidden="true" />
               Admin only

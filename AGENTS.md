@@ -429,9 +429,8 @@ D:\Hosptal_Asset_Management_System
     ├── components/
     │   ├── auth/ProtectedRoute.tsx    # ProtectedRoute + RequireModule
     │   ├── documents/DocumentLink.tsx # signed-URL opener for private bucket paths
-    │   ├── layout/AppShell.tsx        # sidebar + topbar + Outlet + footer
-    │   ├── layout/Sidebar.tsx         # role-filtered nav, user card, logout
-    │   ├── layout/Topbar.tsx          # hospital header, search placeholder, quick action
+    │   ├── layout/AppShell.tsx        # sticky top nav + editorial canvas + Outlet + footer
+    │   ├── layout/Topbar.tsx          # RBAC-filtered top nav menus, search, alerts, profile
     │   ├── layout/NotificationBell.tsx
     │   └── ui/{Card,Badge,StatCard,Feedback,Form,Modal,Tabs}.tsx
     ├── hooks/
@@ -581,7 +580,7 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 
 1. Add the page under `src/pages/<module>/`.
 2. In `src/config/navigation.ts`, add the `NAV_ITEMS` entry and the roles in `ROLE_MATRIX`; keep existing paths unchanged.
-3. In `src/App.tsx`, add a guarded `<Route>` with `<RequireModule navKey="…">` — the sidebar entry and active states come for free.
+3. In `src/App.tsx`, add a guarded `<Route>` with `<RequireModule navKey="…">` — the top navigation entry and active states come for free.
 4. Use `RowOf<"table">` / `InsertOf<"table">` from `src/types/bmamms.ts` and `supabase` from `src/lib/supabase.ts`.
 5. Never insert `pm_schedules` for a new asset, never write `spares_inventory.current_stock`, and soft-delete with `UPDATE ... is_deleted = true`.
 

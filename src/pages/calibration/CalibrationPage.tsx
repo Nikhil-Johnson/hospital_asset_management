@@ -9,7 +9,6 @@ import { Button, inputClass } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
 import { Tabs } from "@/components/ui/Tabs";
 import { DocumentLink } from "@/components/documents/DocumentLink";
-import { ROLE_LABELS } from "@/config/navigation";
 import { formatDate } from "@/lib/format";
 import { RecordCalibrationModal } from "@/pages/calibration/RecordCalibrationModal";
 
@@ -72,10 +71,7 @@ export function CalibrationPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Calibration Tracking</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Calibration Tracking</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Certificates, calibration labs and next-due tracking. Due dates are derived from the asset cycle; certificate
             PDFs open through signed URLs from the private bucket.
@@ -110,7 +106,7 @@ export function CalibrationPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         <SummaryTile label="Completed records" value={counts.COMPLETED} hint="Every certificate logged" tone="success" />
         <SummaryTile label="Scheduled" value={counts.SCHEDULED} hint="Next due beyond 30 days" />
         <SummaryTile label="Due" value={counts.DUE} hint="Next due within 30 days" tone="warning" />

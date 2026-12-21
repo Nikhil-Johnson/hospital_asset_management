@@ -50,6 +50,23 @@ export function greeting(): string {
   return "Good evening";
 }
 
+/** Editorial long date, e.g. "Tuesday, 15 December 2026". */
+export function todayEditorial(): string {
+  return new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+
+/** First name without an honorific, used for the dashboard greeting. */
+export function firstName(name: string | null | undefined): string {
+  if (!name) return "";
+  const cleaned = name.replace(/^(Dr|Mr|Mrs|Ms|Prof)\.?\s+/i, "").trim();
+  return cleaned.split(/\s+/)[0] ?? "";
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const date = new Date(iso);

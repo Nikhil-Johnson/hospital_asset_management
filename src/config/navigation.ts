@@ -53,7 +53,28 @@ export type NavItem = {
 };
 
 /**
- * Single source of truth for routes + sidebar. All Phase-1 modules are live;
+ * Top navigation sections. Each section is rendered as a dropdown (or a direct
+ * link for Overview) and is hidden entirely when the signed-in role has no
+ * permitted route inside it. Permission filtering still runs through
+ * `canAccessNav`; this list only controls grouping and order.
+ */
+export type NavSection = {
+  id: "overview" | "assets" | "maintenance" | "procurement" | "inventory" | "reports";
+  label: string;
+  keys: readonly NavKey[];
+};
+
+export const NAV_SECTIONS: readonly NavSection[] = [
+  { id: "overview", label: "Overview", keys: ["dashboard"] },
+  { id: "assets", label: "Assets", keys: ["assets", "masters", "transfers"] },
+  { id: "maintenance", label: "Maintenance", keys: ["pm", "tickets", "calibration"] },
+  { id: "procurement", label: "Procurement", keys: ["procurement"] },
+  { id: "inventory", label: "Inventory", keys: ["spares", "utilization"] },
+  { id: "reports", label: "Reports", keys: ["reports", "settings"] },
+];
+
+/**
+ * Single source of truth for routes + navigation. All Phase-1 modules are live;
  * paths must not change.
  */
 export const NAV_ITEMS: readonly NavItem[] = [
@@ -135,7 +156,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Daily Utilization Logs",
     group: "inventory",
     icon: Activity,
-    description: "Shift-wise operating hours and case/scan counts — never patient data.",
+    description: "Shift-wise operating hours and case/scan counts, never patient data.",
   },
   {
     key: "reports",

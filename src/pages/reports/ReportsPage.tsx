@@ -15,7 +15,6 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
-import { ROLE_LABELS } from "@/config/navigation";
 import { exportReportCsv, exportReportPdf, exportReportXlsx } from "@/lib/exports";
 import { friendlyError } from "@/lib/errors";
 import { todayIso } from "@/lib/format";
@@ -36,7 +35,7 @@ function slugify(value: string): string {
 }
 
 export function ReportsPage() {
-  const { appUser, role, hospitalId } = useAuth();
+  const { appUser, hospitalId } = useAuth();
   const { data, loading, error, refresh } = useReportsData(hospitalId, appUser);
   const [params, setParams] = useSearchParams();
   const chartRef = useRef<HTMLDivElement>(null);
@@ -137,8 +136,7 @@ export function ReportsPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Reports &amp; Analytics</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Reports &amp; Analytics</h1>
             <Badge tone="clinical">
               <ShieldCheck className="size-3" aria-hidden="true" />
               Read-only
@@ -149,10 +147,6 @@ export function ReportsPage() {
               </Badge>
             ) : null}
           </div>
-          <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Thirteen cross-module reports built from the live Phase-1 schema. Every report exports to PDF,
-            Excel and CSV without writing to the database.
-          </p>
         </div>
         <button
           type="button"
@@ -177,7 +171,7 @@ export function ReportsPage() {
       ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[290px_1fr]">
-        <aside className="space-y-3 self-start lg:sticky lg:top-20">
+        <aside className="space-y-3 self-start lg:sticky lg:top-16">
           <Card>
             <CardHeader
               title="Report library"
@@ -288,7 +282,7 @@ export function ReportsPage() {
             </Card>
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
                 {result.kpis.map((kpi) => (
                   <SummaryTile
                     key={kpi.label}

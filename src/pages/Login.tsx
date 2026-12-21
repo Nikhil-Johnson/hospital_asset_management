@@ -3,8 +3,9 @@ import { Navigate, useLocation } from "react-router-dom";
 import {
   BadgeCheck,
   CalendarCheck2,
+  ChevronLeft,
+  ChevronRight,
   PackageSearch,
-  Stethoscope,
   Wrench,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -124,7 +125,16 @@ export function Login() {
       <div className="relative z-10 grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-[0_40px_100px_-32px_rgba(2,8,20,0.85)] lg:grid-cols-[1.02fr_1fr]">
         {/* Institutional brand panel */}
         <aside
-          className="relative flex flex-col overflow-hidden bg-[#18212F] text-white"
+          className="group/pane relative flex cursor-pointer flex-col overflow-hidden bg-[#18212F] text-white"
+          onClick={(event) => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const goPrevious = event.clientX - rect.left < rect.width / 2;
+            setActiveSlide((prev) =>
+              goPrevious
+                ? (prev - 1 + INFO_SLIDES.length) % INFO_SLIDES.length
+                : (prev + 1) % INFO_SLIDES.length,
+            );
+          }}
           onMouseEnter={() => setCarouselPaused(true)}
           onMouseLeave={() => setCarouselPaused(false)}
         >
@@ -183,11 +193,10 @@ export function Login() {
             </div>
 
             <div className="mt-10 lg:mt-0">
-              <span className="inline-flex w-fit items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-200/80 backdrop-blur">
-                <span className="size-1.5 rounded-full bg-white" aria-hidden="true" />
-                {HOSPITAL_CODE}
-              </span>
-              <h1 className="mt-5 max-w-sm text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+              <p className="text-xs font-medium uppercase tracking-wider text-slate-300">
+                {HOSPITAL_CODE} | {HOSPITAL_NAME}
+              </p>
+              <h1 className="mt-4 max-w-sm text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
                 Biomedical Asset & Maintenance Management System
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
@@ -214,7 +223,10 @@ export function Login() {
                   <button
                     key={slide.title}
                     type="button"
-                    onClick={() => setActiveSlide(index)}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setActiveSlide(index);
+                    }}
                     aria-label={`Show ${slide.title}`}
                     aria-current={index === activeSlide}
                     className={`h-1.5 rounded-full transition-all ${
@@ -227,16 +239,26 @@ export function Login() {
               </div>
             </div>
           </div>
+
+          <span
+            className="pointer-events-none absolute left-3 top-1/2 z-30 -translate-y-1/2 text-white opacity-0 transition-opacity duration-200 group-hover/pane:opacity-70"
+            aria-hidden="true"
+          >
+            <ChevronLeft className="size-5" />
+          </span>
+          <span
+            className="pointer-events-none absolute right-3 top-1/2 z-30 -translate-y-1/2 text-white opacity-0 transition-opacity duration-200 group-hover/pane:opacity-70"
+            aria-hidden="true"
+          >
+            <ChevronRight className="size-5" />
+          </span>
         </aside>
 
         {/* Authentication panel */}
         <section className="flex flex-col bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
           <div className="mx-auto w-full max-w-md">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-clinical-700">
-                Secure access
-              </p>
-              <h2 className="mt-1 text-xl font-semibold text-slate-900">
+              <h2 className="text-xl font-semibold text-slate-900">
                 {mode === "signin" ? "Sign in to BMAMMS" : "Create your account"}
               </h2>
               <p className="mt-1 text-xs text-slate-500">
@@ -335,53 +357,46 @@ export function Login() {
             </form>
 
             {demoLoginEnabled ? (
-              <div className="mt-6 rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-semibold text-slate-900">Quick Role Login</h3>
-                  </div>
-                  <Stethoscope className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
+              <div className="mt-6 border-t border-slate-200 pt-5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <h3 className="text-sm font-semibold text-slate-800">Quick Role Login</h3>
+                  <p className="text-xs text-slate-500">Password: {DEMO_PASSWORD}</p>
                 </div>
 
-                <ul className="scrollbar-slim mt-3 max-h-80 space-y-1.5 overflow-y-auto pr-1">
+                <ul className="scrollbar-slim mt-4 grid max-h-80 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
                   {DEMO_ACCOUNTS.map((account) => (
                     <li key={account.email}>
                       <button
                         type="button"
                         onClick={() => void handleDemoLogin(account.email)}
                         disabled={busy !== null}
-                        className="flex w-full items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left transition hover:border-clinical-300 hover:bg-clinical-50/50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="group/role flex w-full items-center gap-2.5 rounded-md border border-slate-200/80 bg-white px-2.5 py-2 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
-                        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-[10px] font-bold text-slate-600">
+                        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-medium text-slate-700">
                           {initials(account.fullName)}
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="flex items-center gap-2">
-                            <span className="truncate text-xs font-semibold text-slate-900">{account.roleLabel}</span>
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-semibold text-slate-500">
-                              {account.deptCode}
-                            </span>
+                          <span className="block truncate text-xs font-semibold text-slate-800">
+                            {account.roleLabel}
                           </span>
-                          <span className="block truncate text-[11px] text-slate-500">{account.fullName}</span>
+                          <span className="block truncate text-[11px] text-slate-500">
+                            {account.fullName} · {account.deptCode}
+                          </span>
                         </span>
                         {busy === account.email ? (
                           <Spinner />
                         ) : (
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-clinical-700">
-                            Enter
+                          <span
+                            className="ml-1 shrink-0 text-xs text-slate-400 opacity-0 transition-opacity group-hover/role:opacity-100"
+                            aria-hidden="true"
+                          >
+                            -&gt;
                           </span>
                         )}
                       </button>
                     </li>
                   ))}
                 </ul>
-
-                <p className="mt-3 rounded-lg bg-white px-3 py-2 text-[11px] text-slate-500 ring-1 ring-slate-200">
-                  Shared demo password:{" "}
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                    {DEMO_PASSWORD}
-                  </code>
-                </p>
               </div>
             ) : null}
 

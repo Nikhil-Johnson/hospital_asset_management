@@ -2,6 +2,7 @@
 
 @theme {
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif;
 
   --color-clinical-50: #f0fdfa;
   --color-clinical-100: #ccfbf1;
@@ -15,7 +16,7 @@
   --color-clinical-900: #134e4a;
   --color-clinical-950: #042f2e;
 
-  --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 28px -18px rgb(15 23 42 / 0.35);
+  --shadow-panel: 0 1px 2px rgb(28 25 34 / 0.04), 0 12px 28px -22px rgb(28 25 34 / 0.28);
 }
 
 @layer base {
@@ -26,18 +27,19 @@
   }
 
   body {
-    @apply bg-slate-100 font-sans text-slate-800 antialiased;
+    @apply bg-[#F7F7F5] font-sans text-stone-900 antialiased;
   }
 
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-clinical-600;
+    @apply outline-2 outline-offset-2 outline-clinical-800;
   }
 }
 
-/* Slim, unobtrusive scrollbars for the sidebar and notification list. */
+/* Slim, unobtrusive scrollbars for the navigation and notification list. */
 @layer utilities {
-  .scrollbar-slim {
+  .scrollbar-slim,
+  .scrollbar-thin {
     scrollbar-width: thin;
-    scrollbar-color: rgb(148 163 184 / 0.6) transparent;
+    scrollbar-color: rgb(168 162 158 / 0.6) transparent;
   }
 }

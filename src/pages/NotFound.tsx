@@ -13,7 +13,7 @@ export function NotFound() {
           <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">404</p>
           <h1 className="text-lg font-semibold text-slate-900">That page does not exist</h1>
           <p className="max-w-xs text-sm text-slate-500">
-            The route is not registered in the BMAMMS shell. Use the sidebar, or return to the dashboard.
+            The route is not registered in the BMAMMS shell. Use the top navigation, or return to the dashboard.
           </p>
           <Link
             to="/dashboard"

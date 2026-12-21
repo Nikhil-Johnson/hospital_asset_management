@@ -20,7 +20,7 @@ export function Tabs<T extends string>({
   ariaLabel: string;
 }) {
   return (
-    <div className="border-b border-slate-200">
+    <div className="border-b border-stone-200">
       <div role="tablist" aria-label={ariaLabel} className="flex flex-wrap gap-1">
         {tabs.map((tab) => {
           const selected = tab.key === active;
@@ -32,10 +32,10 @@ export function Tabs<T extends string>({
               aria-selected={selected}
               onClick={() => onChange(tab.key)}
               title={tab.description}
-              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm font-semibold transition ${
+              className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3.5 py-2.5 text-sm transition-colors ${
                 selected
-                  ? "border-clinical-600 text-clinical-800"
-                  : "border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-700"
+                  ? "border-[#115E59] font-semibold text-stone-950"
+                  : "border-transparent text-stone-500 hover:border-stone-300 hover:text-stone-800"
               }`}
             >
               {tab.icon}

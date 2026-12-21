@@ -34,24 +34,24 @@ export function NotificationBell() {
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="relative grid size-10 place-items-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-clinical-300 hover:text-clinical-700"
+        className="relative grid size-9 place-items-center rounded-md text-stone-600 transition-colors hover:bg-stone-200/60 hover:text-stone-900"
         aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         aria-expanded={open}
       >
-        <Bell className="size-5" aria-hidden="true" />
+        <Bell className="size-4.5" aria-hidden="true" />
         {unread > 0 ? (
-          <span className="absolute -right-1 -top-1 grid min-w-5 place-items-center rounded-full bg-rose-600 px-1 text-[10px] font-bold leading-5 text-white ring-2 ring-white">
+          <span className="absolute right-0 top-0 grid min-w-4 place-items-center rounded-full bg-[#B91C1C] px-1 text-[9px] font-bold leading-4 text-white ring-2 ring-[#FAFAF8]">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[22rem] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-panel">
-          <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+        <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden border border-stone-200 bg-white shadow-[0_18px_40px_-28px_rgba(28,25,34,0.5)]">
+          <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <div>
-              <p className="text-sm font-semibold text-slate-900">Notifications</p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-sm font-semibold text-stone-900">Notifications</p>
+              <p className="text-[11px] text-stone-500">
                 {unread > 0 ? `${unread} unread for your role` : "You are all caught up"}
               </p>
             </div>
@@ -59,7 +59,7 @@ export function NotificationBell() {
               type="button"
               onClick={() => void markAllRead()}
               disabled={unread === 0}
-              className="rounded-md px-2 py-1 text-[11px] font-semibold text-clinical-700 hover:bg-clinical-50 disabled:cursor-not-allowed disabled:text-slate-300"
+              className="rounded px-2 py-1 text-[11px] font-semibold text-[#115E59] transition-colors hover:bg-stone-100 disabled:cursor-not-allowed disabled:text-stone-300"
             >
               Mark all read
             </button>
@@ -79,20 +79,20 @@ export function NotificationBell() {
                 description="Trigger-generated alerts (low stock, PM escalation) will appear here."
               />
             ) : (
-              <ul className="divide-y divide-slate-100">
+              <ul className="divide-y divide-stone-100">
                 {items.map((item) => (
-                  <li key={item.notification_id} className={`px-4 py-3 ${item.is_read ? "" : "bg-clinical-50/40"}`}>
+                  <li key={item.notification_id} className={`px-4 py-3 ${item.is_read ? "" : "bg-stone-50"}`}>
                     <div className="flex items-start gap-2">
                       <span
-                        className={`mt-1.5 size-2 shrink-0 rounded-full ${
-                          item.is_read ? "bg-slate-200" : "bg-clinical-600"
+                        className={`mt-1.5 size-1.5 shrink-0 rounded-full ${
+                          item.is_read ? "bg-stone-300" : "bg-[#115E59]"
                         }`}
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-slate-900">{item.title}</p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{item.message}</p>
-                        <p className="mt-1 text-[10px] uppercase tracking-wide text-slate-400">
+                        <p className="text-xs font-semibold text-stone-900">{item.title}</p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">{item.message}</p>
+                        <p className="mt-1 text-[10px] uppercase tracking-[0.06em] text-stone-400">
                           {formatRelativeTime(item.created_at)}
                           {item.recipient_role ? ` · ${item.recipient_role}` : ""}
                         </p>

@@ -7,7 +7,6 @@ import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, inputClass, selectClass } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
-import { ROLE_LABELS } from "@/config/navigation";
 import { SHIFT_LABELS } from "@/lib/display";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { LogShiftModal } from "@/pages/utilization/LogShiftModal";
@@ -67,13 +66,9 @@ export function UtilizationPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Daily Utilization Logs</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Daily Utilization Logs</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Shift-wise operating hours and case/scan counts. This table is deliberately free of patient identifiers — the
-            log form enforces a confirmation checkbox.
+            Shift-wise operating hours and case/scan counts. These tables does not contain any patient details.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -105,7 +100,7 @@ export function UtilizationPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         <SummaryTile label="Logs" value={stats.total} hint="Visible to your role" />
         <SummaryTile label="Logged today" value={stats.today} hint="Current date" tone="warning" />
         <SummaryTile label="Operating hours" value={stats.hours.toFixed(1)} hint="Sum across visible logs" tone="success" />

@@ -1,192 +1,206 @@
-import {
-  BadgeCheck,
-  Boxes,
-  CalendarCheck,
-  ClipboardList,
-  PackageSearch,
-  RefreshCw,
-  ShieldCheck,
-  Wrench,
-} from "lucide-react";
 import { Link } from "react-router-dom";
+import { RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
-import { Badge } from "@/components/ui/Badge";
-import { Card, CardBody, CardHeader } from "@/components/ui/Card";
-import { StatCard } from "@/components/ui/StatCard";
+import { useDashboardOverview } from "@/hooks/useDashboardOverview";
 import { Banner } from "@/components/ui/Feedback";
-import { ROLE_LABELS, navItemsForRole } from "@/config/navigation";
-import { greeting, todayLong } from "@/lib/format";
-export function Dashboard() {
-  const { appUser, role, canAccess } = useAuth();
-  const { stats, scope, loading, error, refresh } = useDashboardStats(appUser);
+import { CREATE_SERVICE_CALL_ROLES, type NavKey } from "@/config/navigation";
+import { firstName, greeting, todayEditorial } from "@/lib/format";
+import { NeedsAttention } from "@/pages/dashboard/NeedsAttention";
+import {
+  AssetsWidget,
+  MaintenanceWidget,
+  ProcurementWidget,
+  SparesWidget,
+  TicketsWidget,
+  TransfersWidget,
+  UtilizationWidget,
+} from "@/pages/dashboard/DashboardWidgets";
 
-  const allowedModules = navItemsForRole(role).filter((item) => item.key !== "dashboard");
-  const showSpares = canAccess("spares");
+const KPI_GRID: Record<number, string> = {
+  1: "lg:grid-cols-1",
+  2: "lg:grid-cols-2",
+  3: "lg:grid-cols-3",
+  4: "lg:grid-cols-4",
+  5: "lg:grid-cols-5",
+};
+
+export function Dashboard() {
+  const { appUser, role, hospitalName, canAccess } = useAuth();
+  const { stats, loading, error, refresh } = useDashboardStats(appUser);
+  const overview = useDashboardOverview(appUser?.hospital_id ?? null, appUser);
+
+  const departmentNames = new Map(
+    overview.data.departments.map((department) => [department.department_id, department.dept_name]),
+  );
+  const liveError = error ?? overview.error;
+  const busy = loading || overview.loading;
+  const showProcurementValue = role === "ACCOUNTS_ADMIN" || role === "SUPER_ADMIN";
+  const canCreateCall = role ? CREATE_SERVICE_CALL_ROLES.includes(role) : false;
+  const canOpen = (key: NavKey) => canAccess(key);
+  const showPm = canOpen("pm");
+  const showTickets = canOpen("tickets");
+  const showProcurement = canOpen("procurement");
+
+  const refreshAll = () => {
+    void refresh();
+    void overview.refresh();
+  };
+
+  const metrics = [
+    {
+      key: "assets",
+      label: "Active assets",
+      value: stats.assetsActive,
+      caption: `of ${stats.assetsTotal} total`,
+      visible: true,
+    },
+    {
+      key: "tickets",
+      label: "Open service calls",
+      value: stats.openTickets,
+      caption: stats.criticalTickets > 0 ? `${stats.criticalTickets} critical` : "None critical",
+      visible: canOpen("tickets"),
+    },
+    {
+      key: "procurement",
+      label: "Pending indents",
+      value: stats.pendingIndents,
+      caption: "Pending HOD and Principal approval",
+      visible: canOpen("procurement"),
+    },
+    {
+      key: "pm",
+      label: "Maintenance due",
+      value: stats.pmDue30,
+      caption: "Next 30 days",
+      visible: canOpen("pm"),
+    },
+    {
+      key: "spares",
+      label: "Low-stock spares",
+      value: stats.lowStockSpares,
+      caption: "Items at or below reorder level",
+      visible: canOpen("spares"),
+    },
+  ].filter((metric) => metric.visible);
+
+  const name = firstName(appUser?.full_name);
+  const viewAllHref = canOpen("tickets") ? "/tickets" : "/procurement";
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-widest text-clinical-700">{todayLong()}</p>
-          <h1 className="mt-1 text-2xl font-semibold text-slate-900">
-            {greeting()}
-            {appUser ? `, ${appUser.full_name}` : ""}
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-slate-500">
-            Live counts from your Supabase project — scoped by role, department and hospital policy.
-          </p>
-        </div>
+      <header className="border-b border-stone-200 pb-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#115E59]">
+              {hospitalName} / Biomedical Wing
+            </p>
+            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+              {greeting()}
+              {name ? `, ${name}` : ""}.
+            </h1>
+            <p className="mt-1.5 text-sm text-stone-600">{todayEditorial()}</p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {role ? <Badge tone="clinical">{ROLE_LABELS[role]}</Badge> : null}
-          <Badge tone={scope.mode === "department" ? "info" : "neutral"}>
-            {scope.mode === "department" ? `Scoped · ${scope.label}` : "Hospital-wide"}
-          </Badge>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={refreshAll}
+              disabled={busy}
+              aria-label="Refresh dashboard"
+              className="grid size-9 place-items-center rounded-md border border-stone-200 text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
+            </button>
+            {canCreateCall ? (
+              <Link
+                to="/tickets?new=1"
+                className="inline-flex items-center rounded-md bg-[#115E59] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0F4C48]"
+              >
+                + New service call
+              </Link>
+            ) : null}
+          </div>
         </div>
       </header>
 
-      {error ? (
+      <section
+        aria-label="Key metrics"
+        className={`grid grid-cols-2 divide-y divide-stone-200 border-b border-stone-200 [&>*:nth-child(2)]:border-t-0 lg:divide-x lg:divide-y-0 ${
+          KPI_GRID[metrics.length] ?? "lg:grid-cols-5"
+        }`}
+      >
+        {metrics.map((metric) => (
+          <div key={metric.key} className="px-4 py-5 lg:px-6 lg:first:pl-0 lg:last:pr-0">
+            <p className="text-xs font-medium text-stone-600">{metric.label}</p>
+            <p className="mt-1.5 text-3xl font-semibold tracking-tight text-stone-900 tabular-nums">
+              {loading ? (
+                <span className="inline-block h-8 w-12 animate-pulse bg-stone-200/70" />
+              ) : (
+                metric.value
+              )}
+            </p>
+            <p className="mt-1 text-xs text-stone-500">{metric.caption}</p>
+          </div>
+        ))}
+      </section>
+
+      {liveError ? (
         <Banner tone="danger" title="Live data could not be loaded">
-          {error} — if this persists, re-run the session or check RLS in Supabase.
+          {liveError}. If this persists, re-run the session or check RLS in Supabase.
         </Banner>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard
-          label="Assets tracked"
-          value={stats.assetsActive}
-          hint={`${stats.assetsActive} active · ${stats.assetsUnderMaintenance} under maintenance · ${stats.assetsTotal} total`}
-          icon={Boxes}
-          tone="clinical"
-          loading={loading}
-        />
-        <StatCard
-          label="Open service calls"
-          value={stats.openTickets}
-          hint={`${stats.criticalTickets} critical · excludes resolved & closed`}
-          icon={Wrench}
-          tone={stats.criticalTickets > 0 ? "rose" : "slate"}
-          loading={loading}
-        />
-        <StatCard
-          label="Indents awaiting approval"
-          value={stats.pendingIndents}
-          hint="PENDING_HOD + PENDING_PRINCIPAL"
-          icon={ClipboardList}
-          tone="amber"
-          loading={loading}
-        />
-        <StatCard
-          label="PM due in 30 days"
-          value={stats.pmDue30}
-          hint={`${stats.pmOverdue} already overdue`}
-          icon={CalendarCheck}
-          tone={stats.pmOverdue > 0 ? "violet" : "clinical"}
-          loading={loading}
-        />
-        {showSpares ? (
-          <StatCard
-            label="Low-stock spares"
-            value={stats.lowStockSpares}
-            hint="current_stock ≤ reorder_level"
-            icon={PackageSearch}
-            tone={stats.lowStockSpares > 0 ? "amber" : "slate"}
-            loading={loading}
-          />
+      <NeedsAttention
+        data={overview.data}
+        departmentNames={departmentNames}
+        loading={overview.loading}
+        viewAllHref={viewAllHref}
+      />
+
+      <div>
+        {canOpen("utilization") ? (
+          <UtilizationWidget data={overview.data} loading={overview.loading} />
         ) : null}
-      </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title="Your access"
-            description="Navigation is generated from the role matrix — RLS remains hospital-scoped in Phase 1."
-            action={<Badge tone="neutral">{allowedModules.length} modules</Badge>}
-          />
-          <CardBody className="space-y-4">
-            <div className="flex flex-wrap gap-1.5">
-              {allowedModules.map((item) => (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-clinical-300 hover:bg-clinical-50 hover:text-clinical-800"
-                >
-                  {item.label}
-                </Link>
-              ))}
+        <div className="grid grid-cols-1 border-t border-stone-200 lg:grid-cols-2 lg:gap-x-10 lg:divide-x lg:divide-stone-200">
+          <div className={`min-w-0 ${showPm ? "" : "lg:col-span-2"}`}>
+            <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
+          </div>
+          {showPm ? (
+            <div className="min-w-0 lg:pl-10">
+              <MaintenanceWidget
+                data={overview.data}
+                showCalibration={canOpen("calibration")}
+                loading={overview.loading}
+              />
             </div>
-            <div className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] leading-relaxed text-slate-500">
-              <ShieldCheck className="mt-0.5 size-4 shrink-0 text-clinical-600" aria-hidden="true" />
-              <span>
-                {scope.mode === "department"
-                  ? "Dashboard counts are filtered to your department. Technicians also see tickets assigned to them."
-                  : "Your role is hospital-wide. Department-level visibility arrives in Phase 2 with the RLS function swap."}
-              </span>
-            </div>
-          </CardBody>
-        </Card>
+          ) : null}
+        </div>
 
-        <Card>
-          <CardHeader
-            title="Phase 1 modules"
-            description="Every module reads and writes the same live schema — there is no mock data in the app."
-            action={
-              <Badge tone="success">
-                <BadgeCheck className="size-3" aria-hidden="true" />
-                Live
-              </Badge>
-            }
-          />
-          <CardBody>
-            <ol className="space-y-3 text-sm">
-              {[
-                {
-                  label: "Registry & procurement",
-                  text: "Catalogues, indents, PO uploads, payments, asset registration & bulk import",
-                },
-                {
-                  label: "Maintenance",
-                  text: "PM schedules, breakdown calls, calibration, spares, transfers and utilisation",
-                },
-                {
-                  label: "Governance",
-                  text: "Thirteen reports with CSV/Excel/PDF export, settings, custom fields and the audit trail",
-                },
-              ].map((entry) => (
-                <li key={entry.label} className="flex items-start gap-3">
-                  <span className="mt-0.5 rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-500">
-                    {entry.label}
-                  </span>
-                  <span className="text-slate-600">{entry.text}</span>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-4 flex flex-wrap gap-2">
-              {(allowedModules.filter((item) => item.key === "reports" || item.key === "settings").length > 0
-                ? allowedModules.filter((item) => item.key === "reports" || item.key === "settings")
-                : allowedModules.slice(0, 3)
-              ).map((item) => (
-                <Link
-                  key={item.key}
-                  to={item.path}
-                  className="rounded-lg border border-clinical-200 bg-clinical-50 px-2 py-1 text-[11px] font-semibold text-clinical-800 hover:border-clinical-400"
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </div>
-          </CardBody>
-        </Card>
+        {showTickets || showProcurement ? (
+          <div className="grid grid-cols-1 border-t border-stone-200 lg:grid-cols-2 lg:gap-x-10 lg:divide-x lg:divide-stone-200">
+            {showTickets ? (
+              <div className={`min-w-0 ${showProcurement ? "" : "lg:col-span-2"}`}>
+                <TicketsWidget data={overview.data} loading={overview.loading} />
+              </div>
+            ) : null}
+            {showProcurement ? (
+              <div className={`min-w-0 ${showTickets ? "lg:pl-10" : "lg:col-span-2"}`}>
+                <ProcurementWidget
+                  data={overview.data}
+                  showValue={showProcurementValue}
+                  loading={overview.loading}
+                />
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {canOpen("spares") ? <SparesWidget data={overview.data} loading={overview.loading} /> : null}
+
+        {canOpen("transfers") ? <TransfersWidget data={overview.data} loading={overview.loading} /> : null}
       </div>
     </div>
   );

@@ -21,7 +21,6 @@ import { ConfirmDialog } from "@/components/ui/Modal";
 import { SummaryTile } from "@/components/ui/SummaryTile";
 import { Tabs } from "@/components/ui/Tabs";
 import { DocumentLink } from "@/components/documents/DocumentLink";
-import { ROLE_LABELS } from "@/config/navigation";
 import {
   DECOMMISSION_LABELS,
   DECOMMISSION_TONES,
@@ -115,13 +114,9 @@ export function TransfersPage() {
     <div className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold text-slate-900">Transfers & Condemnation</h1>
-            {role ? <Badge tone="neutral">{ROLE_LABELS[role]}</Badge> : null}
-          </div>
+          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Transfers & Condemnation</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Two-way HOD handover and receipt, plus the condemnation → disposal workflow. Custody moves; the
-            <code className="mx-1 rounded bg-slate-100 px-1 text-[11px]">permanent_asset_code</code> never does.
+            Two-way HOD handover and receipt, plus the condemnation → disposal workflow.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +157,7 @@ export function TransfersPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
         {tab === "transfers" ? (
           <>
             <SummaryTile label="Pending handover" value={transferStats.handover} hint="Awaiting outgoing HOD" tone="warning" />
