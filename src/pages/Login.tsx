@@ -110,22 +110,43 @@ export function Login() {
   const CurrentSlideIcon = currentSlide.icon;
 
   return (
-    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#C3BBB3] px-3 py-6 sm:px-6 lg:px-8 lg:py-10">
+    <div className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-[#C3BBB3] px-3 py-6 sm:px-6 lg:px-8">
       <style>{`
         @keyframes bmamms-slide-in {
           from { opacity: 0; transform: translateX(20px); }
           to { opacity: 1; transform: translateX(0); }
         }
         .bmamms-slide { animation: bmamms-slide-in 0.45s ease both; }
+        @media (min-width: 768px) {
+          .login-auth { padding-block: clamp(12px, calc(50svh - 368px), 40px); }
+        }
+        @media (min-width: 768px) and (max-height: 757px) {
+          .login-auth li button { padding-block: 4px; }
+        }
+        @media (min-width: 768px) and (max-height: 695px) {
+          .login-auth form { margin-top: 6px; }
+          .login-auth form > :not(:last-child) { margin-bottom: 4px; }
+          .login-auth input { padding-block: 5px; }
+          .login-auth h2 { line-height: 22px; }
+          .login-auth .login-roles { margin-top: 6px; padding-top: 4px; min-height: 80px; }
+          .login-auth .login-roles ul { margin-top: 2px; }
+          .login-auth .login-tabs { margin-top: 4px; }
+        }
+        @media (min-width: 768px) and (max-width: 1023px),
+               (min-width: 768px) and (max-height: 680px) {
+          .login-showcase { padding: 24px; }
+          .login-showcase h1 { font-size: 1.75rem; }
+          .login-showcase > div + div { margin-top: 16px; }
+        }
       `}</style>
 
       <div className="pointer-events-none absolute inset-0" style={ambientOverlay} aria-hidden="true" />
       <div className="pointer-events-none absolute inset-0" style={ambientGrid} aria-hidden="true" />
 
-      <div className="relative z-10 grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-[0_40px_100px_-32px_rgba(2,8,20,0.85)] lg:grid-cols-[1.02fr_1fr]">
+      <div className="relative z-10 grid w-full max-w-6xl overflow-hidden rounded-3xl border border-white/10 bg-white shadow-[0_40px_100px_-32px_rgba(2,8,20,0.85)] md:h-[806px] md:max-h-[calc(100svh-3rem)] md:grid-cols-[1.02fr_1fr] md:grid-rows-1">
         {/* Institutional brand panel */}
         <aside
-          className="group/pane relative flex cursor-pointer flex-col overflow-hidden bg-[#18212F] text-white"
+          className="group/pane relative flex cursor-pointer md:h-full md:min-h-0 flex-col overflow-hidden bg-[#18212F] text-white"
           onClick={(event) => {
             const rect = event.currentTarget.getBoundingClientRect();
             const goPrevious = event.clientX - rect.left < rect.width / 2;
@@ -163,7 +184,7 @@ export function Login() {
           />
 
           {/* Layer 3 — brand header, headline and frosted info card */}
-          <div className="relative z-20 flex h-full flex-col justify-between px-6 py-8 sm:px-9 sm:py-10 lg:px-11 lg:py-12">
+          <div className="login-showcase relative z-20 flex h-full flex-col justify-between px-6 py-8 sm:px-9 sm:py-10 lg:px-11 lg:py-12">
             <div className="flex items-center gap-3">
               <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white backdrop-blur">
                 <svg viewBox="0 0 32 32" className="size-7" fill="none" aria-hidden="true">
@@ -255,115 +276,117 @@ export function Login() {
         </aside>
 
         {/* Authentication panel */}
-        <section className="flex flex-col bg-white px-5 py-8 sm:px-8 sm:py-10 lg:px-10 lg:py-12">
-          <div className="mx-auto w-full max-w-md">
-            <div>
-              <h2 className="text-xl font-semibold text-slate-900">
-                {mode === "signin" ? "Sign in to BMAMMS" : "Create your account"}
-              </h2>
-              <p className="mt-1 text-xs text-slate-500">
-                {mode === "signin"
-                  ? "Use your hospital email, or pick a role."
-                  : "New accounts need a matching hospital profile before data is visible."}
-              </p>
-            </div>
+        <section className="login-auth flex min-w-0 flex-col bg-white px-5 py-8 sm:px-8 sm:py-10 md:h-full md:min-h-0 md:overflow-hidden md:px-5 lg:px-10">
+          <div className="scrollbar-slim mx-auto flex w-full max-w-md flex-col md:min-h-0 md:flex-1 md:overflow-y-auto">
+            <div className={demoLoginEnabled ? "shrink-0" : "my-auto shrink-0 md:min-h-[min(480px,100%)]"}>
+              <div className="md:min-h-16">
+                <h2 className="text-xl font-semibold text-slate-900">
+                  {mode === "signin" ? "Sign in to BMAMMS" : "Create your account"}
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {mode === "signin"
+                    ? (demoLoginEnabled ? "Use your hospital email, or pick a role." : "Use your hospital email to sign in.")
+                    : "New accounts need a matching hospital profile before data is visible."}
+                </p>
+              </div>
 
-            <div className="mt-5 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
-              {(["signin", "signup"] as const).map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => {
-                    setMode(value);
-                    setError(null);
-                    setInfo(null);
-                  }}
-                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
-                    mode === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-                  }`}
-                >
-                  {value === "signin" ? "Sign in" : "Sign up"}
-                </button>
-              ))}
-            </div>
+              <div className="login-tabs mt-5 grid grid-cols-2 gap-1 md:mt-3 rounded-lg bg-slate-100 p-1">
+                {(["signin", "signup"] as const).map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => {
+                      setMode(value);
+                      setError(null);
+                      setInfo(null);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                      mode === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
+                    }`}
+                  >
+                    {value === "signin" ? "Sign in" : "Sign up"}
+                  </button>
+                ))}
+              </div>
 
-            <form className="mt-5 space-y-3" onSubmit={(event) => void handleSubmit(event)}>
-              {mode === "signup" ? (
+              <form className="mt-5 space-y-3 md:mt-4 md:px-1" onSubmit={(event) => void handleSubmit(event)}>
+                {mode === "signup" ? (
+                  <div>
+                    <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-slate-600">
+                      Full name
+                    </label>
+                    <input
+                      id="fullName"
+                      name="fullName"
+                      value={fullName}
+                      onChange={(event) => setFullName(event.target.value)}
+                      placeholder="Dr. Meera Joseph"
+                      autoComplete="name"
+                      className={inputClass}
+                      disabled={formBusy}
+                    />
+                  </div>
+                ) : null}
+
                 <div>
-                  <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-slate-600">
-                    Full name
+                  <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-600">
+                    Hospital email
                   </label>
                   <input
-                    id="fullName"
-                    name="fullName"
-                    value={fullName}
-                    onChange={(event) => setFullName(event.target.value)}
-                    placeholder="Dr. Meera Joseph"
-                    autoComplete="name"
+                    id="email"
+                    name="email"
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@gmch.example.org"
+                    autoComplete="email"
                     className={inputClass}
                     disabled={formBusy}
                   />
                 </div>
-              ) : null}
 
-              <div>
-                <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-600">
-                  Hospital email
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="name@gmch.example.org"
-                  autoComplete="email"
-                  className={inputClass}
+                <div>
+                  <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-600">
+                    Password
+                  </label>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    placeholder="••••••••"
+                    autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                    className={inputClass}
+                    disabled={formBusy}
+                  />
+                </div>
+
+                {error ? <Banner tone="danger">{error}</Banner> : null}
+                {info ? <Banner tone="info">{info}</Banner> : null}
+
+                <button
+                  type="submit"
                   disabled={formBusy}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="password" className="mb-1 block text-xs font-medium text-slate-600">
-                  Password
-                </label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="••••••••"
-                  autoComplete={mode === "signin" ? "current-password" : "new-password"}
-                  className={inputClass}
-                  disabled={formBusy}
-                />
-              </div>
-
-              {error ? <Banner tone="danger">{error}</Banner> : null}
-              {info ? <Banner tone="info">{info}</Banner> : null}
-
-              <button
-                type="submit"
-                disabled={formBusy}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-clinical-800 disabled:cursor-not-allowed disabled:bg-clinical-700/60"
-              >
-                {formBusy ? <Spinner /> : <BadgeCheck className="size-4" aria-hidden="true" />}
-                {mode === "signin" ? "Sign in" : "Create account"}
-              </button>
-            </form>
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-clinical-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-clinical-800 disabled:cursor-not-allowed disabled:bg-clinical-700/60"
+                >
+                  {formBusy ? <Spinner /> : <BadgeCheck className="size-4" aria-hidden="true" />}
+                  {mode === "signin" ? "Sign in" : "Create account"}
+                </button>
+              </form>
+            </div>
 
             {demoLoginEnabled ? (
-              <div className="mt-6 border-t border-slate-200 pt-5">
-                <div className="flex items-baseline justify-between gap-3">
+              <div className="login-roles mt-6 flex min-h-0 flex-col border-t border-slate-200 pt-5 md:mt-4 md:min-h-[104px] md:flex-1 md:pt-3">
+                <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-1">
                   <h3 className="text-sm font-semibold text-slate-800">Quick Role Login</h3>
                   <p className="text-xs text-slate-500">Password: {DEMO_PASSWORD}</p>
                 </div>
 
-                <ul className="scrollbar-slim mt-4 grid max-h-80 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                <ul className="scrollbar-slim mt-2 grid min-h-0 grid-cols-1 content-start gap-1.5 border-y border-slate-100 py-1 pr-1 sm:grid-cols-2 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pl-1 md:[scrollbar-gutter:stable]">
                   {DEMO_ACCOUNTS.map((account) => (
                     <li key={account.email}>
                       <button
@@ -399,11 +422,10 @@ export function Login() {
                 </ul>
               </div>
             ) : null}
-
-            <p className="mt-6 text-center text-[11px] text-slate-400">
-              {HOSPITAL_CODE} · Biomedical Asset &amp; Maintenance Management System
-            </p>
           </div>
+          <p className="mt-6 shrink-0 text-center text-[11px] text-slate-400 md:mt-3">
+            {HOSPITAL_CODE} · Biomedical Asset &amp; Maintenance Management System
+          </p>
         </section>
       </div>
     </div>
