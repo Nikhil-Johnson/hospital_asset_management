@@ -16,14 +16,7 @@ import {
   TransfersWidget,
   UtilizationWidget,
 } from "@/pages/dashboard/DashboardWidgets";
-
-const KPI_GRID: Record<number, string> = {
-  1: "lg:grid-cols-1",
-  2: "lg:grid-cols-2",
-  3: "lg:grid-cols-3",
-  4: "lg:grid-cols-4",
-  5: "lg:grid-cols-5",
-};
+import { StatCard } from "@/components/ui/StatCard";
 
 export function Dashboard() {
   const { appUser, role, hospitalName, canAccess } = useAuth();
@@ -50,6 +43,7 @@ export function Dashboard() {
   const metrics = [
     {
       key: "assets",
+      tone: "success" as const,
       label: "Active assets",
       value: stats.assetsActive,
       caption: `of ${stats.assetsTotal} total`,
@@ -57,6 +51,7 @@ export function Dashboard() {
     },
     {
       key: "tickets",
+      tone: stats.criticalTickets > 0 ? "critical" as const : undefined,
       label: "Open service calls",
       value: stats.openTickets,
       caption: stats.criticalTickets > 0 ? `${stats.criticalTickets} critical` : "None critical",
@@ -64,6 +59,7 @@ export function Dashboard() {
     },
     {
       key: "procurement",
+      tone: "warning" as const,
       label: "Pending indents",
       value: stats.pendingIndents,
       caption: "Pending HOD and Principal approval",
@@ -71,6 +67,7 @@ export function Dashboard() {
     },
     {
       key: "pm",
+      tone: "warning" as const,
       label: "Maintenance due",
       value: stats.pmDue30,
       caption: "Next 30 days",
@@ -78,6 +75,7 @@ export function Dashboard() {
     },
     {
       key: "spares",
+      tone: "warning" as const,
       label: "Low-stock spares",
       value: stats.lowStockSpares,
       caption: "Items at or below reorder level",
@@ -125,24 +123,16 @@ export function Dashboard() {
         </div>
       </header>
 
-      <section
-        aria-label="Key metrics"
-        className={`grid grid-cols-2 divide-y divide-stone-200 border-b border-stone-200 [&>*:nth-child(2)]:border-t-0 lg:divide-x lg:divide-y-0 ${
-          KPI_GRID[metrics.length] ?? "lg:grid-cols-5"
-        }`}
-      >
+      <section aria-label="Key metrics" className="kpi-strip">
         {metrics.map((metric) => (
-          <div key={metric.key} className="px-4 py-5 lg:px-6 lg:first:pl-0 lg:last:pr-0">
-            <p className="text-xs font-medium text-stone-600">{metric.label}</p>
-            <p className="mt-1.5 text-3xl font-semibold tracking-tight text-stone-900 tabular-nums">
-              {loading ? (
-                <span className="inline-block h-8 w-12 animate-pulse bg-stone-200/70" />
-              ) : (
-                metric.value
-              )}
-            </p>
-            <p className="mt-1 text-xs text-stone-500">{metric.caption}</p>
-          </div>
+          <StatCard
+            key={metric.key}
+            label={metric.label}
+            value={metric.value}
+            hint={metric.caption}
+            tone={metric.tone}
+            loading={loading}
+          />
         ))}
       </section>
 
@@ -164,12 +154,12 @@ export function Dashboard() {
           <UtilizationWidget data={overview.data} loading={overview.loading} />
         ) : null}
 
-        <div className="grid grid-cols-1 border-t border-stone-200 lg:grid-cols-2 lg:gap-x-10 lg:divide-x lg:divide-stone-200">
+        <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
           <div className={`min-w-0 ${showPm ? "" : "lg:col-span-2"}`}>
             <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
           </div>
           {showPm ? (
-            <div className="min-w-0 lg:pl-10">
+            <div className="min-w-0">
               <MaintenanceWidget
                 data={overview.data}
                 showCalibration={canOpen("calibration")}

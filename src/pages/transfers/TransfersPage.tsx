@@ -157,19 +157,19 @@ export function TransfersPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         {tab === "transfers" ? (
           <>
             <SummaryTile label="Pending handover" value={transferStats.handover} hint="Awaiting outgoing HOD" tone="warning" />
-            <SummaryTile label="Pending receipt" value={transferStats.receipt} hint="Awaiting receiving HOD" />
+            <SummaryTile label="Pending receipt" value={transferStats.receipt} hint="Awaiting receiving HOD" tone="warning" />
             <SummaryTile label="Completed" value={transferStats.completed} hint="Custody updated" tone="success" />
             <SummaryTile label="Total transfers" value={data.transfers.length} hint="Visible to your role" tone="neutral" />
           </>
         ) : (
           <>
             <SummaryTile label="Pending approval" value={decommissionStats.pending} hint="Awaiting admin sign-off" tone="warning" />
-            <SummaryTile label="Condemned" value={decommissionStats.condemned} hint="Approved, not yet disposed" tone="danger" />
-            <SummaryTile label="Disposed" value={decommissionStats.disposed} hint="Final disposal logged" tone="success" />
+            <SummaryTile label="Condemned" value={decommissionStats.condemned} hint="Approved, not yet disposed" />
+            <SummaryTile label="Disposed" value={decommissionStats.disposed} hint="Final disposal logged" />
             <SummaryTile label="Total records" value={data.decommissions.length} hint="Visible to your role" tone="neutral" />
           </>
         )}

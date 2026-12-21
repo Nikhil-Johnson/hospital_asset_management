@@ -282,7 +282,7 @@ export function ReportsPage() {
             </Card>
           ) : (
             <>
-              <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+              <div className="kpi-strip">
                 {result.kpis.map((kpi) => (
                   <SummaryTile
                     key={kpi.label}

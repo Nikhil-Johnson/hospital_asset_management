@@ -130,11 +130,11 @@ export function AssetsPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="Registered assets" value={stats.total} hint="Soft-deleted rows excluded" />
-        <SummaryTile label="Active" value={stats.active} hint="Operational status ACTIVE" />
+        <SummaryTile label="Active" value={stats.active} hint="Operational status ACTIVE" tone="success" />
         <SummaryTile label="Unverified" value={stats.unverified} hint="Awaiting BME verification" tone="warning" />
-        <SummaryTile label="High risk" value={stats.highRisk} hint="4 PM visits per month" tone="danger" />
+        <SummaryTile label="High risk" value={stats.highRisk} hint="4 PM visits per month" />
       </div>
 
       <Card>

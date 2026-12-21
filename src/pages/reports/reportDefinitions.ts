@@ -283,7 +283,7 @@ const riskCoverage: ReportDefinition = {
           label: "High-risk assets",
           value: highRisk.length,
           hint: `${percent(highRisk.length, data.assets.length)}% of the register`,
-          tone: "danger",
+          tone: "neutral",
         },
         {
           label: "Planned PM visits",
@@ -295,7 +295,7 @@ const riskCoverage: ReportDefinition = {
           label: "Calibration tracked",
           value: calibrationAssets,
           hint: "calibration_required = true",
-          tone: calibrationAssets > 0 ? "success" : "neutral",
+          tone: "neutral",
         },
         {
           label: "High-risk unverified",
@@ -387,7 +387,7 @@ const indentPipeline: ReportDefinition = {
           label: "Rejected",
           value: rejected,
           hint: "With rejection remarks",
-          tone: rejected > 0 ? "danger" : "neutral",
+          tone: "neutral",
         },
       ],
       chart: {
@@ -743,7 +743,7 @@ const breakdownReport: ReportDefinition = {
           label: "Open calls",
           value: open.length,
           hint: `${criticalOpen} critical`,
-          tone: criticalOpen > 0 ? "danger" : "warning",
+          tone: criticalOpen > 0 ? "danger" : "neutral",
         },
         { label: "Closed", value: closed, hint: "Resolution accepted", tone: "success" },
         {
@@ -914,7 +914,7 @@ const sparesReport: ReportDefinition = {
           label: "Out of stock",
           value: out.length,
           hint: "Cannot be issued to a ticket",
-          tone: out.length > 0 ? "danger" : "success",
+          tone: out.length > 0 ? "warning" : "neutral",
         },
         { label: "Stock value", value: formatCurrency(stockValue), hint: "current_stock × unit_cost", tone: "success" },
       ],
@@ -1030,7 +1030,7 @@ const transfersReport: ReportDefinition = {
           label: "Condemned / disposed",
           value: disposed,
           hint: `${data.decommissions.length} condemnation records`,
-          tone: disposed > 0 ? "danger" : "neutral",
+          tone: "neutral",
         },
       ],
       chart: {
@@ -1092,7 +1092,7 @@ const utilizationReport: ReportDefinition = {
           label: "Operating hours",
           value: totalHours.toFixed(1),
           hint: "Sum of operating_hours",
-          tone: "success",
+          tone: "neutral",
         },
         { label: "Cases / scans", value: totalCases, hint: "Aggregate count, no patient data", tone: "neutral" },
         {
@@ -1260,7 +1260,7 @@ const auditReport: ReportDefinition = {
           label: "Soft deletes",
           value: softDeletes,
           hint: "No hard deletes exist",
-          tone: softDeletes > 0 ? "warning" : "success",
+          tone: "neutral",
         },
         {
           label: "Unverified assets",

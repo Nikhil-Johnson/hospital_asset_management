@@ -164,7 +164,7 @@ export function PmPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="Overdue" value={buckets.OVERDUE} hint="Past the scheduled date" tone="danger" />
         <SummaryTile label="Due in 7 days" value={buckets.DUE} hint="Complete this week" tone="warning" />
         <SummaryTile label="Upcoming" value={buckets.UPCOMING} hint="Scheduled beyond 7 days" />

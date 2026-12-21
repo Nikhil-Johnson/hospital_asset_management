@@ -100,10 +100,10 @@ export function UtilizationPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="Logs" value={stats.total} hint="Visible to your role" />
-        <SummaryTile label="Logged today" value={stats.today} hint="Current date" tone="warning" />
-        <SummaryTile label="Operating hours" value={stats.hours.toFixed(1)} hint="Sum across visible logs" tone="success" />
+        <SummaryTile label="Logged today" value={stats.today} hint="Current date" />
+        <SummaryTile label="Operating hours" value={stats.hours.toFixed(1)} hint="Sum across visible logs" />
         <SummaryTile label="Cases / scans" value={stats.cases} hint="Aggregate count only" tone="neutral" />
       </div>
 

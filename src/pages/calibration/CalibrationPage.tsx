@@ -106,7 +106,7 @@ export function CalibrationPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="Completed records" value={counts.COMPLETED} hint="Every certificate logged" tone="success" />
         <SummaryTile label="Scheduled" value={counts.SCHEDULED} hint="Next due beyond 30 days" />
         <SummaryTile label="Due" value={counts.DUE} hint="Next due within 30 days" tone="warning" />

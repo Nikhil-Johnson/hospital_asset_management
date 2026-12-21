@@ -9,7 +9,6 @@ import { ROLE_LABELS } from "@/config/navigation";
 import type { UserUpdateInput, useSettingsData } from "@/hooks/useSettingsData";
 import { friendlyError } from "@/lib/errors";
 import { formatDateTime } from "@/lib/format";
-import { ROLE_TONES } from "@/lib/display";
 import type { UserRole, UserRow } from "@/types/bmamms";
 
 type SettingsData = ReturnType<typeof useSettingsData>;
@@ -209,9 +208,9 @@ export function UsersTab({ data }: { data: SettingsData }) {
         {ROLES.filter((role) => (roleCounts.get(role) ?? 0) > 0).map((role) => (
           <span
             key={role}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600"
+            className="inline-flex items-center gap-1.5 py-1 text-[11px] font-semibold text-slate-600"
           >
-            <Badge tone={ROLE_TONES[role]}>{ROLE_LABELS[role]}</Badge>
+            {ROLE_LABELS[role]}
             {roleCounts.get(role)}
           </span>
         ))}
@@ -257,7 +256,7 @@ export function UsersTab({ data }: { data: SettingsData }) {
                         </span>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={ROLE_TONES[user.role]}>{ROLE_LABELS[user.role]}</Badge>
+                        {ROLE_LABELS[user.role]}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
                         {department ? `${department.dept_code} · ${department.dept_name}` : "—"}

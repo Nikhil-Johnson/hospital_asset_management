@@ -156,10 +156,10 @@ export function TicketsPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="Open calls" value={stats.open} hint="OPEN → EXTERNAL_SERVICE" />
         <SummaryTile label="Critical" value={stats.critical} hint="Open critical priority" tone="danger" />
-        <SummaryTile label="In progress" value={stats.active} hint="Assigned or being worked" tone="warning" />
+        <SummaryTile label="In progress" value={stats.active} hint="Assigned or being worked" />
         <SummaryTile label="Resolved" value={stats.resolved} hint="Resolved or closed" tone="success" />
       </div>
 

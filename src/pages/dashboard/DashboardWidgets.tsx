@@ -4,8 +4,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
-  Line,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -16,14 +14,10 @@ import type { MiniStat, ProgressItem } from "@/pages/dashboard/dashboardModel";
 import {
   CHART_COLORS,
   CHART_RULE,
-  buildAssetModel,
-  buildCalibrationModel,
-  buildPmModel,
   buildProcurementModel,
   buildSpareModel,
   buildTicketModel,
   buildTransferModel,
-  buildUtilizationModel,
 } from "@/pages/dashboard/dashboardModel";
 import { formatCurrency } from "@/lib/format";
 
@@ -190,215 +184,8 @@ function ProgressList({ items }: { items: ProgressItem[] }) {
   );
 }
 
-/* Utilization */
-
-export function UtilizationWidget({
-  data,
-  loading,
-}: {
-  data: DashboardOverviewData;
-  loading: boolean;
-  className?: string;
-}) {
-  const model = buildUtilizationModel(data);
-
-  return (
-    <WidgetSection
-      title="Daily utilization"
-      description="Shift-wise operating hours and case or scan counts."
-      stats={model.stats}
-    >
-      {loading ? (
-        <LoadingBlock height={240} />
-      ) : model.daily.length === 0 ? (
-        <EmptyChart message="No shift utilization has been logged yet." />
-      ) : (
-        <>
-          <div className="h-[240px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={model.daily} margin={{ top: 8, right: 4, left: -14, bottom: 0 }}>
-                <CartesianGrid vertical={false} stroke={CHART_RULE} strokeDasharray="2 4" />
-                <XAxis
-                  dataKey="day"
-                  tick={axisTick}
-                  tickLine={tickLine}
-                  axisLine={{ stroke: CHART_RULE }}
-                  dy={4}
-                />
-                <YAxis
-                  yAxisId="hours"
-                  tick={axisTick}
-                  tickLine={tickLine}
-                  axisLine={false}
-                  allowDecimals={false}
-                  width={34}
-                />
-                <YAxis
-                  yAxisId="cases"
-                  orientation="right"
-                  tick={axisTick}
-                  tickLine={tickLine}
-                  axisLine={false}
-                  allowDecimals={false}
-                  width={34}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  labelStyle={tooltipLabelStyle}
-                  cursor={{ fill: "rgba(120,113,108,0.07)" }}
-                />
-                <Bar
-                  yAxisId="hours"
-                  dataKey="hours"
-                  name="Operating hours"
-                  fill={CHART_COLORS.primary}
-                  radius={[0, 0, 0, 0]}
-                  maxBarSize={18}
-                />
-                <Line
-                  yAxisId="cases"
-                  type="monotone"
-                  dataKey="cases"
-                  name="Cases / scans"
-                  stroke={CHART_COLORS.amber}
-                  strokeWidth={1.5}
-                  dot={{ r: 3, fill: "#FAFAF8", stroke: CHART_COLORS.amber, strokeWidth: 1.5 }}
-                  activeDot={{ r: 4, fill: "#FAFAF8", stroke: CHART_COLORS.amber, strokeWidth: 1.5 }}
-                />
-              </ComposedChart>
-            </ResponsiveContainer>
-          </div>
-          <ChartLegend
-            items={[
-              { label: "Operating hours", type: "bar", color: CHART_COLORS.primary },
-              { label: "Cases / scans", type: "line", color: CHART_COLORS.amber },
-            ]}
-          />
-        </>
-      )}
-    </WidgetSection>
-  );
-}
-
-/* Asset registry */
-
-export function AssetsWidget({
-  data,
-  departmentNames,
-  loading,
-}: {
-  data: DashboardOverviewData;
-  departmentNames: Map<string, string>;
-  loading: boolean;
-}) {
-  const model = buildAssetModel(data.assets, departmentNames);
-
-  return (
-    <WidgetSection
-      title="Asset registry"
-      description="Operational status split and department distribution."
-      stats={model.stats}
-    >
-      {loading ? (
-        <LoadingBlock height={200} />
-      ) : model.byDepartment.length === 0 ? (
-        <EmptyChart message="No assets are registered in this scope yet." />
-      ) : (
-        <>
-          <div className="h-[200px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={model.byDepartment}
-                layout="vertical"
-                margin={{ top: 4, right: 12, left: 0, bottom: 0 }}
-              >
-                <XAxis type="number" tick={axisTick} tickLine={tickLine} axisLine={false} allowDecimals={false} />
-                <YAxis
-                  type="category"
-                  dataKey="name"
-                  width={116}
-                  tick={axisTick}
-                  tickLine={tickLine}
-                  axisLine={false}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  labelStyle={tooltipLabelStyle}
-                  cursor={{ fill: "rgba(120,113,108,0.07)" }}
-                  formatter={(value) => [String(value), "Assets"]}
-                />
-                <Bar dataKey="count" name="Assets" fill={CHART_COLORS.primary} maxBarSize={12} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1.5 text-xs text-stone-600">
-            {model.statuses
-              .filter((status) => status.count > 0)
-              .map((status) => (
-                <span key={status.key} className="inline-flex items-baseline gap-1.5">
-                  <span
-                    className="size-1.5 shrink-0 translate-y-[-1px] rounded-full"
-                    style={{ backgroundColor: status.color }}
-                    aria-hidden="true"
-                  />
-                  {status.label}
-                  <span className="font-semibold tabular-nums text-stone-900">{status.count}</span>
-                </span>
-              ))}
-          </div>
-        </>
-      )}
-    </WidgetSection>
-  );
-}
-
-/* Preventive maintenance and calibration */
-
-export function MaintenanceWidget({
-  data,
-  showCalibration,
-  loading,
-}: {
-  data: DashboardOverviewData;
-  showCalibration: boolean;
-  loading: boolean;
-}) {
-  const pm = buildPmModel(data.pmSchedules);
-  const calibration = buildCalibrationModel(data.calibrations);
-
-  return (
-    <WidgetSection
-      title={showCalibration ? "Preventive maintenance and calibration" : "Preventive maintenance"}
-      description="Schedule status distribution and calibration due windows for the assets in your scope."
-      stats={pm.stats}
-    >
-      {loading ? (
-        <LoadingBlock height={190} />
-      ) : (
-        <div className="space-y-5">
-          <div className="space-y-2.5">
-            <SubHeading>PM schedules</SubHeading>
-            <ProgressList items={pm.items} />
-          </div>
-          {showCalibration ? (
-            <div className="space-y-2.5 border-t border-stone-200 pt-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <SubHeading>Calibration certificates</SubHeading>
-                <InlineStats stats={calibration.stats} />
-              </div>
-              {data.calibrations.length === 0 ? (
-                <p className="text-xs text-stone-500">No calibration records in this scope yet.</p>
-              ) : (
-                <ProgressList items={calibration.items} />
-              )}
-            </div>
-          ) : null}
-        </div>
-      )}
-    </WidgetSection>
-  );
-}
+export { UtilizationWidget } from "./UtilizationWidget";
+export { AssetsWidget, MaintenanceWidget } from "./EquipmentWidgets";
 
 /* Breakdown service calls */
 

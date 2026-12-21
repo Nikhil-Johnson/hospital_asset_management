@@ -103,15 +103,14 @@ export function SparesPage() {
         </Banner>
       ) : null}
 
-      <div className="grid grid-cols-1 border-y border-stone-200 divide-y sm:divide-y-0 sm:divide-x divide-stone-200 sm:grid-cols-4">
+      <div className="kpi-strip">
         <SummaryTile label="SKUs tracked" value={stats.skus} hint="Soft-deleted spares excluded" />
         <SummaryTile label="At / below reorder" value={stats.low} hint="Trigger writes low-stock alerts" tone="warning" />
-        <SummaryTile label="Out of stock" value={stats.out} hint="Cannot be issued to a ticket" tone="danger" />
+        <SummaryTile label="Out of stock" value={stats.out} hint="Cannot be issued to a ticket" tone="warning" />
         <SummaryTile
           label="Stock value"
           value={formatCurrency(stats.value)}
           hint="current_stock × unit_cost"
-          tone="success"
         />
       </div>
 

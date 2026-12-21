@@ -2,7 +2,6 @@ import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import {
   DECOMMISSION_LABELS,
   INDENT_LABELS,
-  OPERATIONAL_LABELS,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
   TRANSFER_LABELS,
@@ -56,176 +55,123 @@ function addDaysIso(days: number): string {
   return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
 }
 
-function shortDate(iso: string): string {
-  const date = new Date(`${iso}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleDateString(undefined, { day: "2-digit", month: "short" });
-}
+export const metrics = { hours: "Operating hours", cases: "Cases / scans", logs: "Shift logs" };
+export type Metric = keyof typeof metrics;
+export type Period = 7 | 14 | "all";
+const colors = ["#0F6258", "#3DA998", "#99DDD2", "#617889", "#829561", "#AAC0CD", "#526B46"];
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-/* ── Utilization ──────────────────────────────────────────────────────────── */
-
-export type UtilizationModel = {
-  daily: Array<{ day: string; hours: number; cases: number }>;
-  stats: MiniStat[];
-};
-
-export function buildUtilizationModel(data: DashboardOverviewData): UtilizationModel {
-  const byDay = new Map<string, { hours: number; cases: number }>();
-  let totalHours = 0;
-  let totalCases = 0;
-  const departmentIds = new Set<string>();
-
-  for (const log of data.utilization) {
-    const hours = log.operating_hours ?? 0;
-    totalHours += hours;
-    totalCases += log.cases_or_scans_count;
-    departmentIds.add(log.department_id);
-
-    const entry = byDay.get(log.log_date) ?? { hours: 0, cases: 0 };
-    entry.hours += hours;
-    entry.cases += log.cases_or_scans_count;
-    byDay.set(log.log_date, entry);
-  }
-
-  const daily = [...byDay.entries()]
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-10)
-    .map(([logDate, value]) => ({
-      day: shortDate(logDate),
-      hours: round1(value.hours),
-      cases: value.cases,
-    }));
-
-  return {
-    daily,
-    stats: [
-      { label: "Operating hours", value: String(round1(totalHours)), tone: "primary" },
-      { label: "Cases / scans", value: String(totalCases), tone: "neutral" },
-      { label: "Shift logs", value: String(data.utilization.length), tone: "neutral" },
-      { label: "Departments covered", value: String(departmentIds.size), tone: "neutral" },
-    ],
-  };
-}
-
-/* ── Asset registry ───────────────────────────────────────────────────────── */
-
-export type AssetModel = {
-  byDepartment: Array<{ name: string; count: number }>;
-  statuses: Array<{ key: string; label: string; count: number; color: string }>;
-  stats: MiniStat[];
-};
-
-const OPERATIONAL_ORDER = [
-  "ACTIVE",
-  "UNDER_MAINTENANCE",
-  "EXTERNAL_SERVICE",
-  "CONDEMNED",
-  "DISPOSED",
-] as const;
-
-const OPERATIONAL_COLORS: Record<string, string> = {
-  ACTIVE: CHART_COLORS.primary,
-  UNDER_MAINTENANCE: CHART_COLORS.amber,
-  EXTERNAL_SERVICE: CHART_COLORS.accent,
-  CONDEMNED: CHART_COLORS.crimson,
-  DISPOSED: CHART_COLORS.slate,
-};
-
-export function buildAssetModel(assets: AssetRow[], departmentNames: Map<string, string>): AssetModel {
-  const byDepartment = new Map<string, number>();
-  for (const asset of assets) {
-    const name = asset.current_department_id
-      ? (departmentNames.get(asset.current_department_id) ?? "Unassigned")
-      : "Unassigned";
-    byDepartment.set(name, (byDepartment.get(name) ?? 0) + 1);
-  }
-
-  const statuses = OPERATIONAL_ORDER.map((key) => ({
-    key,
-    label: OPERATIONAL_LABELS[key],
-    count: assets.filter((asset) => asset.operational_status === key).length,
-    color: OPERATIONAL_COLORS[key] ?? CHART_COLORS.slate,
-  }));
-
-  const verified = assets.filter((asset) => asset.is_verified).length;
-  const highRisk = assets.filter((asset) => asset.risk_level === "HIGH").length;
-
-  return {
-    byDepartment: [...byDepartment.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count)
-      .slice(0, 6),
-    statuses,
-    stats: [
-      { label: "Assets", value: String(assets.length), tone: "primary" },
-      { label: "Active", value: String(statuses[0]?.count ?? 0), tone: "accent" },
-      { label: "High risk", value: String(highRisk), tone: highRisk > 0 ? "warning" : "neutral" },
-      { label: "Verified", value: String(verified), tone: "neutral" },
-    ],
-  };
-}
-
-/* ── Preventive maintenance ───────────────────────────────────────────────── */
-
-export type PmModel = {
-  items: ProgressItem[];
-  stats: MiniStat[];
-};
-
-export function buildPmModel(schedules: PmScheduleRow[]): PmModel {
+export function buildUtilizationModel(data: DashboardOverviewData, period: Period, metric: Metric) {
   const today = todayIso();
-  const soon = addDaysIso(7);
-  let completed = 0;
-  let dueSoon = 0;
-  let upcoming = 0;
-  let overdue = 0;
-  let escalated = 0;
-
-  for (const schedule of schedules) {
-    if (schedule.status === "COMPLETED") {
-      completed += 1;
-    } else if (schedule.status === "ESCALATED_TO_BREAKDOWN") {
-      escalated += 1;
-    } else if (schedule.status === "OVERDUE" || schedule.scheduled_date < today) {
-      overdue += 1;
-    } else if (schedule.scheduled_date <= soon) {
-      dueSoon += 1;
-    } else {
-      upcoming += 1;
+  const logged = [...new Set(data.utilization.map(row => row.log_date))].sort();
+  let dates = logged;
+  if (period !== "all") {
+    dates = Array.from({ length: period }, (_, i) => addDaysIso(i + 1 - period));
+    if (period === 7 && !logged.some(date => dates.includes(date))) {
+      dates = logged.filter(date => date <= today).slice(-7);
     }
   }
 
-  const open = dueSoon + upcoming + overdue;
+  const days = new Map(dates.map(date => [date, new Map<string, number>()]));
+  const totals = { hours: 0, cases: 0, logs: 0 };
+  const ids = new Set<string>();
+  for (const row of data.utilization) {
+    const day = days.get(row.log_date);
+    if (!day) continue;
+    const id = row.department_id;
+    ids.add(id);
+    const values = { hours: row.operating_hours ?? 0, cases: row.cases_or_scans_count, logs: 1 };
+    totals.hours += values.hours;
+    totals.cases += values.cases;
+    totals.logs++;
+    day.set(id, (day.get(id) ?? 0) + values[metric]);
+  }
 
-  return {
-    items: [
-      { key: "completed", label: "Completed", count: completed, color: CHART_COLORS.primary },
-      { key: "due", label: "Due in 7 days", count: dueSoon, color: CHART_COLORS.amber },
-      { key: "upcoming", label: "Upcoming", count: upcoming, color: CHART_COLORS.accent },
-      { key: "overdue", label: "Overdue", count: overdue, color: CHART_COLORS.crimson },
-      { key: "escalated", label: "Escalated to breakdown", count: escalated, color: CHART_COLORS.steel },
-    ],
-    stats: [
-      { label: "Open schedules", value: String(open), tone: "primary" },
-      { label: "Due this week", value: String(dueSoon), tone: dueSoon > 0 ? "warning" : "neutral" },
-      { label: "Overdue", value: String(overdue), tone: overdue > 0 ? "danger" : "neutral" },
-      { label: "Completed", value: String(completed), tone: "accent" },
-    ],
-  };
+  const names = new Map(data.departments.map(d => [d.department_id, d.dept_name]));
+  const departments = [...ids].map(id => ({ id, name: names.get(id) ?? "Unassigned" }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((d, i) => ({ ...d, color: colors[i % colors.length] }));
+  const daily = [...days].map(([date, day]) => {
+    const values = departments.map(d => day.get(d.id) ?? 0);
+    const top = values.reduce((last, value, i) => value > 0 ? i : last, -1);
+    return { date, values, top, total: values.reduce((a, b) => a + b, 0) };
+  });
+  return { today, daily, departments, totals };
 }
 
-/* ── Calibration ──────────────────────────────────────────────────────────── */
+function groupBy<T>(rows: T[], key: (row: T) => string) {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    const group = groups.get(id);
+    if (group) group.push(row);
+    else groups.set(id, [row]);
+  }
+  return [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
+}
 
-export type CalibrationModel = {
-  items: ProgressItem[];
-  stats: MiniStat[];
-};
+export function buildAssetModel(assets: AssetRow[], names: Map<string, string>) {
+  const active = (a: AssetRow) => a.operational_status === "ACTIVE";
+  const department = (a: AssetRow) => a.current_department_id ?? "";
+  const filters = [
+    { label: "Active", matches: active, color: "#0F6258" },
+    { label: "Inactive", matches: (a: AssetRow) => !active(a), color: "#DCE3E6" },
+    { label: "High risk", matches: (a: AssetRow) => a.risk_level === "HIGH" },
+    { label: "Verified", matches: (a: AssetRow) => a.is_verified },
+  ];
+  const items = filters.map(filter => {
+    const rows = assets.filter(filter.matches);
+    const departments = groupBy(rows, department).map(([id, units]) => ({
+      id, name: names.get(id) ?? "Unassigned", count: units.length,
+      codes: units.length <= 3 ? units.map(a => a.permanent_asset_code) : undefined,
+    }));
+    return { ...filter, count: rows.length, departments };
+  });
 
-export function buildCalibrationModel(records: CalibrationRow[]): CalibrationModel {
+  // Cap the number of gaps even when there are many small departments.
+  const ordered = [...assets].sort((a, b) => Number(active(b)) - Number(active(a))
+    || department(a).localeCompare(department(b)) || a.permanent_asset_code.localeCompare(b.permanent_asset_code));
+  const groups = groupBy(ordered, a => assets.length <= 24 ? a.asset_id : active(a) + department(a));
+  const slices = groups.length > 24 ? groupBy(ordered, a => String(active(a))) : groups;
+  let start = 0;
+  const segments = slices.map(([key, rows]) => {
+    const size = rows.length / assets.length * 100;
+    const status = active(rows[0]) ? 0 : 1;
+    const fractions = filters.map(filter => rows.filter(filter.matches).length / rows.length);
+    const segment = { key, start, size, status, fractions };
+    start += size;
+    return segment;
+  });
+  return { items, segments };
+}
+
+export function buildPmModel(data: DashboardOverviewData) {
+  const today = todayIso();
+  const soon = addDaysIso(7);
+  const names = new Map(data.departments.map(d => [d.department_id, d.dept_name]));
+  const department = new Map(data.assets.map(a => [a.asset_id, a.current_department_id]));
+  const buckets: PmScheduleRow[][] = [[], [], [], []];
+  let escalated = 0;
+  for (const row of data.pmSchedules) {
+    if (row.status === "ESCALATED_TO_BREAKDOWN") escalated++;
+    else if (row.status === "COMPLETED") buckets[3].push(row);
+    else if (row.status === "OVERDUE" || row.scheduled_date < today) buckets[0].push(row);
+    else if (row.scheduled_date <= soon) buckets[1].push(row);
+    else buckets[2].push(row);
+  }
+  const items = [
+    { label: "Overdue", color: "#B91C1C", ink: "#B91C1C" },
+    { label: "Due in 7 days", color: "#C2822A", ink: "#A16207" },
+    { label: "Upcoming", color: "#3B827B" },
+    { label: "Completed", color: "#8BC6BB" },
+  ].map((item, i) => ({
+    ...item, count: buckets[i].length,
+    departments: groupBy(buckets[i], row => department.get(row.asset_id) ?? "")
+      .map(([id, rows]) => ({ id, name: names.get(id) ?? "Unassigned", count: rows.length })),
+  }));
+  return { items, escalated };
+}
+
+export function buildCalibrationModel(records: CalibrationRow[]) {
   const today = todayIso();
   const soon = addDaysIso(30);
   let overdue = 0;
@@ -244,18 +190,7 @@ export function buildCalibrationModel(records: CalibrationRow[]): CalibrationMod
     }
   }
 
-  return {
-    items: [
-      { key: "valid", label: "Scheduled beyond 30 days", count: scheduled, color: CHART_COLORS.primary },
-      { key: "due", label: "Due within 30 days", count: dueSoon, color: CHART_COLORS.amber },
-      { key: "overdue", label: "Overdue", count: overdue, color: CHART_COLORS.crimson },
-    ],
-    stats: [
-      { label: "Certificates", value: String(records.length), tone: "primary" },
-      { label: "Due soon", value: String(dueSoon), tone: dueSoon > 0 ? "warning" : "neutral" },
-      { label: "Overdue", value: String(overdue), tone: overdue > 0 ? "danger" : "neutral" },
-    ],
-  };
+  return { overdue, dueSoon, scheduled };
 }
 
 /* ── Breakdown service calls ──────────────────────────────────────────────── */

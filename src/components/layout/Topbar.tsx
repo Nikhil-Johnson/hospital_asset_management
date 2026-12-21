@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
-import { LogOut, Menu, Search, X } from "lucide-react";
+import { ChevronDown, LogOut, Menu, Search, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { NotificationBell } from "@/components/layout/NotificationBell";
 import {
@@ -13,7 +13,7 @@ import {
 } from "@/config/navigation";
 import { initials } from "@/lib/format";
 
-const linkBase = "flex h-14 items-center border-b-2 px-1 text-sm transition-colors duration-150";
+const linkBase = "flex h-14 items-center gap-1 whitespace-nowrap px-1 text-sm transition-colors duration-150 motion-reduce:transition-none";
 
 function sectionItems(section: NavSection, role: Parameters<typeof canAccessNav>[0]): NavItem[] {
   return section.keys
@@ -41,8 +41,61 @@ export function Topbar() {
     [role],
   );
 
-  const closeAll = () => {
+  const navRef = useRef<HTMLElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const [overOverview, setOverOverview] = useState(false);
+  const active = sections.find((section) => section.items.some((item) => item.path === location.pathname));
+  const target = overOverview ? "overview" : openMenu ?? active?.id;
+  const [indicator, setIndicator] = useState({ left: 0, width: 0 });
+  const [panel, setPanel] = useState({ left: 0, width: 240, height: 0 });
+
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    if (!nav || !target) return;
+    const trigger = nav.querySelector<HTMLElement>(`[data-trigger="${target}"]`);
+    const links = nav.querySelector<HTMLElement>(`#links-${target}`);
+    if (!trigger) return;
+
+    function measure() {
+      if (!trigger || !nav) return;
+      setIndicator({ left: trigger.offsetLeft, width: trigger.offsetWidth });
+      if (!links || !openMenu) return;
+      const width = Math.max(224, links.offsetWidth + 2);
+      const limit = window.innerWidth - nav.getBoundingClientRect().left - width - 16;
+      setPanel({ left: Math.min(trigger.offsetLeft, limit), width, height: links.offsetHeight + 2 });
+    }
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    observer.observe(trigger);
+    if (links) observer.observe(links);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [target, openMenu, sections]);
+
+  const cancelClose = () => window.clearTimeout(closeTimer.current);
+  useEffect(() => cancelClose, []);
+
+  const closeNav = () => {
+    cancelClose();
+    setOverOverview(false);
     setOpenMenu(null);
+  };
+
+  const showSection = (id: NavSection["id"]) => {
+    cancelClose();
+    setOverOverview(id === "overview");
+    setOpenMenu(id === "overview" ? null : id);
+    setUserOpen(false);
+    setSearchOpen(false);
+  };
+
+  const closeAll = () => {
+    closeNav();
     setUserOpen(false);
     setSearchOpen(false);
     setMobileOpen(false);
@@ -51,7 +104,7 @@ export function Topbar() {
   // Close every overlay whenever the route changes.
   useEffect(() => {
     closeAll();
-  }, [location.pathname]);
+  }, [location]);
 
   const anyOpen = openMenu !== null || userOpen || searchOpen || mobileOpen;
 
@@ -59,19 +112,25 @@ export function Topbar() {
     if (!anyOpen) return;
 
     const onPointerDown = (event: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(event.target as Node)) closeAll();
+      if (!headerRef.current?.contains(event.target as Node)) closeAll();
+      else if (!navRef.current?.contains(event.target as Node)) closeNav();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeAll();
+      if (event.key === "Escape") {
+        if (openMenu && navRef.current?.contains(document.activeElement)) {
+          navRef.current.querySelector<HTMLElement>(`[data-trigger="${openMenu}"]`)?.focus();
+        }
+        closeAll();
+      }
     };
 
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [anyOpen]);
+  }, [anyOpen, openMenu]);
 
   const roleLabel = role ? ROLE_LABELS[role] : "No role";
 
@@ -104,75 +163,108 @@ export function Topbar() {
           <span className="text-base font-bold tracking-tight text-stone-900">BMAMMS</span>
         </Link>
 
-        <nav aria-label="Primary" className="ml-2 hidden items-center gap-3 lg:flex xl:gap-5">
+        <nav
+          ref={navRef}
+          aria-label="Primary"
+          className="relative ml-2 hidden items-center gap-2 lg:flex xl:gap-4"
+          onPointerEnter={cancelClose}
+          onPointerLeave={(event) => {
+            if (event.pointerType !== "mouse") return;
+            cancelClose();
+            closeTimer.current = window.setTimeout(closeNav, 140);
+          }}
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) closeNav();
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="nav-glide pointer-events-none absolute bottom-0 left-0 h-0.5 rounded-full bg-[#115E59]"
+            style={{
+              transform: `translateX(${indicator.left}px)`,
+              width: indicator.width,
+              opacity: target ? 1 : 0,
+            }}
+          />
           {sections.map((section) => {
-            const active = section.items.some((item) => location.pathname === item.path);
-
-            if (section.id === "overview") {
-              const item = section.items[0]!;
-              return (
-                <NavLink
-                  key={section.id}
-                  to={item.path}
-                  className={({ isActive }) =>
-                    `${linkBase} ${
-                      isActive
-                        ? "border-[#115E59] font-semibold text-stone-950"
-                        : "border-transparent text-stone-600 hover:text-stone-900"
-                    }`
-                  }
-                >
-                  {section.label}
-                </NavLink>
-              );
-            }
-
             const isOpen = openMenu === section.id;
-
-            return (
-              <div
+            const trigger = {
+              "data-trigger": section.id,
+              className: `${linkBase} cursor-pointer font-medium ${
+                target === section.id ? "text-[#115E59]" : "text-stone-600 hover:text-stone-900"
+              }`,
+              onPointerEnter: (event: React.PointerEvent) => {
+                if (event.pointerType === "mouse") showSection(section.id);
+              },
+            };
+            return section.id === "overview" ? (
+              <NavLink key={section.id} to={section.items[0]!.path} {...trigger}>
+                {section.label}
+              </NavLink>
+            ) : (
+              <button
                 key={section.id}
-                className="relative"
-                onMouseEnter={() => setOpenMenu(section.id)}
-                onMouseLeave={() => setOpenMenu((current) => (current === section.id ? null : current))}
+                {...trigger}
+                type="button"
+                aria-expanded={isOpen}
+                aria-controls={`links-${section.id}`}
+                onClick={() => isOpen ? closeNav() : showSection(section.id)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown") {
+                    event.preventDefault();
+                    showSection(section.id);
+                    requestAnimationFrame(() =>
+                      navRef.current?.querySelector<HTMLElement>(`#links-${section.id} a`)?.focus(),
+                    );
+                  }
+                }}
               >
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu((current) => (current === section.id ? null : section.id))}
-                  aria-expanded={isOpen}
-                  aria-haspopup="true"
-                  className={`${linkBase} cursor-pointer ${
-                    active
-                      ? "border-[#115E59] font-semibold text-stone-950"
-                      : "border-transparent text-stone-600 hover:text-stone-900"
-                  }`}
-                >
-                  {section.label}
-                </button>
-
-                {isOpen ? (
-                  <div className="absolute left-0 top-full z-50 min-w-60 border border-stone-200 bg-white py-1.5 shadow-[0_18px_40px_-28px_rgba(28,25,34,0.5)]">
-                    {section.items.map((item) => (
-                      <NavLink
-                        key={item.key}
-                        to={item.path}
-                        onClick={() => setOpenMenu(null)}
-                        className={({ isActive }) =>
-                          `block px-4 py-2 text-sm transition-colors ${
-                            isActive
-                              ? "font-semibold text-[#115E59]"
-                              : "text-stone-700 hover:bg-stone-50 hover:text-[#115E59]"
-                          }`
-                        }
-                      >
-                        {item.label}
-                      </NavLink>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
+                {section.label}
+                <ChevronDown
+                  aria-hidden="true"
+                  className={`size-3.5 opacity-70 transition-transform duration-200 motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`}
+                />
+              </button>
             );
           })}
+
+          {/* Keep backdrop filters off the sticky header and all panel ancestors. */}
+          <div
+            className={`nav-glass nav-glide absolute left-0 top-full z-50 mt-2 overflow-hidden ${
+              openMenu ? "opacity-100" : "pointer-events-none opacity-0"
+            }`}
+            style={{
+              transform: `translateX(${panel.left}px)`,
+              width: panel.width,
+              height: panel.height,
+            }}
+          >
+            {sections.filter((section) => section.id !== "overview").map((section) => (
+              <div
+                key={section.id}
+                id={`links-${section.id}`}
+                inert={openMenu !== section.id}
+                className={`absolute left-0 top-0 w-max min-w-[222px] p-1.5 transition-[opacity,transform,translate] duration-150 motion-reduce:transition-none ${
+                  openMenu === section.id ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-1 opacity-0"
+                }`}
+              >
+                {section.items.map((item) => (
+                  <NavLink
+                    key={item.key}
+                    to={item.path}
+                    onClick={closeNav}
+                    className={({ isActive }) =>
+                      `block rounded-lg px-3 py-2 text-sm transition-colors duration-150 hover:bg-stone-900/[0.05] motion-reduce:transition-none ${
+                        isActive ? "bg-[#115E59]/[0.06] font-semibold text-[#115E59]" : "text-stone-700"
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
+              </div>
+            ))}
+          </div>
         </nav>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
@@ -190,7 +282,7 @@ export function Topbar() {
               <Search className="size-4.5" aria-hidden="true" />
             </button>
             {searchOpen ? (
-              <div className="absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] border border-stone-200 bg-white p-2 shadow-[0_18px_40px_-28px_rgba(28,25,34,0.5)]">
+              <div className="absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-2rem))] nav-glass p-2">
                 <input
                   type="search"
                   disabled
@@ -230,7 +322,7 @@ export function Topbar() {
             </button>
 
             {userOpen ? (
-              <div className="absolute right-0 z-50 mt-2 w-64 border border-stone-200 bg-white shadow-[0_18px_40px_-28px_rgba(28,25,34,0.5)]">
+              <div className="absolute right-0 z-50 mt-2 w-64 nav-glass overflow-hidden">
                 <div className="border-b border-stone-100 px-4 py-3">
                   <p className="truncate text-sm font-semibold text-stone-900">{appUser?.full_name ?? "Unknown user"}</p>
                   <p className="mt-0.5 text-xs text-stone-600">{roleLabel}</p>
@@ -241,7 +333,7 @@ export function Topbar() {
                 <button
                   type="button"
                   onClick={() => void signOut()}
-                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-stone-700 transition-colors hover:bg-stone-50 hover:text-[#115E59]"
+                  className="flex w-full items-center gap-2 px-4 py-2.5 text-sm text-stone-700 transition-colors hover:bg-stone-900/[0.05] hover:text-[#115E59]"
                 >
                   <LogOut className="size-3.5" aria-hidden="true" />
                   Log out
