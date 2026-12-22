@@ -170,21 +170,17 @@ export function Dashboard() {
         </div>
 
         {showTickets || showProcurement ? (
-          <div className="grid grid-cols-1 border-t border-stone-200 lg:grid-cols-2 lg:gap-x-10 lg:divide-x lg:divide-stone-200">
-            {showTickets ? (
-              <div className={`min-w-0 ${showProcurement ? "" : "lg:col-span-2"}`}>
-                <TicketsWidget data={overview.data} loading={overview.loading} />
-              </div>
-            ) : null}
-            {showProcurement ? (
-              <div className={`min-w-0 ${showTickets ? "lg:pl-10" : "lg:col-span-2"}`}>
+          <div className="overview-card h-auto overflow-hidden p-6 lg:p-7">
+            <div className="grid grid-cols-1 lg:grid-cols-2">
+              {showProcurement ? (
                 <ProcurementWidget
                   data={overview.data}
                   showValue={showProcurementValue}
                   loading={overview.loading}
                 />
-              </div>
-            ) : null}
+              ) : null}
+              {showTickets ? <TicketsWidget data={overview.data} loading={overview.loading} /> : null}
+            </div>
           </div>
         ) : null}
 

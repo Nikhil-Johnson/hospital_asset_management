@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { nextGatePassNumber } from "@/lib/docNumbers";
 import { createBreakdownTicket } from "@/lib/tickets";
@@ -64,24 +65,23 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setTickets([]);
       setGatePasses([]);
       setSpares([]);
       setSpareTransactions([]);
       setAssets([]);
       setCatalogs([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -189,13 +189,13 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           };
         })
         .filter((ticket) => {
-          if (appUser.role === "DEPT_HOD" || appUser.role === "DEPT_USER") {
-            return ticket.department_id === appUser.department_id;
+          if (viewerRole === "DEPT_HOD" || viewerRole === "DEPT_USER") {
+            return ticket.department_id === viewerDepartment;
           }
-          if (appUser.role === "TECHNICIAN") {
+          if (viewerRole === "TECHNICIAN") {
             return (
-              ticket.department_id === appUser.department_id ||
-              ticket.assigned_to === appUser.user_id
+              ticket.department_id === viewerDepartment ||
+              ticket.assigned_to === viewerId
             );
           }
           return true;
@@ -205,10 +205,10 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
 
       const enrichedGatePasses = gatePassRows
         .filter((pass) => {
-          if (appUser.role === "DEPT_HOD" || appUser.role === "DEPT_USER" || appUser.role === "TECHNICIAN") {
+          if (viewerRole === "DEPT_HOD" || viewerRole === "DEPT_USER" || viewerRole === "TECHNICIAN") {
             if (pass.ticket_id) return visibleTicketIds.has(pass.ticket_id);
             const asset = assetMap.get(pass.asset_id);
-            return asset?.current_department_id === appUser.department_id;
+            return asset?.current_department_id === viewerDepartment;
           }
           return true;
         })
@@ -237,14 +237,10 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load service calls.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const createTicket = useCallback(
     async (input: CreateTicketInput) => {

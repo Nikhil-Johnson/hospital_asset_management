@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   BuildingLocationRow,
@@ -66,7 +67,6 @@ export function useSettingsData(hospitalId: string | null) {
   const [users, setUsers] = useState<UserRow[]>([]);
   const [customFields, setCustomFields] = useState<CustomFieldDefinitionRow[]>([]);
   const [assets, setAssets] = useState<SettingsAsset[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
@@ -78,12 +78,10 @@ export function useSettingsData(hospitalId: string | null) {
       setUsers([]);
       setCustomFields([]);
       setAssets([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -143,14 +141,10 @@ export function useSettingsData(hospitalId: string | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load settings.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
   }, [hospitalId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const updateHospital = useCallback(
     async (input: HospitalInput) => {

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   AssetRow,
@@ -51,22 +52,21 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
   const [catalogs, setCatalogs] = useState<MasterCatalogRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [locations, setLocations] = useState<BuildingLocationRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setTransfers([]);
       setDecommissions([]);
       setAssets([]);
       setCatalogs([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -137,7 +137,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
       const locationMap = new Map(locationRows.map((row) => [row.location_id, row]));
       const userMap = new Map(userRows.map((row) => [row.user_id, row]));
 
-      const deptScoped = appUser.role === "DEPT_HOD";
+      const deptScoped = viewerRole === "DEPT_HOD";
 
       const enrichedTransfers = (transferResult.data ?? [])
         .map((transfer) => {
@@ -164,8 +164,8 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
         .filter((transfer) => {
           if (!deptScoped) return true;
           return (
-            transfer.from_department_id === appUser.department_id ||
-            transfer.to_department_id === appUser.department_id
+            transfer.from_department_id === viewerDepartment ||
+            transfer.to_department_id === viewerDepartment
           );
         });
 
@@ -183,7 +183,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
         })
         .filter((record) => {
           if (!deptScoped) return true;
-          return record.asset?.current_department_id === appUser.department_id;
+          return record.asset?.current_department_id === viewerDepartment;
         });
 
       setTransfers(enrichedTransfers);
@@ -195,14 +195,10 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load transfers.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const initiateTransfer = useCallback(
     async (input: InitiateTransferInput) => {

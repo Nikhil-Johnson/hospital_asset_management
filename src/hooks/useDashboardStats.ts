@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import type { UserRow } from "@/types/bmamms";
@@ -54,25 +55,23 @@ function isoInDays(days: number): string {
 export function useDashboardStats(appUser: UserRow | null) {
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
   const [scope, setScope] = useState<DashboardScope>({ mode: "hospital", label: "Hospital-wide" });
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, hospital_id: hospitalId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setStats(EMPTY_STATS);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
-      const hospitalId = appUser.hospital_id;
-      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(appUser.role);
-      const deptId = isDeptRole ? appUser.department_id : null;
+      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(viewerRole);
+      const deptId = isDeptRole ? viewerDepartment : null;
 
       let scopeLabel = "Hospital-wide";
       let assetIds: string[] = [];
@@ -129,8 +128,8 @@ export function useDashboardStats(appUser: UserRow | null) {
       let criticalQuery = ticketsBase().eq("priority", "CRITICAL");
 
       if (deptId) {
-        if (appUser.role === "TECHNICIAN") {
-          const assignedFilter = `department_id.eq.${deptId},assigned_to.eq.${appUser.user_id}`;
+        if (viewerRole === "TECHNICIAN") {
+          const assignedFilter = `department_id.eq.${deptId},assigned_to.eq.${viewerId}`;
           ticketsQuery = ticketsQuery.or(assignedFilter);
           criticalQuery = criticalQuery.or(assignedFilter);
         } else {
@@ -216,14 +215,10 @@ export function useDashboardStats(appUser: UserRow | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load dashboard metrics.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   return { stats, scope, loading, error, refresh: load };
 }

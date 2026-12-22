@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { canAccessNav, type NavKey } from "@/config/navigation";
@@ -63,27 +64,26 @@ const PROCUREMENT_VISIBLE_STATUSES = ["APPROVED_FOR_PURCHASE", "PO_UPLOADED", "F
  */
 export function useDashboardOverview(hospitalId: string | null, appUser: UserRow | null) {
   const [data, setData] = useState<DashboardOverviewData>(EMPTY);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setData(EMPTY);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
-      const wants = (key: NavKey) => canAccessNav(appUser.role, key);
-      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(appUser.role);
-      const deptId = isDeptRole ? appUser.department_id : null;
+      const wants = (key: NavKey) => canAccessNav(viewerRole, key);
+      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(viewerRole);
+      const deptId = isDeptRole ? viewerDepartment : null;
       const restrictedProcurement =
-        appUser.role === "PURCHASE_DEPT" || appUser.role === "ACCOUNTS_ADMIN";
+        viewerRole === "PURCHASE_DEPT" || viewerRole === "ACCOUNTS_ADMIN";
 
       // Wave 1: reference data + the asset list (also the scope key for the
       // schedules, calibrations and condemnations that carry no department).
@@ -153,13 +153,13 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
         wants("tickets")
           ? loadRows(
               deptId
-                ? appUser.role === "TECHNICIAN"
+                ? viewerRole === "TECHNICIAN"
                   ? supabase
                       .from("breakdown_tickets")
                       .select("*")
                       .eq("hospital_id", hospitalId)
                       .eq("is_deleted", false)
-                      .or(`department_id.eq.${deptId},assigned_to.eq.${appUser.user_id}`)
+                      .or(`department_id.eq.${deptId},assigned_to.eq.${viewerId}`)
                   : supabase
                       .from("breakdown_tickets")
                       .select("*")
@@ -284,14 +284,10 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load dashboard overviews.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   return { data, loading, error, refresh: load };
 }

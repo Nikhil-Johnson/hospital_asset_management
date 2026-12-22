@@ -112,11 +112,28 @@ async function resolveProfile(email: string, authUserId: string): Promise<Profil
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<Session | null>(null);
-  const [appUser, setAppUser] = useState<UserRow | null>(null);
+  const [appUser, setProfile] = useState<UserRow | null>(null);
+  const profileRef = useRef<UserRow | null>(null);
+  const setAppUser = useCallback((profile: UserRow | null) => {
+    profileRef.current = profile;
+    setProfile(profile);
+  }, []);
   const [notice, setNotice] = useState<string | null>(null);
   const requestRef = useRef(0);
 
-  const applySession = useCallback(async (nextSession: Session | null) => {
+  const applySession = useCallback(async (nextSession: Session | null, reuseProfile = false) => {
+    const email = nextSession?.user.email?.trim().toLowerCase();
+    const profile = profileRef.current;
+    if (reuseProfile && nextSession && email && profile?.auth_user_id === nextSession.user.id
+        && profile.email.trim().toLowerCase() === email) {
+      // Supabase replays SIGNED_IN on visibility recovery. Keep the linked
+      // profile and unchanged user, but always accept refreshed session tokens.
+      setSession(previous => previous && JSON.stringify(previous.user) === JSON.stringify(nextSession.user)
+        ? { ...nextSession, user: previous.user }
+        : nextSession);
+      return;
+    }
+
     const requestId = ++requestRef.current;
     setSession(nextSession);
 
@@ -126,7 +143,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    const email = nextSession.user.email?.trim().toLowerCase();
+    if (profile && (profile.auth_user_id !== nextSession.user.id || profile.email.toLowerCase() !== email)) {
+      setAppUser(null);
+      setStatus("loading");
+    }
     if (!email) {
       setAppUser(null);
       setNotice("This login has no email address, so it cannot be matched to a BMAMMS profile.");
@@ -153,26 +173,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else {
       setNotice(`Could not load your profile: ${lookup.message}`);
     }
-  }, []);
+  }, [setAppUser]);
 
   useEffect(() => {
     let active = true;
+    let receivedEvent = false;
 
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      receivedEvent = true;
       if (!active) return;
       // Defer so Supabase's auth lock is released before any data call.
       setTimeout(() => {
-        if (active) void applySession(nextSession);
+        if (active) {
+          const replay = event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION";
+          void applySession(nextSession, replay);
+        }
       }, 0);
     });
 
     void supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (active) void applySession(data.session);
+        if (active && !receivedEvent) void applySession(data.session, true);
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || receivedEvent) return;
         setNotice("Could not restore the previous session.");
         setStatus("unauthenticated");
       });
@@ -216,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { ok: false, message: "This BMAMMS profile is already linked to another login." };
     }
     return { ok: false, message: `Could not link your profile: ${lookup.message}` };
-  }, []);
+  }, [setAppUser]);
 
   const signUpWithPassword = useCallback(
     async (email: string, password: string, fullName?: string): Promise<AuthResult> => {
@@ -256,7 +281,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           "Auth account created, but there is no BMAMMS profile for this email. An administrator must provision the user first.",
       };
     },
-    [],
+    [setAppUser],
   );
 
   const signInAsDemoRole = useCallback(
@@ -274,18 +299,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAppUser(null);
     setNotice(null);
     setStatus("unauthenticated");
-  }, []);
+  }, [setAppUser]);
 
+  const authId = session?.user.id;
+  const authEmail = session?.user.email;
   const refreshAppUser = useCallback(async () => {
-    if (!session?.user) return;
-    const email = session.user.email?.trim().toLowerCase();
-    if (!email) return;
-    const lookup = await resolveProfile(email, session.user.id);
+    const email = authEmail?.trim().toLowerCase();
+    if (!authId || !email) return;
+    const requestId = ++requestRef.current;
+    const lookup = await resolveProfile(email, authId);
+    if (requestId !== requestRef.current) return;
     if (lookup.kind === "ok") {
       setAppUser(lookup.row);
       setStatus("authenticated");
     }
-  }, [session]);
+  }, [authId, authEmail, setAppUser]);
 
   const hasRole = useCallback(
     (...roles: UserRole[]) => {

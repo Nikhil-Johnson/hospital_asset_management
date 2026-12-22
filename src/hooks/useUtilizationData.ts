@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   AssetRow,
@@ -31,22 +32,21 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [catalogs, setCatalogs] = useState<MasterCatalogRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setLogs([]);
       setAssets([]);
       setCatalogs([]);
       setDepartments([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -91,9 +91,9 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
       const userMap = new Map((userResult.data ?? []).map((row) => [row.user_id, row]));
 
       const deptScoped =
-        appUser.role === "DEPT_HOD" ||
-        appUser.role === "DEPT_USER" ||
-        appUser.role === "TECHNICIAN";
+        viewerRole === "DEPT_HOD" ||
+        viewerRole === "DEPT_USER" ||
+        viewerRole === "TECHNICIAN";
 
       const enriched = (logResult.data ?? [])
         .map((log) => {
@@ -108,7 +108,7 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
         })
         .filter((log) => {
           if (!deptScoped) return true;
-          return log.department_id === appUser.department_id;
+          return log.department_id === viewerDepartment;
         });
 
       setLogs(enriched);
@@ -118,14 +118,10 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load utilization logs.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const logShift = useCallback(
     async (input: LogShiftInput) => {

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   AssetCategory,
@@ -35,7 +36,6 @@ export type VendorInput = {
 export function useMastersData(hospitalId: string | null) {
   const [catalogs, setCatalogs] = useState<CatalogWithStats[]>([]);
   const [vendors, setVendors] = useState<VendorRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
@@ -43,12 +43,10 @@ export function useMastersData(hospitalId: string | null) {
     if (!hospitalId) {
       setCatalogs([]);
       setVendors([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -115,14 +113,10 @@ export function useMastersData(hospitalId: string | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load master data.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
   }, [hospitalId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const createCatalog = useCallback(
     async (input: CatalogInput) => {

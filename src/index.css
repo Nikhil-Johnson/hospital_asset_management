@@ -30,6 +30,19 @@
     @apply bg-[#F7F7F5] font-sans text-stone-900 antialiased;
   }
 
+  /* Recharts focuses SVG layers and individual sectors on pointer clicks. */
+  .recharts-wrapper,
+  .recharts-wrapper svg,
+  .recharts-wrapper svg * {
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .recharts-wrapper:focus-visible,
+  .recharts-wrapper:has(svg:focus-visible, svg :focus-visible) {
+    @apply outline-2 outline-offset-2 outline-clinical-800;
+  }
+
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-clinical-800;
   }

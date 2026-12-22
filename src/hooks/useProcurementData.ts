@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { nextIndentNumber } from "@/lib/assetCodes";
 import type {
@@ -100,26 +101,25 @@ export function useProcurementData({
   const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
   const [assets, setAssets] = useState<AssetOption[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setIndents([]);
       setPurchaseOrders([]);
       setPayments([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
-      const scope = indentScopeForRole(appUser.role);
-      if (scope === "department" && !appUser.department_id) {
+      const scope = indentScopeForRole(viewerRole);
+      if (scope === "department" && !viewerDepartment) {
         throw new Error("Your profile has no department, so no indents can be shown.");
       }
 
@@ -131,7 +131,7 @@ export function useProcurementData({
         .order("created_at", { ascending: false });
 
       if (scope === "department") {
-        indentQuery = indentQuery.eq("department_id", appUser.department_id!);
+        indentQuery = indentQuery.eq("department_id", viewerDepartment!);
       } else if (scope === "approved") {
         indentQuery = indentQuery.in("status", APPROVED_STATUSES);
       }
@@ -264,14 +264,10 @@ export function useProcurementData({
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load procurement data.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser, canViewPayments]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment, canViewPayments]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const raiseIndent = useCallback(
     async (input: RaiseIndentInput) => {

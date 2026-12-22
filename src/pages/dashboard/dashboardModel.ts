@@ -1,6 +1,5 @@
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import {
-  DECOMMISSION_LABELS,
   INDENT_LABELS,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
@@ -48,11 +47,25 @@ export type MiniStat = {
   tone?: "neutral" | "primary" | "accent" | "warning" | "danger";
 };
 
+export function toLocalDateKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+export function parseLocalDateKey(key: string): Date {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+export function addDaysToDateKey(key: string, delta: number): string {
+  const date = parseLocalDateKey(key);
+  date.setDate(date.getDate() + delta);
+  return toLocalDateKey(date);
+}
+
 function addDaysIso(days: number): string {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+  return addDaysToDateKey(toLocalDateKey(new Date()), days);
 }
 
 export const metrics = { hours: "Operating hours", cases: "Cases / scans", logs: "Shift logs" };
@@ -60,15 +73,21 @@ export type Metric = keyof typeof metrics;
 export type Period = 7 | 14 | "all";
 const colors = ["#0F6258", "#3DA998", "#99DDD2", "#617889", "#829561", "#AAC0CD", "#526B46"];
 
-export function buildUtilizationModel(data: DashboardOverviewData, period: Period, metric: Metric) {
-  const today = todayIso();
+export function buildUtilizationModel(
+  data: DashboardOverviewData,
+  period: Period,
+  metric: Metric,
+  today = toLocalDateKey(new Date()),
+) {
   const logged = [...new Set(data.utilization.map(row => row.log_date))].sort();
   let dates = logged;
+  let isFallback = false;
   if (period !== "all") {
-    dates = Array.from({ length: period }, (_, i) => addDaysIso(i + 1 - period));
-    if (period === 7 && !logged.some(date => dates.includes(date))) {
-      dates = logged.filter(date => date <= today).slice(-7);
-    }
+    const start = addDaysToDateKey(today, 1 - period);
+    const latest = logged.filter(date => date <= today).at(-1);
+    const end = latest && latest < start ? latest : today;
+    isFallback = end !== today;
+    dates = Array.from({ length: period }, (_, i) => addDaysToDateKey(end, i + 1 - period));
   }
 
   const days = new Map(dates.map(date => [date, new Map<string, number>()]));
@@ -95,7 +114,7 @@ export function buildUtilizationModel(data: DashboardOverviewData, period: Perio
     const top = values.reduce((last, value, i) => value > 0 ? i : last, -1);
     return { date, values, top, total: values.reduce((a, b) => a + b, 0) };
   });
-  return { today, daily, departments, totals };
+  return { today, daily, departments, totals, isFallback };
 }
 
 function groupBy<T>(rows: T[], key: (row: T) => string) {
@@ -307,89 +326,38 @@ export function buildProcurementModel(
 
 /* ── Spares ───────────────────────────────────────────────────────────────── */
 
-export type SpareModel = {
-  items: Array<{ name: string; stock: number; reorder: number; low: boolean }>;
-  stats: MiniStat[];
-};
-
-export function buildSpareModel(spares: SpareRow[]): SpareModel {
-  const lowestFirst = [...spares].sort(
-    (a, b) => a.current_stock - a.reorder_level - (b.current_stock - b.reorder_level),
-  );
-  const low = spares.filter((spare) => spare.current_stock <= spare.reorder_level).length;
-  const out = spares.filter((spare) => spare.current_stock === 0).length;
-  const units = spares.reduce((sum, spare) => sum + spare.current_stock, 0);
-
+export function buildSpareModel(spares: SpareRow[]) {
+  const rows = spares.map(spare => ({
+    id: spare.spare_id,
+    name: spare.spare_name,
+    stock: spare.current_stock,
+    reorder: spare.reorder_level,
+    low: spare.current_stock <= spare.reorder_level,
+  }));
+  rows.sort((a, b) => (a.stock - a.reorder) - (b.stock - b.reorder));
+  const items = rows.slice(0, 6);
   return {
-    items: lowestFirst.slice(0, 6).map((spare) => ({
-      name: spare.spare_name.length > 18 ? `${spare.spare_name.slice(0, 17)}...` : spare.spare_name,
-      stock: spare.current_stock,
-      reorder: spare.reorder_level,
-      low: spare.current_stock <= spare.reorder_level,
-    })),
-    stats: [
-      { label: "SKUs", value: String(spares.length), tone: "primary" },
-      { label: "Low stock", value: String(low), tone: low > 0 ? "warning" : "neutral" },
-      { label: "Out of stock", value: String(out), tone: out > 0 ? "danger" : "neutral" },
-      { label: "Units on hand", value: String(units), tone: "neutral" },
-    ],
+    items,
+    scaleMax: Math.max(1, ...items.map(item => Math.max(item.stock, item.reorder))),
+    skus: rows.length,
+    units: rows.reduce((sum, item) => sum + item.stock, 0),
+    // As in the inventory register, out-of-stock SKUs also count as low.
+    low: rows.filter(item => item.low).length,
+    out: rows.filter(item => item.stock === 0).length,
   };
 }
 
-/* ── Transfers & condemnation ─────────────────────────────────────────────── */
-
-export type TransferModel = {
-  transferItems: ProgressItem[];
-  decommissionItems: ProgressItem[];
-  stats: MiniStat[];
-};
-
 const TRANSFER_ORDER = ["PENDING_HANDOVER", "PENDING_RECEIPT", "COMPLETED", "CANCELLED"] as const;
-const DECOMMISSION_ORDER = ["PENDING_APPROVAL", "CONDEMNED", "DISPOSED"] as const;
 
-export function buildTransferModel(
-  transfers: AssetTransferRow[],
-  decommissions: DecommissioningRow[],
-): TransferModel {
-  const transferItems = TRANSFER_ORDER.map((key) => ({
-    key,
-    label: TRANSFER_LABELS[key],
-    count: transfers.filter((transfer) => transfer.transfer_status === key).length,
-    color:
-      key === "PENDING_HANDOVER"
-        ? CHART_COLORS.amber
-        : key === "PENDING_RECEIPT"
-          ? CHART_COLORS.accent
-          : key === "COMPLETED"
-            ? CHART_COLORS.primary
-            : CHART_COLORS.slate,
-  }));
-
-  const decommissionItems = DECOMMISSION_ORDER.map((key) => ({
-    key,
-    label: DECOMMISSION_LABELS[key],
-    count: decommissions.filter((record) => record.status === key).length,
-    color:
-      key === "PENDING_APPROVAL"
-        ? CHART_COLORS.amber
-        : key === "CONDEMNED"
-          ? CHART_COLORS.crimson
-          : CHART_COLORS.slate,
-  }));
-
-  const pendingHandover = transferItems[0]?.count ?? 0;
-  const pendingReceipt = transferItems[1]?.count ?? 0;
-  const pendingApproval = decommissionItems[0]?.count ?? 0;
-  const disposed = decommissionItems[2]?.count ?? 0;
-
+export function buildTransferModel(transfers: AssetTransferRow[], decommissions: DecommissioningRow[]) {
   return {
-    transferItems,
-    decommissionItems,
-    stats: [
-      { label: "Pending handover", value: String(pendingHandover), tone: pendingHandover > 0 ? "warning" : "neutral" },
-      { label: "Pending receipt", value: String(pendingReceipt), tone: pendingReceipt > 0 ? "warning" : "neutral" },
-      { label: "Condemnation queue", value: String(pendingApproval), tone: pendingApproval > 0 ? "warning" : "neutral" },
-      { label: "Disposed", value: String(disposed), tone: "neutral" },
-    ],
+    stages: TRANSFER_ORDER.map(key => ({
+      key,
+      label: TRANSFER_LABELS[key],
+      count: transfers.filter(transfer => transfer.transfer_status === key).length,
+    })),
+    pending: decommissions.filter(record => record.status === "PENDING_APPROVAL").length,
+    condemned: decommissions.filter(record => record.status === "CONDEMNED").length,
+    disposed: decommissions.filter(record => record.status === "DISPOSED").length,
   };
 }

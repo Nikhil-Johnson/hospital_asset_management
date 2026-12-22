@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { createBreakdownTicket } from "@/lib/tickets";
 import type {
@@ -42,23 +43,22 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
   const [assets, setAssets] = useState<AssetRow[]>([]);
   const [users, setUsers] = useState<UserRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setSchedules([]);
       setPmLogs([]);
       setAssets([]);
       setUsers([]);
       setDepartments([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -127,11 +127,11 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
       });
 
       const scoped = enriched.filter((schedule) => {
-        if (appUser.role === "DEPT_HOD") {
-          return schedule.asset?.current_department_id === appUser.department_id;
+        if (viewerRole === "DEPT_HOD") {
+          return schedule.asset?.current_department_id === viewerDepartment;
         }
-        if (appUser.role === "BME_STAFF" || appUser.role === "TECHNICIAN") {
-          return schedule.assigned_to === null || schedule.assigned_to === appUser.user_id;
+        if (viewerRole === "BME_STAFF" || viewerRole === "TECHNICIAN") {
+          return schedule.assigned_to === null || schedule.assigned_to === viewerId;
         }
         return true;
       });
@@ -144,14 +144,10 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load the PM schedule.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const assignSchedule = useCallback(
     async (scheduleId: string, userId: string | null) => {

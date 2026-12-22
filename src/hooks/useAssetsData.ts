@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import { HOSPITAL_NAME } from "@/lib/constants";
 import {
@@ -74,23 +75,22 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
   const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [customFields, setCustomFields] = useState<CustomFieldDefinitionRow[]>([]);
   const [indentOptions, setIndentOptions] = useState<IndentOption[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setAssets([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
-      const deptScoped = (DEPARTMENT_SCOPED_ASSET_ROLES as readonly string[]).includes(appUser.role);
+      const deptScoped = (DEPARTMENT_SCOPED_ASSET_ROLES as readonly string[]).includes(viewerRole);
 
       let assetQuery = supabase
         .from("assets")
@@ -100,10 +100,10 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
         .order("created_at", { ascending: false });
 
       if (deptScoped) {
-        if (!appUser.department_id) {
+        if (!viewerDepartment) {
           throw new Error("Your profile has no department, so no assets can be shown.");
         }
-        assetQuery = assetQuery.eq("current_department_id", appUser.department_id);
+        assetQuery = assetQuery.eq("current_department_id", viewerDepartment);
       }
 
       const [
@@ -217,14 +217,10 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load the asset registry.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const markIndentFulfilledIfComplete = useCallback(async (indentId: string | null) => {
     if (!indentId) return;

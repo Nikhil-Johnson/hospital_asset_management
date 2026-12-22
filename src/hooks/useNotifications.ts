@@ -1,15 +1,15 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type { NotificationRow, UserRole } from "@/types/bmamms";
 
 type NotificationState = {
   items: NotificationRow[];
   unread: number;
-  loading: boolean;
   error: string | null;
 };
 
-const INITIAL: NotificationState = { items: [], unread: 0, loading: true, error: null };
+const INITIAL: NotificationState = { items: [], unread: 0, error: null };
 
 export function useNotifications(userId: string | null, role: UserRole | null) {
   const [state, setState] = useState<NotificationState>(INITIAL);
@@ -19,12 +19,12 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
 
   const load = useCallback(async () => {
     if (!filter) {
-      setState({ items: [], unread: 0, loading: false, error: null });
+      setState({ items: [], unread: 0, error: null });
       return;
     }
 
     const requestId = ++requestRef.current;
-    setState((prev) => ({ ...prev, loading: true, error: null }));
+    setState((prev) => ({ ...prev, error: null }));
 
     const [listResult, countResult] = await Promise.all([
       supabase
@@ -46,7 +46,6 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
       setState({
         items: [],
         unread: 0,
-        loading: false,
         error: listResult.error?.message ?? countResult.error?.message ?? "Could not load alerts.",
       });
       return;
@@ -55,14 +54,11 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
     setState({
       items: listResult.data ?? [],
       unread: countResult.count ?? 0,
-      loading: false,
       error: null,
     });
   }, [filter]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const markAllRead = useCallback(async () => {
     if (!filter) return;
@@ -75,5 +71,5 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
     if (!error) await load();
   }, [filter, load]);
 
-  return { ...state, markAllRead, refresh: load };
+  return { ...state, loading, markAllRead, refresh: load };
 }

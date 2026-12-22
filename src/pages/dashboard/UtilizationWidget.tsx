@@ -3,15 +3,31 @@ import { Calendar, ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Bar, BarChart, CartesianGrid, Rectangle, ResponsiveContainer, Tooltip, XAxis, YAxis, type BarShapeProps } from "recharts";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
-import { buildUtilizationModel, metrics, type Metric, type Period } from "./dashboardModel";
+import { buildUtilizationModel, metrics, parseLocalDateKey, toLocalDateKey, type Metric, type Period } from "./dashboardModel";
 
 const periods = [7, 14, "all"] as const;
 const keys = Object.keys(metrics) as Metric[];
 const periodName = (period: Period) => period === "all" ? "All recent logs" : `Last ${period} days`;
-const dateLabel = (iso: string, full = false) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-GB", full
+const dateLabel = (key: string, full = false) =>
+  parseLocalDateKey(key).toLocaleDateString("en-GB", full
     ? { day: "numeric", month: "long", year: "numeric" }
     : { day: "numeric", month: "short" });
+
+function useLocalToday() {
+  const [today, setToday] = useState(() => toLocalDateKey(new Date()));
+  useEffect(() => {
+    let timer: number;
+    function update() {
+      const now = new Date();
+      setToday(toLocalDateKey(now));
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      timer = window.setTimeout(update, midnight.getTime() - now.getTime());
+    }
+    update();
+    return () => window.clearTimeout(timer);
+  }, []);
+  return today;
+}
 
 function PeriodPicker({ period, select, range }: {
   period: Period; select: (value: Period) => void; range: string;
@@ -132,8 +148,10 @@ export function UtilizationWidget({ data, loading }: { data: DashboardOverviewDa
   const [period, setPeriod] = useState<Period>(7);
   const [metric, setMetric] = useState<Metric>("hours");
   const [highlight, setHighlight] = useState<string | null>(null);
-  const model = useMemo(() => buildUtilizationModel(data, period, metric), [data, period, metric]);
-  const { daily, departments, today } = model;
+  const today = useLocalToday();
+  const [narrow, setNarrow] = useState(false);
+  const model = useMemo(() => buildUtilizationModel(data, period, metric, today), [data, period, metric, today]);
+  const { daily, departments, isFallback } = model;
   const first = daily[0]?.date;
   const last = daily.at(-1)?.date;
   const end = last ? dateLabel(last) + " " + last.slice(0, 4) : "";
@@ -144,7 +162,12 @@ export function UtilizationWidget({ data, loading }: { data: DashboardOverviewDa
     <section className="overview-card mb-5 h-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-xl font-semibold tracking-tight">Daily utilization</h2>
-        <PeriodPicker period={period} select={setPeriod} range={range} />
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          {!loading && isFallback && (
+            <span className="text-xs text-stone-500">Showing latest logs: {range}</span>
+          )}
+          <PeriodPicker period={period} select={setPeriod} range={range} />
+        </div>
       </div>
       {loading ? <p role="status">Loading utilization...</p> : <>
         <MetricStrip model={model} metric={metric} select={setMetric} />
@@ -152,10 +175,11 @@ export function UtilizationWidget({ data, loading }: { data: DashboardOverviewDa
           <div className="grid h-52 place-items-center text-sm text-stone-500">No shift logs for this period.</div>
         ) : (
           <div className="mt-5 h-60 min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" onResize={width => setNarrow(width < 400)}>
               <BarChart data={daily} margin={{ top: 6, right: 12, bottom: 0, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="#E7E5E4" strokeDasharray="3 4" />
                 <XAxis dataKey="date" axisLine={false} tickLine={false} minTickGap={10}
+                  interval={period === 7 && !narrow ? 0 : period === "all" ? "preserveEnd" : "equidistantPreserveEnd"}
                   tickFormatter={date => date === today ? "Today" : dateLabel(date)}
                   tick={({ x, y, payload }) => {
                     const current = payload.value === today;
@@ -197,7 +221,7 @@ export function UtilizationWidget({ data, loading }: { data: DashboardOverviewDa
               </button>
             ))}
           </div>
-          <Link className="overview-link" to="/utilization">Today &middot; View logs</Link>
+          <Link className="overview-link" to="/utilization">View logs</Link>
         </div>
       </>}
     </section>

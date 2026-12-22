@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   MasterCatalogRow,
@@ -28,21 +29,20 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
   const [spares, setSpares] = useState<SpareRow[]>([]);
   const [transactions, setTransactions] = useState<SpareTxnWithRefs[]>([]);
   const [catalogs, setCatalogs] = useState<MasterCatalogRow[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId) {
       setSpares([]);
       setTransactions([]);
       setCatalogs([]);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -89,14 +89,10 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load the spares inventory.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [hospitalId, appUser]);
+  }, [hospitalId, viewerId]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   const addSpare = useCallback(
     async (input: AddSpareInput) => {

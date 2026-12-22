@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type { AuditAction, AuditLogRow } from "@/types/bmamms";
 
@@ -25,7 +26,6 @@ export function useAuditLogs(
 ) {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
@@ -35,12 +35,10 @@ export function useAuditLogs(
     if (!hospitalId) {
       setLogs([]);
       setTotal(0);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -67,14 +65,10 @@ export function useAuditLogs(
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not read the audit trail.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
   }, [action, entityTable, from, hospitalId, page, pageSize, to]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   return { logs, total, loading, error, refresh: load };
 }

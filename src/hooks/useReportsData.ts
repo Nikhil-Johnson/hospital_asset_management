@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type {
   AssetPaymentRow,
@@ -68,19 +69,18 @@ export type ReportsData = {
  */
 export function useReportsData(hospitalId: string | null, appUser: UserRow | null) {
   const [data, setData] = useState<ReportsData | null>(null);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+
   const load = useCallback(async () => {
-    if (!hospitalId || !appUser) {
+    if (!hospitalId || !viewerId || !viewerRole) {
       setData(null);
-      setLoading(false);
       return;
     }
 
     const requestId = ++requestRef.current;
-    setLoading(true);
     setError(null);
 
     try {
@@ -254,8 +254,8 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
       const indentRows = indentResult.data ?? [];
       const poRows = poResult.data ?? [];
 
-      const deptScoped = appUser.role === "DEPT_HOD" && appUser.department_id;
-      const departmentId = deptScoped ? appUser.department_id : null;
+      const deptScoped = viewerRole === "DEPT_HOD" && viewerDepartment;
+      const departmentId = deptScoped ? viewerDepartment : null;
 
       const scopedAssets = departmentId
         ? assetRows.filter((asset) => asset.current_department_id === departmentId)
@@ -353,14 +353,10 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? cause.message : "Could not load the reporting dataset.");
-    } finally {
-      if (requestId === requestRef.current) setLoading(false);
     }
-  }, [appUser, hospitalId]);
+  }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const loading = useInitialLoad(load);
 
   return {
     data,
