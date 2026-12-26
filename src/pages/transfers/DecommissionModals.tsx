@@ -72,7 +72,7 @@ export function InitiateDecommissionModal({
       open
       onClose={onClose}
       title="Initiate condemnation"
-      description="Creates a PENDING_APPROVAL record. A hospital admin must approve before disposal."
+      description="Creates a Pending Approval record. A Hospital Admin or Super Admin must approve before disposal."
       size="lg"
       footer={
         <>
@@ -116,7 +116,7 @@ export function InitiateDecommissionModal({
           htmlFor="condemn-reason"
           hint={
             selectedAsset
-              ? `Stored as "${selectedAsset.permanent_asset_code} — <remarks>" in the reason column.`
+              ? `The reason includes the asset code ${selectedAsset.permanent_asset_code} and your remarks.`
               : "Stored in the reason column prefixed with the asset code."
           }
         >
@@ -132,7 +132,7 @@ export function InitiateDecommissionModal({
         <Field
           label="Condemnation document (PDF / image)"
           htmlFor="condemn-doc"
-          hint="Optional. Stored under {hospital_id}/condemnations/."
+          hint="Optional. Stored privately for your hospital."
         >
           <input
             id="condemn-doc"
@@ -255,7 +255,7 @@ export function DisposeModal({
           </Field>
         </FormGrid>
         <p className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
-          This is permanent: the asset record is retained, its status becomes DISPOSED and the condemnation record closes.
+          This is permanent: the asset record is retained, its status becomes Disposed and the condemnation record closes.
           The asset is never hard-deleted.
         </p>
       </form>

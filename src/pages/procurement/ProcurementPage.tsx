@@ -118,8 +118,8 @@ export function ProcurementPage() {
 
       {role === "BME_ENGINEER" ? (
         <Banner tone="info" title="Read-only procurement access">
-          BME Engineering can review indents, POs and payment records for planning and vendor follow-up. Raising and
-          approving indents stays with department HODs, the Principal and the purchase team.
+          The Biomedical Engineer can review indents, POs and payment records for planning and vendor follow-up. Raising and
+          approving indents stays with Department HODs, the Principal and the purchase team.
         </Banner>
       ) : null}
     </div>

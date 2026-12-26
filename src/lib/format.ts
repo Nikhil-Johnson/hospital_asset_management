@@ -17,9 +17,9 @@ export function formatRelativeTime(iso: string | null | undefined): string {
 }
 
 export function formatDate(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "Not set";
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "Not set";
   return date.toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 }
 
@@ -68,9 +68,9 @@ export function firstName(name: string | null | undefined): string {
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "Not set";
   const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "Not set";
   return date.toLocaleString(undefined, {
     day: "2-digit",
     month: "short",
@@ -81,7 +81,7 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 export function formatCurrency(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return "—";
+  if (value === null || value === undefined || Number.isNaN(value)) return "Not set";
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -117,7 +117,7 @@ export function expiryState(iso: string | null | undefined, soonDays = 60): Expi
 }
 
 export function humanizeEnum(value: string | null | undefined): string {
-  if (!value) return "—";
+  if (!value) return "Not set";
   const lower = value.toLowerCase().replace(/_/g, " ");
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }

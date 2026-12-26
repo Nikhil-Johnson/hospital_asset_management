@@ -89,7 +89,7 @@ function HospitalProfileCard({
             <Field
               label="Hospital code"
               htmlFor="hospital-code"
-              hint="Drives app_current_hospital_id() and cannot be edited."
+              hint="Identifies the current hospital and cannot be edited."
             >
               <input id="hospital-code" value={hospital.code} disabled className={inputClass} />
             </Field>
@@ -119,7 +119,7 @@ function HospitalProfileCard({
             </Field>
           </FormGrid>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[10px] text-slate-400">hospital_id: {hospital.hospital_id}</p>
+            <p className="font-mono text-[10px] text-slate-400">Hospital ID: {hospital.hospital_id}</p>
             <Button type="submit" size="sm" loading={saving}>
               Save profile
             </Button>
@@ -223,7 +223,7 @@ function DepartmentModal({
           </Field>
         </FormGrid>
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-          Changing the department code does not rewrite existing permanent asset codes — those are immutable.
+          Changing the department code does not rewrite existing permanent asset codes. Those are permanent.
         </p>
       </form>
     </Modal>
@@ -269,7 +269,7 @@ function LocationModal({
       open
       onClose={onClose}
       title={location ? "Edit location" : "Add building / location"}
-      description="Locations are referenced by assets.current_location_id and transfer handovers."
+      description="Locations are used for asset placement and transfer handovers."
       size="md"
       footer={
         <>
@@ -505,8 +505,8 @@ export function StructureTab({ data }: { data: SettingsData }) {
                   {data.locations.map((location) => (
                     <tr key={location.location_id} className="hover:bg-slate-50/70">
                       <td className="px-3 py-2.5 font-semibold text-slate-800">{location.building_name}</td>
-                      <td className="px-3 py-2.5 text-xs text-slate-600">{location.floor ?? "—"}</td>
-                      <td className="px-3 py-2.5 text-xs text-slate-600">{location.room_ward_name ?? "—"}</td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600">{location.floor ?? "Not set"}</td>
+                      <td className="px-3 py-2.5 text-xs text-slate-600">{location.room_ward_name ?? "Not set"}</td>
                       <td className="px-3 py-2.5 text-[11px] text-slate-500">
                         {formatDateTime(location.updated_at)}
                       </td>
@@ -583,7 +583,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
                   ? deleteTarget.row.dept_name
                   : deleteTarget?.row.building_name}
               </strong>{" "}
-              will disappear from pickers and reports. The row is retained — BMAMMS never hard-deletes.
+              will disappear from pickers and reports. The row is retained. BMAMMS never hard-deletes.
             </p>
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
               Asset codes and historical records that reference this row remain intact.

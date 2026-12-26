@@ -157,9 +157,9 @@ export function TicketsPage() {
       ) : null}
 
       <div className="kpi-strip">
-        <SummaryTile label="Open calls" value={stats.open} hint="OPEN → EXTERNAL_SERVICE" />
+        <SummaryTile label="Open calls" value={stats.open} hint="Open → External Service" />
         <SummaryTile label="Critical" value={stats.critical} hint="Open critical priority" tone="danger" />
-        <SummaryTile label="In progress" value={stats.active} hint="Assigned or being worked" />
+        <SummaryTile label="In Progress" value={stats.active} hint="Assigned or being worked" />
         <SummaryTile label="Resolved" value={stats.resolved} hint="Resolved or closed" tone="success" />
       </div>
 
@@ -222,7 +222,7 @@ export function TicketsPage() {
               title={data.loading ? "Loading service calls…" : "No service calls match"}
               description={
                 data.loading
-                  ? "Reading breakdown_tickets with your role scope."
+                  ? "Showing breakdown service calls for your role scope."
                   : "Raise a new service call or adjust the filters."
               }
               action={
@@ -264,10 +264,10 @@ export function TicketsPage() {
                       </td>
                       <td className="px-3 py-2.5">
                         <p className="font-mono text-[11px] font-semibold text-slate-700">
-                          {ticket.asset?.permanent_asset_code ?? "—"}
+                          {ticket.asset?.permanent_asset_code ?? "Not set"}
                         </p>
-                        <p className="text-xs text-slate-700">{ticket.catalog?.equipment_name ?? "—"}</p>
-                        <p className="text-[11px] text-slate-500">{ticket.department?.dept_name ?? "—"}</p>
+                        <p className="text-xs text-slate-700">{ticket.catalog?.equipment_name ?? "Not set"}</p>
+                        <p className="text-[11px] text-slate-500">{ticket.department?.dept_name ?? "Not set"}</p>
                       </td>
                       <td className="px-3 py-2.5">
                         <Badge tone={TICKET_PRIORITY_TONES[ticket.priority]}>
@@ -299,7 +299,7 @@ export function TicketsPage() {
 
           {!canCreate ? (
             <Banner tone="info" title="Read-only call creation">
-              Creating service calls is limited to admins, BME staff and department users. You can still work the calls
+              Creating service calls is limited to Super Admin, Hospital Admin, Biomedical Engineer, Biomedical Staff, Department HOD and Department User. You can still work the calls
               assigned to you.
             </Banner>
           ) : null}
@@ -361,7 +361,7 @@ export function TicketsPage() {
       {stats.critical > 0 ? (
         <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          {stats.critical} critical call(s) are still open. Assign a BME engineer and consider an external gate pass.
+          {stats.critical} critical {stats.critical === 1 ? "call is" : "calls are"} still open. Assign a Biomedical Engineer and consider an external gate pass.
         </div>
       ) : null}
     </div>

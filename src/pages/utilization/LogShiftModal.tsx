@@ -28,7 +28,6 @@ export function LogShiftModal({
   const [operatingHours, setOperatingHours] = useState("");
   const [casesOrScans, setCasesOrScans] = useState("0");
   const [remarks, setRemarks] = useState("");
-  const [noPatientData, setNoPatientData] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,10 +42,6 @@ export function LogShiftModal({
     }
     if (!logDate) {
       setError("Enter the log date.");
-      return;
-    }
-    if (!noPatientData) {
-      setError("Confirm the log contains no patient identifiers before saving.");
       return;
     }
     const hours = operatingHours === "" ? null : Number(operatingHours);
@@ -83,7 +78,7 @@ export function LogShiftModal({
       open
       onClose={onClose}
       title="Log shift utilisation"
-      description="One row per asset, date and shift. No patient identifiers are allowed in this table."
+      description="One row per asset, date and shift."
       size="lg"
       footer={
         <>
@@ -94,7 +89,6 @@ export function LogShiftModal({
             type="submit"
             form="log-shift-form"
             loading={saving}
-            disabled={!noPatientData}
             icon={<Activity className="size-4" aria-hidden="true" />}
           >
             Save utilisation log
@@ -160,7 +154,7 @@ export function LogShiftModal({
               placeholder="e.g. 6.5"
             />
           </Field>
-          <Field label="Cases / scans" required htmlFor="util-cases" hint="Count only — no patient identifiers.">
+          <Field label="Cases / scans" required htmlFor="util-cases">
             <input
               id="util-cases"
               type="number"
@@ -183,23 +177,10 @@ export function LogShiftModal({
           </Field>
         </FormGrid>
 
-        <label className="flex items-start gap-2 rounded-lg border border-clinical-200 bg-clinical-50 px-3 py-2 text-sm text-clinical-900">
-          <input
-            type="checkbox"
-            checked={noPatientData}
-            onChange={(event) => setNoPatientData(event.target.checked)}
-            className="mt-0.5 size-4 rounded border-clinical-300 text-clinical-600"
-          />
-          <span>
-            <strong>No patient identifiers.</strong> I confirm this log contains only machine utilisation and aggregate
-            counts — no names, UHIDs, dates of birth or clinical findings.
-          </span>
-        </label>
-
         <div className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
           <Info className="mt-0.5 size-3.5 shrink-0 text-clinical-600" aria-hidden="true" />
           <span>
-            The unique key on (asset, log_date, shift) rejects duplicates. The department is taken from the asset's
+            Only one log per asset, date and shift is allowed. The department is taken from the asset's
             current custodian department.
           </span>
         </div>

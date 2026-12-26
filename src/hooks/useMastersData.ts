@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -112,7 +113,7 @@ export function useMastersData(hospitalId: string | null) {
       setVendors(vendorResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load master data.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load master data.");
     }
   }, [hospitalId]);
 

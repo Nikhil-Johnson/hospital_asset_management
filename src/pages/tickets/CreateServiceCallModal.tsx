@@ -4,7 +4,7 @@ import { Banner } from "@/components/ui/Feedback";
 import { Button, Field, FormGrid, inputClass, selectClass, textareaClass } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { friendlyError } from "@/lib/errors";
-import { OPERATIONAL_LABELS } from "@/lib/display";
+import { OPERATIONAL_LABELS, TICKET_PRIORITY_LABELS } from "@/lib/display";
 import type { AssetRow, MasterCatalogRow, TicketPriority } from "@/types/bmamms";
 
 const PRIORITIES: TicketPriority[] = ["CRITICAL", "HIGH", "NORMAL"];
@@ -57,7 +57,7 @@ export function CreateServiceCallModal({
       open
       onClose={onClose}
       title="Create breakdown service call"
-      description="Raises an OPEN ticket, generates the next BT number and sets the asset to under maintenance."
+      description="Raises an Open ticket, generates the next BT number and sets the asset to Under Maintenance."
       size="lg"
       footer={
         <>
@@ -100,7 +100,7 @@ export function CreateServiceCallModal({
             label="Priority"
             required
             htmlFor="ticket-priority"
-            hint="CRITICAL is paged to BME immediately; NORMAL is the default."
+            hint="Critical calls alert the biomedical team immediately. Normal is the default."
           >
             <select
               id="ticket-priority"
@@ -110,7 +110,7 @@ export function CreateServiceCallModal({
             >
               {PRIORITIES.map((option) => (
                 <option key={option} value={option}>
-                  {option}
+                  {TICKET_PRIORITY_LABELS[option]}
                 </option>
               ))}
             </select>
@@ -144,8 +144,7 @@ export function CreateServiceCallModal({
         <div className="flex items-start gap-2 rounded-lg bg-clinical-50 px-3 py-2 text-[11px] leading-relaxed text-clinical-800">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            The ticket is inserted with <code className="rounded bg-white/70 px-1">status = OPEN</code> and the asset
-            moves to <code className="rounded bg-white/70 px-1">UNDER_MAINTENANCE</code>. Assignment, vendor notes,
+            The call starts as Open and the asset moves to Under Maintenance. Assignment, vendor notes,
             spares and gate passes are handled in the ticket detail.
           </span>
         </div>

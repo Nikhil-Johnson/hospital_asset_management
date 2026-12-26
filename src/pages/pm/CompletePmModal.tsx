@@ -62,7 +62,7 @@ export function CompletePmModal({
       return;
     }
     if (faultDetected && faultDescription.trim().length < 5) {
-      setError("Describe the fault in at least 5 characters — a service call will be created from it.");
+      setError("Describe the fault in at least 5 characters. A service call will be created from it.");
       return;
     }
 
@@ -134,7 +134,7 @@ export function CompletePmModal({
                 required
               />
             </Field>
-            <Field label="PM report (PDF / image)" htmlFor="pm-report" hint="Optional. Stored under {hospital_id}/pm_reports/.">
+            <Field label="PM report (PDF / image)" htmlFor="pm-report" hint="Optional. Stored privately for your hospital.">
               <input
                 id="pm-report"
                 type="file"
@@ -146,7 +146,7 @@ export function CompletePmModal({
           </FormGrid>
         </FormSection>
 
-        <FormSection title="Checklist" description="Toggle pass / fail for each item. Failed items are recorded in checklist_summary.">
+        <FormSection title="Checklist" description="Toggle pass / fail for each item. Failed items are recorded in the checklist summary.">
           <div className="space-y-2">
             {CHECKLIST_ITEMS.map((item) => {
               const passed = checks[item] !== false;
@@ -203,8 +203,8 @@ export function CompletePmModal({
               className="mt-0.5 size-4 rounded border-amber-300 text-amber-600"
             />
             <span>
-              <strong>Fault detected during PM</strong> — creates a linked OPEN breakdown ticket, marks this schedule
-              ESCALATED_TO_BREAKDOWN and sets the asset to under maintenance.
+              <strong>Fault detected during PM.</strong> Selecting this creates a linked Open breakdown ticket, marks this schedule
+              Escalated to Breakdown and sets the asset to Under Maintenance.
             </span>
           </label>
           {faultDetected ? (
@@ -222,8 +222,7 @@ export function CompletePmModal({
           <div className="flex items-start gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
             <Info className="mt-0.5 size-3.5 shrink-0 text-clinical-600" aria-hidden="true" />
             <span>
-              PM logs store the checklist and report path in <code className="rounded bg-white px-1">checklist_summary</code>{" "}
-              JSONB; <code className="rounded bg-white px-1">performed_at</code> is the completion timestamp.
+              The PM log records the checklist, report location and completion time.
             </span>
           </div>
         </FormSection>

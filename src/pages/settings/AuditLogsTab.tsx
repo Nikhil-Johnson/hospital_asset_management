@@ -77,7 +77,7 @@ export function AuditLogsTab({
       <Card>
         <CardHeader
           title="Filter the audit trail"
-          description="audit_logs is append-only: rows are written by SECURITY DEFINER triggers and can never be edited or deleted from the client."
+          description="The audit_logs table records changes automatically. Entries cannot be edited or deleted."
           action={
             <div className="flex items-center gap-2">
               <Badge tone="neutral">{total.toLocaleString()} events</Badge>

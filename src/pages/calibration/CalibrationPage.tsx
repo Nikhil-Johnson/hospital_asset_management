@@ -110,7 +110,7 @@ export function CalibrationPage() {
         <SummaryTile label="Completed records" value={counts.COMPLETED} hint="Every certificate logged" tone="success" />
         <SummaryTile label="Scheduled" value={counts.SCHEDULED} hint="Next due beyond 30 days" />
         <SummaryTile label="Due" value={counts.DUE} hint="Next due within 30 days" tone="warning" />
-        <SummaryTile label="Overdue" value={counts.OVERDUE} hint="Past next_due_date" tone="danger" />
+        <SummaryTile label="Overdue" value={counts.OVERDUE} hint="Past the next due date" tone="danger" />
       </div>
 
       <Card>
@@ -165,10 +165,10 @@ export function CalibrationPage() {
               title={data.loading ? "Loading calibration records…" : "No calibration records in this bucket"}
               description={
                 data.loading
-                  ? "Reading calibration_records with your role scope."
+                  ? "Showing calibration records for your role scope."
                   : canRecord
                     ? "Record a calibration certificate to start the next-due clock."
-                    : "BME staff record calibration certificates."
+                    : "Biomedical Staff record calibration certificates."
               }
               action={
                 canRecord && data.records.length === 0 ? (
@@ -199,15 +199,15 @@ export function CalibrationPage() {
                       <tr key={record.calibration_id} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5">
                           <p className="font-mono text-xs font-bold text-clinical-700">
-                            {record.asset?.permanent_asset_code ?? "—"}
+                            {record.asset?.permanent_asset_code ?? "Not set"}
                           </p>
                           <p className="mt-0.5 font-semibold text-slate-800">
-                            {record.catalog?.equipment_name ?? "—"}
+                            {record.catalog?.equipment_name ?? "Not set"}
                           </p>
-                          <p className="text-[11px] text-slate-500">{record.department?.dept_name ?? "—"}</p>
+                          <p className="text-[11px] text-slate-500">{record.department?.dept_name ?? "Not set"}</p>
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-600">
-                          {record.agency?.vendor_name ?? "—"}
+                          {record.agency?.vendor_name ?? "Not set"}
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-600">{formatDate(record.calibrated_date)}</td>
                         <td className="px-3 py-2.5 text-xs font-semibold text-slate-800">
@@ -215,10 +215,10 @@ export function CalibrationPage() {
                         </td>
                         <td className="px-3 py-2.5">{bucketBadge(bucket)}</td>
                         <td className="px-3 py-2.5">
-                          <p className="font-mono text-[11px] text-slate-600">{record.certificate_no ?? "—"}</p>
+                          <p className="font-mono text-[11px] text-slate-600">{record.certificate_no ?? "Not set"}</p>
                           <DocumentLink path={record.certificate_url} label="View certificate" />
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-slate-600">{record.logger?.full_name ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600">{record.logger?.full_name ?? "Not set"}</td>
                       </tr>
                     );
                   })}
@@ -229,8 +229,7 @@ export function CalibrationPage() {
 
           {!canRecord ? (
             <Banner tone="info" title="Read-only calibration register">
-              Recording calibration certificates is limited to BME_STAFF and BME_ENGINEER. The register stays visible for
-              department HODs, technicians and admins.
+              Recording calibration certificates is limited to Biomedical Staff and Biomedical Engineer. The Technician, Hospital Admin and Super Admin roles have read-only access.
             </Banner>
           ) : null}
         </CardBody>

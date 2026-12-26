@@ -73,7 +73,7 @@ export function AssetDetailModal({
   <div class="dept">${escapeHtml(asset.department?.dept_name ?? "Department")} · ${escapeHtml(asset.department?.dept_code ?? "")}</div>
   <div class="qr">${svg.outerHTML}</div>
   <div class="code">${escapeHtml(asset.permanent_asset_code)}</div>
-  <div class="meta">S/N ${escapeHtml(asset.serial_number ?? "—")} · Risk ${escapeHtml(asset.risk_level)}</div>
+  <div class="meta">S/N ${escapeHtml(asset.serial_number ?? "Not set")} · Risk ${escapeHtml(RISK_LABELS[asset.risk_level])}</div>
 </div>
 <script>window.onload = function () { window.focus(); window.print(); };</script>
 </body></html>`;
@@ -140,7 +140,7 @@ export function AssetDetailModal({
               {asset.is_verified ? `Verified${asset.verifier ? ` · ${asset.verifier.full_name}` : ""}` : "Unverified"}
             </Badge>
             <Badge tone={asset.calibration_required ? "info" : "neutral"}>
-              {asset.calibration_required ? `Calibration every ${asset.calibration_cycle_months ?? "—"} mo` : "No calibration"}
+              {asset.calibration_required ? `Calibration every ${asset.calibration_cycle_months ?? "Not set"} mo` : "No calibration"}
             </Badge>
             <Badge tone="neutral">{humanizeEnum(asset.asset_category)}</Badge>
           </div>
@@ -150,11 +150,11 @@ export function AssetDetailModal({
               <section>
                 <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Specifications</h3>
                 <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs sm:grid-cols-2">
-                  <Spec label="Serial number" value={asset.serial_number ?? "—"} mono />
-                  <Spec label="Manufacturer" value={asset.catalog?.manufacturer ?? "—"} />
-                  <Spec label="Model" value={asset.catalog?.model_no ?? "—"} />
-                  <Spec label="Vendor" value={asset.vendor?.vendor_name ?? "—"} />
-                  <Spec label="Department" value={asset.department ? `${asset.department.dept_name} (${asset.department.dept_code})` : "—"} />
+                  <Spec label="Serial number" value={asset.serial_number ?? "Not set"} mono />
+                  <Spec label="Manufacturer" value={asset.catalog?.manufacturer ?? "Not set"} />
+                  <Spec label="Model" value={asset.catalog?.model_no ?? "Not set"} />
+                  <Spec label="Vendor" value={asset.vendor?.vendor_name ?? "Not set"} />
+                  <Spec label="Department" value={asset.department ? `${asset.department.dept_name} (${asset.department.dept_code})` : "Not set"} />
                   <Spec
                     label="Location"
                     value={
@@ -162,14 +162,14 @@ export function AssetDetailModal({
                         ? [asset.location.building_name, asset.location.floor, asset.location.room_ward_name]
                             .filter(Boolean)
                             .join(" · ")
-                        : "—"
+                        : "Not set"
                     }
                   />
                   <Spec label="Purchase cost" value={formatCurrency(asset.purchase_cost)} />
                   <Spec label="Installed" value={formatDate(asset.installation_date)} />
                   <Spec label="PM frequency" value={`${asset.pm_frequency_per_month ?? derivedPm(asset.risk_level)}/month`} />
                   <Spec label="AMC / CMC" value={AMC_LABELS[asset.amc_cmc_type]} />
-                  <Spec label="PO" value={asset.po_id ? "Linked" : "—"} />
+                  <Spec label="PO" value={asset.po_id ? "Linked" : "Not set"} />
                   <Spec label="Created" value={formatDateTime(asset.created_at)} />
                 </dl>
               </section>
@@ -200,7 +200,7 @@ export function AssetDetailModal({
                       return (
                         <Spec
                           key={key}
-                          label={definition?.field_label ?? key}
+                          label={definition?.field_label ?? humanizeEnum(key)}
                           value={formatAttribute(raw, definition)}
                         />
                       );
@@ -301,7 +301,7 @@ function formatAttribute(
   raw: Json | undefined,
   definition: CustomFieldDefinitionRow | undefined,
 ): string {
-  if (raw === undefined || raw === null || raw === "") return "—";
+  if (raw === undefined || raw === null || raw === "") return "Not set";
   if (typeof raw === "boolean") return raw ? "Yes" : "No";
   if (definition?.field_type === "BOOLEAN" && (raw === "true" || raw === "false")) {
     return raw === "true" ? "Yes" : "No";
@@ -310,7 +310,7 @@ function formatAttribute(
     try {
       return JSON.stringify(raw);
     } catch {
-      return "—";
+      return "Not set";
     }
   }
   return String(raw);

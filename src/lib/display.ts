@@ -78,6 +78,18 @@ export const DECOMMISSION_TONES: Record<DecommissionStatus, BadgeTone> = {
   DISPOSED: "neutral",
 };
 
+export const ROLE_LABELS: Record<UserRole, string> = {
+  SUPER_ADMIN: "Super Admin",
+  HOSPITAL_ADMIN: "Hospital Admin",
+  BME_ENGINEER: "Biomedical Engineer",
+  BME_STAFF: "Biomedical Staff",
+  DEPT_HOD: "Department HOD",
+  DEPT_USER: "Department User",
+  TECHNICIAN: "Technician",
+  PURCHASE_DEPT: "Purchase Department",
+  ACCOUNTS_ADMIN: "Accounts Admin",
+};
+
 export const ROLE_TONES: Record<UserRole, BadgeTone> = {
   SUPER_ADMIN: "danger",
   HOSPITAL_ADMIN: "clinical",
@@ -93,15 +105,15 @@ export const ROLE_TONES: Record<UserRole, BadgeTone> = {
 export const VENDOR_TYPE_LABELS: Record<VendorType, string> = {
   MANUFACTURER: "Manufacturer",
   SUPPLIER: "Supplier",
-  AMC_SERVICE_AGENCY: "AMC service agency",
-  CALIBRATION_LAB: "Calibration lab",
+  AMC_SERVICE_AGENCY: "AMC Service Agency",
+  CALIBRATION_LAB: "Calibration Lab",
 };
 
 export const FUNDING_LABELS: Record<string, string> = {
-  PLAN_FUND: "Plan fund",
+  PLAN_FUND: "Plan Fund",
   CSR: "CSR",
   DONATION: "Donation",
-  HOSPITAL_FUND: "Hospital fund",
+  HOSPITAL_FUND: "Hospital Fund",
 };
 
 export const RISK_LABELS: Record<RiskLevel, string> = {
@@ -112,25 +124,25 @@ export const RISK_LABELS: Record<RiskLevel, string> = {
 
 export const OPERATIONAL_LABELS: Record<OperationalStatus, string> = {
   ACTIVE: "Active",
-  UNDER_MAINTENANCE: "Under maintenance",
-  EXTERNAL_SERVICE: "External service",
+  UNDER_MAINTENANCE: "Under Maintenance",
+  EXTERNAL_SERVICE: "External Service",
   CONDEMNED: "Condemned",
   DISPOSED: "Disposed",
 };
 
 export const INDENT_LABELS: Record<IndentStatus, string> = {
-  PENDING_HOD: "Pending HOD",
-  PENDING_PRINCIPAL: "Pending Principal",
-  APPROVED_FOR_PURCHASE: "Approved for purchase",
+  PENDING_HOD: "Pending HOD Approval",
+  PENDING_PRINCIPAL: "Pending Principal Approval",
+  APPROVED_FOR_PURCHASE: "Approved for Purchase",
   REJECTED: "Rejected",
-  PO_UPLOADED: "PO uploaded",
+  PO_UPLOADED: "PO Uploaded",
   FULFILLED: "Fulfilled",
 };
 
 export const PAYMENT_LABELS: Record<PaymentStatus, string> = {
   PENDING: "Pending",
-  PARTIALLY_PAID: "Partially paid",
-  FULLY_PAID: "Fully paid",
+  PARTIALLY_PAID: "Partially Paid",
+  FULLY_PAID: "Fully Paid",
 };
 
 export const AMC_LABELS: Record<AmcCmcType, string> = {
@@ -153,7 +165,7 @@ export const PM_SCHEDULE_LABELS: Record<PmScheduleStatus, string> = {
   SCHEDULED: "Scheduled",
   OVERDUE: "Overdue",
   COMPLETED: "Completed",
-  ESCALATED_TO_BREAKDOWN: "Escalated to breakdown",
+  ESCALATED_TO_BREAKDOWN: "Escalated to Breakdown",
 };
 
 export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
@@ -165,16 +177,16 @@ export const TICKET_PRIORITY_LABELS: Record<TicketPriority, string> = {
 export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   OPEN: "Open",
   ASSIGNED: "Assigned",
-  IN_PROGRESS: "In progress",
-  EXTERNAL_SERVICE: "External service",
+  IN_PROGRESS: "In Progress",
+  EXTERNAL_SERVICE: "External Service",
   RESOLVED: "Resolved",
   CLOSED: "Closed",
 };
 
 export const GATE_PASS_PURPOSE_LABELS: Record<GatePassPurpose, string> = {
-  EXTERNAL_REPAIR: "Repair / warranty replacement",
+  EXTERNAL_REPAIR: "External Repair",
   CALIBRATION: "Calibration",
-  DEMO_RETURN: "Demo return",
+  DEMO_RETURN: "Demo Return",
 };
 
 export const GATE_PASS_STATUS_TONES: Record<GatePassStatus, BadgeTone> = {
@@ -195,7 +207,7 @@ export const CALIBRATION_TONES: Record<CalibrationStatus, BadgeTone> = {
 
 export const CALIBRATION_LABELS: Record<CalibrationStatus, string> = {
   VALID: "Valid",
-  DUE_SOON: "Due soon",
+  DUE_SOON: "Due Soon",
   OVERDUE: "Overdue",
 };
 
@@ -207,22 +219,22 @@ export const TRANSFER_TONES: Record<TransferStatus, BadgeTone> = {
 };
 
 export const TRANSFER_LABELS: Record<TransferStatus, string> = {
-  PENDING_HANDOVER: "Pending handover",
-  PENDING_RECEIPT: "Pending receipt",
+  PENDING_HANDOVER: "Pending Handover",
+  PENDING_RECEIPT: "Pending Receipt",
   COMPLETED: "Completed",
   CANCELLED: "Cancelled",
 };
 
 export const DECOMMISSION_LABELS: Record<DecommissionStatus, string> = {
-  PENDING_APPROVAL: "Pending approval",
+  PENDING_APPROVAL: "Pending Approval",
   CONDEMNED: "Condemned",
   DISPOSED: "Disposed",
 };
 
 export const SPARE_TXN_LABELS: Record<SpareTxnType, string> = {
-  STOCK_IN: "Stock in",
-  ISSUED_TO_TICKET: "Issued to ticket",
-  ADJUSTMENT: "Adjustment",
+  STOCK_IN: "Stock Receipt",
+  ISSUED_TO_TICKET: "Issued to Ticket",
+  ADJUSTMENT: "Stock Adjustment",
 };
 
 export const SPARE_TXN_TONES: Record<SpareTxnType, BadgeTone> = {
@@ -235,7 +247,7 @@ export const SHIFT_LABELS: Record<ShiftName, string> = {
   MORNING: "Morning",
   EVENING: "Evening",
   NIGHT: "Night",
-  FULL_DAY: "Full day",
+  FULL_DAY: "Full Day",
 };
 
 /** Dynamic attribute types, including the Stage-5 BOOLEAN addition. */
@@ -255,6 +267,27 @@ export const CUSTOM_FIELD_TYPE_TONES: Record<CustomFieldType, BadgeTone> = {
   BOOLEAN: "success",
 };
 
+const displayLabels: Record<string, string> = {
+  ...ROLE_LABELS, ...OPERATIONAL_LABELS, ...TRANSFER_LABELS, ...DECOMMISSION_LABELS,
+  ...INDENT_LABELS, ...PAYMENT_LABELS, ...PM_SCHEDULE_LABELS, ...TICKET_STATUS_LABELS,
+  ...GATE_PASS_PURPOSE_LABELS, ...GATE_PASS_STATUS_LABELS, ...CALIBRATION_LABELS,
+  ...SPARE_TXN_LABELS, ...SHIFT_LABELS, ...RISK_LABELS, ...TICKET_PRIORITY_LABELS,
+  ...FUNDING_LABELS, ...VENDOR_TYPE_LABELS, ...CUSTOM_FIELD_TYPE_LABELS, ...AMC_LABELS,
+  DUE: "Due",
+  UPCOMING: "Upcoming",
+  breakdown_tickets: "Breakdown service calls",
+  current_department_id: "current department",
+  current_location_id: "current location",
+  auth_user_id: "linked login account",
+};
+
 export function labelOrHumanize(value: string | null | undefined): string {
-  return humanizeEnum(value);
+  return value && Object.hasOwn(displayLabels, value) ? displayLabels[value]! : humanizeEnum(value);
+}
+
+/** Translate database tokens in system messages without changing the stored text. */
+export function displayMessage(message: string): string {
+  return message.replace(/\b[A-Z][A-Z_]+\b|\b[a-z]+(?:_[a-z]+)+\b/g, token =>
+    Object.hasOwn(displayLabels, token) ? displayLabels[token]! : token.replaceAll("_", " "),
+  );
 }

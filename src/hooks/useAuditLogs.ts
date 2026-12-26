@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -64,7 +65,7 @@ export function useAuditLogs(
       setTotal(count ?? 0);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not read the audit trail.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not read the audit trail.");
     }
   }, [action, entityTable, from, hospitalId, page, pageSize, to]);
 

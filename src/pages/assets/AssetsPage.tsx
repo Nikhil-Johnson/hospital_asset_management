@@ -132,8 +132,8 @@ export function AssetsPage() {
 
       <div className="kpi-strip">
         <SummaryTile label="Registered assets" value={stats.total} hint="Soft-deleted rows excluded" />
-        <SummaryTile label="Active" value={stats.active} hint="Operational status ACTIVE" tone="success" />
-        <SummaryTile label="Unverified" value={stats.unverified} hint="Awaiting BME verification" tone="warning" />
+        <SummaryTile label="Active" value={stats.active} hint="Operational status Active" tone="success" />
+        <SummaryTile label="Unverified" value={stats.unverified} hint="Awaiting biomedical verification" tone="warning" />
         <SummaryTile label="High risk" value={stats.highRisk} hint="4 PM visits per month" />
       </div>
 
@@ -214,7 +214,7 @@ export function AssetsPage() {
                   ? "Reading assets with your role scope."
                   : canRegister
                     ? "Register a new asset or bulk-import legacy stock to populate the register."
-                    : "Adjust the filters or ask BME staff to register the asset."
+                    : "Adjust the filters or ask Biomedical Staff to register the asset."
               }
               action={
                 canRegister && data.assets.length === 0 ? (
@@ -249,20 +249,20 @@ export function AssetsPage() {
                         >
                           {asset.permanent_asset_code}
                         </button>
-                        <p className="mt-0.5 font-semibold text-slate-800">{asset.catalog?.equipment_name ?? "—"}</p>
+                        <p className="mt-0.5 font-semibold text-slate-800">{asset.catalog?.equipment_name ?? "Not set"}</p>
                         <p className="text-[11px] text-slate-500">
-                          {[asset.catalog?.manufacturer, asset.catalog?.model_no].filter(Boolean).join(" · ") || "—"}
+                          {[asset.catalog?.manufacturer, asset.catalog?.model_no].filter(Boolean).join(" · ") || "Not set"}
                         </p>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        <p>{asset.department?.dept_name ?? "—"}</p>
+                        <p>{asset.department?.dept_name ?? "Not set"}</p>
                         <p className="text-[11px] text-slate-500">
                           {asset.location
                             ? [asset.location.building_name, asset.location.room_ward_name].filter(Boolean).join(" · ")
                             : "No location"}
                         </p>
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">{asset.serial_number ?? "—"}</td>
+                      <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">{asset.serial_number ?? "Not set"}</td>
                       <td className="px-3 py-2.5">
                         <Badge tone={RISK_TONES[asset.risk_level]}>{RISK_LABELS[asset.risk_level]}</Badge>
                       </td>
@@ -312,7 +312,7 @@ export function AssetsPage() {
 
       {!canRegister ? (
         <Banner tone="info" title="Read-only register">
-          Registration and bulk import are limited to BME_STAFF and BME_ENGINEER. Verification and soft-delete follow
+          Registration and bulk import are limited to Biomedical Staff and Biomedical Engineer. Verification and soft-delete follow
           the role gate described in the asset detail.
         </Banner>
       ) : null}
@@ -326,7 +326,7 @@ export function AssetsPage() {
           onVerify={async (assetId) => {
             await data.verifyAsset(assetId);
             setSelected(null);
-            setFeedback({ tone: "success", message: "Asset verified and verified_by recorded." });
+            setFeedback({ tone: "success", message: "Asset verified. The verifier has been recorded." });
           }}
           onDelete={async (assetId) => {
             await data.softDeleteAsset(assetId);

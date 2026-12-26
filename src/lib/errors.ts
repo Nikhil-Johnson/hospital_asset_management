@@ -1,3 +1,5 @@
+import { displayMessage } from "@/lib/display";
+
 /** Turns PostgREST/Postgres failures into messages a hospital user can act on. */
 export function friendlyError(error: unknown): string {
   if (error instanceof Error) return mapMessage(error.message);
@@ -44,5 +46,5 @@ function mapMessage(message: string): string {
     return "Cannot reach Supabase. Check your connection and try again.";
   }
 
-  return message;
+  return displayMessage(message);
 }

@@ -111,7 +111,7 @@ export function VendorsTab({
               title={loading ? "Loading vendors…" : "No vendors match"}
               description={
                 loading
-                  ? "Reading vendors_agencies from your hospital."
+                  ? "Loading vendors from your hospital."
                   : "Adjust the filters, or add a manufacturer / supplier / agency."
               }
             />
@@ -282,7 +282,7 @@ function VendorFormModal({
       open
       onClose={onClose}
       title={vendor ? "Edit vendor" : "Add vendor"}
-      description="Keep contact details current — procurement and calibration workflows link to this record."
+      description="Keep contact details current. Procurement and calibration workflows link to this record."
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>

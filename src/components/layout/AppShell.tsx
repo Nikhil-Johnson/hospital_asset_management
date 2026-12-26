@@ -22,8 +22,7 @@ export function AppShell() {
 
       <footer className="mt-auto border-t border-stone-200/80 px-4 py-4 text-xs text-stone-500 lg:px-8">
         <div className="mx-auto w-full max-w-[1360px]">
-          BMAMMS · {HOSPITAL_CODE} · Phase 1. Registry, procurement, maintenance, calibration, spares,
-          transfers, utilisation, reporting and settings are live.
+          BMAMMS · {HOSPITAL_CODE}
         </div>
       </footer>
     </div>

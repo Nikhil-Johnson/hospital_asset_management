@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -194,7 +195,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
       setLocations(locationRows);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load transfers.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load transfers.");
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
@@ -232,7 +233,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
     async (transfer: AssetTransferRow) => {
       if (!appUser) throw new Error("No signed-in user context is available.");
       if (appUser.role === "DEPT_HOD" && transfer.from_department_id !== appUser.department_id) {
-        throw new Error("Only the outgoing department HOD can acknowledge this handover.");
+        throw new Error("Only the outgoing Department HOD can acknowledge this handover.");
       }
 
       const { error: updateError } = await supabase
@@ -256,7 +257,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
         appUser.role === "DEPT_HOD" &&
         transfer.to_department_id !== appUser.department_id
       ) {
-        throw new Error("Only the receiving department HOD can confirm receipt.");
+        throw new Error("Only the receiving Department HOD can confirm receipt.");
       }
 
       const { error: updateError } = await supabase

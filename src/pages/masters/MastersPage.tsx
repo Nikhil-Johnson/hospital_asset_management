@@ -95,8 +95,8 @@ export function MastersPage() {
         <Banner tone="info" title="Read-only access">
           <span className="inline-flex items-center gap-1.5">
             <Layers className="size-3.5" aria-hidden="true" />
-            Your role can browse the catalogue and vendor directory. Only SUPER_ADMIN, HOSPITAL_ADMIN and
-            BME_ENGINEER can add, edit or soft-delete master records.
+            Your role can browse the catalogue and vendor directory. Only Super Admin, Hospital Admin and
+            Biomedical Engineer can add, edit or soft-delete master records.
           </span>
         </Banner>
       ) : null}

@@ -1,3 +1,4 @@
+import { RISK_LABELS } from "@/lib/display";
 import { useState, type FormEvent } from "react";
 import * as XLSX from "xlsx";
 import { Download, FileSpreadsheet, Upload } from "lucide-react";
@@ -140,9 +141,9 @@ export function BulkImportModal({
         const risk = asText(row.risklevel).toUpperCase();
         const riskLevel = RISK_VALUES.includes(risk as RiskLevel) ? (risk as RiskLevel) : null;
         if (!risk) {
-          messages.push("Risk Level is required (HIGH, MEDIUM or LOW).");
+          messages.push("Risk Level is required (High, Medium or Low).");
         } else if (!riskLevel) {
-          messages.push(`Risk Level "${risk}" is invalid — use HIGH, MEDIUM or LOW.`);
+          messages.push(`Risk Level "${risk}" is invalid. Use High, Medium or Low.`);
         }
 
         const serial = asText(row.serialnumber) || null;
@@ -168,7 +169,7 @@ export function BulkImportModal({
         if (catalogQuery && catalogMatches.length === 0) {
           messages.push(`Catalog "${catalogQuery}" was not found.`);
         } else if (catalogMatches.length > 1) {
-          messages.push(`Catalog "${catalogQuery}" matches ${catalogMatches.length} models — use the catalog name or UUID.`);
+          messages.push(`Catalog "${catalogQuery}" matches ${catalogMatches.length} models. Use the catalog name or UUID.`);
         }
 
         const department = departments.find((entry) => entry.dept_code.toUpperCase() === departmentCode);
@@ -308,7 +309,7 @@ export function BulkImportModal({
             </p>
           ) : null}
           <p className="mt-2 text-[11px] text-slate-500">
-            The parser matches catalog by name, model or UUID, and department by <code>dept_code</code>. Vendor and
+            The parser matches catalog by name, model or UUID, and department by department code. Vendor and
             location are optional but must match an existing master record.
           </p>
         </div>
@@ -338,7 +339,7 @@ export function BulkImportModal({
                 <Badge tone={errors.length > 0 ? "danger" : "neutral"}>{errors.length}</Badge>
               </div>
               <p className="mt-1 text-[11px] text-rose-700">
-                Error rows are skipped — valid rows can still be imported.
+                Error rows are skipped. Valid rows can still be imported.
               </p>
             </div>
           </div>
@@ -364,8 +365,8 @@ export function BulkImportModal({
                     <td className="px-2 py-1.5 text-slate-500">{row.rowNumber}</td>
                     <td className="px-2 py-1.5 font-medium text-slate-700">{row.label}</td>
                     <td className="px-2 py-1.5 text-slate-600">{row.departmentCode}</td>
-                    <td className="px-2 py-1.5 font-mono text-[10px] text-slate-600">{row.input.serial_number ?? "—"}</td>
-                    <td className="px-2 py-1.5 text-slate-600">{row.input.risk_level}</td>
+                    <td className="px-2 py-1.5 font-mono text-[10px] text-slate-600">{row.input.serial_number ?? "Not set"}</td>
+                    <td className="px-2 py-1.5 text-slate-600">{RISK_LABELS[row.input.risk_level]}</td>
                     <td className="px-2 py-1.5 text-slate-600">{row.input.installation_date}</td>
                     <td className="px-2 py-1.5 text-right text-slate-700">{formatCurrency(row.input.purchase_cost)}</td>
                   </tr>

@@ -1,3 +1,4 @@
+import { displayMessage } from "@/lib/display";
 import {
   createContext,
   useCallback,
@@ -56,12 +57,12 @@ function mapAuthError(message: string): string {
   if (m.includes("invalid login credentials")) return "Incorrect email or password.";
   if (m.includes("email not confirmed"))
     return "This email is not confirmed yet. Use a seeded demo account, or confirm the address in Supabase Auth.";
-  if (m.includes("already registered")) return "An account already exists for this email — sign in instead.";
+  if (m.includes("already registered")) return "An account already exists for this email. Sign in instead.";
   if (m.includes("password should be")) return "Password is too short (Supabase requires at least 6 characters).";
   if (m.includes("rate limit") || m.includes("too many")) return "Too many attempts. Wait a minute and try again.";
   if (m.includes("failed to fetch") || m.includes("networkerror"))
-    return "Cannot reach Supabase. Check your connection and the VITE_SUPABASE_URL value.";
-  return message;
+    return "Cannot reach Supabase. Check your connection and the Supabase address.";
+  return displayMessage(message);
 }
 
 /**
@@ -171,7 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } else if (lookup.kind === "conflict") {
       setNotice("This BMAMMS profile is already linked to a different login. Sign out and use the original account.");
     } else {
-      setNotice(`Could not load your profile: ${lookup.message}`);
+      setNotice(`Could not load your profile: ${displayMessage(lookup.message)}`);
     }
   }, [setAppUser]);
 
@@ -240,7 +241,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (lookup.kind === "conflict") {
       return { ok: false, message: "This BMAMMS profile is already linked to another login." };
     }
-    return { ok: false, message: `Could not link your profile: ${lookup.message}` };
+    return { ok: false, message: `Could not link your profile: ${displayMessage(lookup.message)}` };
   }, [setAppUser]);
 
   const signUpWithPassword = useCallback(

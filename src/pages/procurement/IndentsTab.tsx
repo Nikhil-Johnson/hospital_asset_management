@@ -6,9 +6,9 @@ import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, Field, FormGrid, inputClass, selectClass, textareaClass } from "@/components/ui/Form";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { DocumentLink } from "@/components/documents/DocumentLink";
-import { INDENT_LABELS, INDENT_TONES, FUNDING_LABELS } from "@/lib/display";
+import { INDENT_LABELS, INDENT_TONES, FUNDING_LABELS, RISK_LABELS } from "@/lib/display";
 import { friendlyError } from "@/lib/errors";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, humanizeEnum } from "@/lib/format";
 import { uploadHospitalDocument } from "@/lib/storage";
 import type { IndentWithRefs, RaiseIndentInput } from "@/hooks/useProcurementData";
 import type { FundingCategory, MasterCatalogRow, UserRole, UserRow } from "@/types/bmamms";
@@ -158,7 +158,7 @@ export function IndentsTab({
               title={loading ? "Loading indents…" : "No indents match"}
               description={
                 loading
-                  ? "Reading equipment_indents with your role scope."
+                  ? "Showing indents with your role scope."
                   : canRaise
                     ? "Raise the first indent for your department to start the approval chain."
                     : "No indents are visible for your role yet."
@@ -199,7 +199,7 @@ export function IndentsTab({
                           ) : null}
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-600">
-                          {row.department ? `${row.department.dept_name} (${row.department.dept_code})` : "—"}
+                          {row.department ? `${row.department.dept_name} (${row.department.dept_code})` : "Not set"}
                         </td>
                         <td className="px-3 py-3 text-xs text-slate-600">
                           <p>{FUNDING_LABELS[row.funding_category] ?? row.funding_category}</p>
@@ -280,8 +280,8 @@ export function IndentsTab({
               </p>
               <p>
                 {approveTarget.level === "HOD"
-                  ? "Moves the indent from PENDING_HOD to PENDING_PRINCIPAL."
-                  : "Moves the indent from PENDING_PRINCIPAL to APPROVED_FOR_PURCHASE."}
+                  ? "Moves the indent from Pending HOD Approval to Pending Principal Approval."
+                  : "Moves the indent from Pending Principal Approval to Approved for Purchase."}
               </p>
             </div>
           ) : null
@@ -412,7 +412,7 @@ function RaiseIndentModal({
             {catalogs.map((catalog) => (
               <option key={catalog.catalog_id} value={catalog.catalog_id}>
                 {catalog.equipment_name}
-                {catalog.model_no ? ` · ${catalog.model_no}` : ""} ({catalog.asset_category})
+                {catalog.model_no ? ` · ${catalog.model_no}` : ""} ({humanizeEnum(catalog.asset_category)})
               </option>
             ))}
           </select>
@@ -420,9 +420,9 @@ function RaiseIndentModal({
 
         {selectedCatalog ? (
           <div className="flex flex-wrap gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-            <span>Manufacturer: {selectedCatalog.manufacturer ?? "—"}</span>
-            <span>· Default risk: {selectedCatalog.default_risk_level}</span>
-            <span>· Lifespan: {selectedCatalog.expected_lifespan_years ?? "—"} yrs</span>
+            <span>Manufacturer: {selectedCatalog.manufacturer ?? "Not set"}</span>
+            <span>· Default risk: {RISK_LABELS[selectedCatalog.default_risk_level]}</span>
+            <span>· Lifespan: {selectedCatalog.expected_lifespan_years ?? "Not set"} yrs</span>
           </div>
         ) : null}
 
@@ -466,9 +466,9 @@ function RaiseIndentModal({
               placeholder="e.g. 1250000"
             />
           </Field>
-          <Field label="Approval route" hint="Set by your role — no manual status entry.">
+          <Field label="Approval route" hint="Set by your role. No manual status entry.">
             <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              {role === "DEPT_HOD" ? "PENDING_PRINCIPAL (HOD-raised)" : "PENDING_HOD (then Principal)"}
+              {role === "DEPT_HOD" ? "Pending Principal Approval (HOD-raised)" : "Pending HOD Approval (then Principal)"}
             </div>
           </Field>
         </FormGrid>
@@ -486,7 +486,7 @@ function RaiseIndentModal({
         <Field
           label="Supporting PDF"
           htmlFor="indent-doc"
-          hint="Optional. Stored privately under {hospital_id}/indents/ and opened with a signed URL."
+          hint="Optional. Stored privately for your hospital."
         >
           <input
             id="indent-doc"

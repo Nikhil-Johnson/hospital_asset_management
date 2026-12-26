@@ -98,7 +98,7 @@ function UserModal({
               required
             />
           </Field>
-          <Field label="Email" htmlFor="user-email" hint="Login identity — managed by Supabase Auth.">
+          <Field label="Email" htmlFor="user-email" hint="Login identity managed by Supabase Auth.">
             <input id="user-email" value={user.email} className={inputClass} disabled />
           </Field>
           <Field label="Designation" htmlFor="user-designation">
@@ -159,13 +159,13 @@ function UserModal({
                 onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
                 className="size-4 rounded border-slate-300 text-clinical-600 focus:ring-clinical-200"
               />
-              Active — can sign in and appear in assignee lists
+              Active users can sign in and appear in assignee lists
             </label>
           </Field>
         </FormGrid>
         <div className="grid gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 sm:grid-cols-2">
           <p>
-            <span className="font-semibold">auth_user_id:</span>{" "}
+            <span className="font-semibold">Linked login account:</span>{" "}
             <span className="font-mono">{user.auth_user_id ?? "not linked"}</span>
           </p>
           <p>
@@ -173,7 +173,7 @@ function UserModal({
           </p>
         </div>
         <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-          Auth identities are provisioned separately. Changing the role here only updates public.users and takes
+          Auth identities are provisioned separately. Changing the role here updates the user profile and takes
           effect on the next page load.
         </p>
       </form>
@@ -219,7 +219,7 @@ export function UsersTab({ data }: { data: SettingsData }) {
       <Card>
         <CardHeader
           title="Application users"
-          description="Roles, departments and account state. Auth identities are linked by auth_user_id."
+          description="Roles, departments and account state. Each profile shows its linked login account."
           action={<Badge tone="neutral">{data.users.length} users</Badge>}
         />
         <CardBody>
@@ -232,7 +232,7 @@ export function UsersTab({ data }: { data: SettingsData }) {
                   <th className="px-3 py-2.5">Role</th>
                   <th className="px-3 py-2.5">Department</th>
                   <th className="px-3 py-2.5">State</th>
-                  <th className="px-3 py-2.5">Auth linked</th>
+                  <th className="px-3 py-2.5">Login linked</th>
                   <th className="px-3 py-2.5">Last login</th>
                   <th className="px-3 py-2.5 text-right">Actions</th>
                 </tr>
@@ -247,7 +247,7 @@ export function UsersTab({ data }: { data: SettingsData }) {
                           <Users className="size-3.5 text-slate-400" aria-hidden="true" />
                           {user.full_name}
                         </p>
-                        <p className="text-[11px] text-slate-500">{user.designation ?? "—"}</p>
+                        <p className="text-[11px] text-slate-500">{user.designation ?? "Not set"}</p>
                       </td>
                       <td className="px-3 py-2.5">
                         <span className="inline-flex items-center gap-1 text-xs text-slate-600">
@@ -259,7 +259,7 @@ export function UsersTab({ data }: { data: SettingsData }) {
                         {ROLE_LABELS[user.role]}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        {department ? `${department.dept_code} · ${department.dept_name}` : "—"}
+                        {department ? `${department.dept_code} · ${department.dept_name}` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5">
                         <Badge tone={user.is_active ? "success" : "neutral"}>

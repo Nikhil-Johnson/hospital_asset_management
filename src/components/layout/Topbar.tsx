@@ -317,7 +317,7 @@ export function Topbar() {
                 <span className="block max-w-[9rem] truncate text-xs font-semibold text-stone-900">
                   {appUser?.full_name ?? "Unknown user"}
                 </span>
-                <span className="block text-[10px] uppercase tracking-[0.06em] text-stone-500">{roleLabel}</span>
+                <span className="block text-[10px] tracking-[0.06em] text-stone-500">{roleLabel}</span>
               </span>
             </button>
 

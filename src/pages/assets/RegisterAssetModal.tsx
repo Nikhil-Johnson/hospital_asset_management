@@ -176,7 +176,7 @@ export function RegisterAssetModal({
       open
       onClose={onClose}
       title="Register new asset"
-      description="Creates one assets row with an immutable permanent code and QR payload. PM schedules are generated automatically by the database trigger."
+      description="Registers an asset with a permanent code and QR data. PM schedules are generated automatically."
       size="2xl"
       footer={
         <>
@@ -199,10 +199,10 @@ export function RegisterAssetModal({
 
         <FormSection
           title="Procurement link"
-          description="Optional: link the asset to a PO_UPLOADED indent. The indent flips to FULFILLED when registered assets reach its quantity."
+          description="Optional: link the asset to an indent marked PO Uploaded. The status changes to Fulfilled when registered assets reach its quantity."
         >
           <FormGrid>
-            <Field label="Fulfil PO_UPLOADED indent" htmlFor="asset-indent" className="sm:col-span-2">
+            <Field label="Fulfil an indent marked PO Uploaded" htmlFor="asset-indent" className="sm:col-span-2">
               <select
                 id="asset-indent"
                 value={form.indent_id}
@@ -232,9 +232,9 @@ export function RegisterAssetModal({
           </FormGrid>
           {selectedIndent ? (
             <div className="grid gap-2 rounded-lg bg-clinical-50 px-3 py-2 text-[11px] text-clinical-800 sm:grid-cols-3">
-              <span>PO: {selectedIndent.po?.po_number ?? "—"}</span>
+              <span>PO: {selectedIndent.po?.po_number ?? "Not set"}</span>
               <span>Indent qty: {selectedIndent.quantity}</span>
-              <span>Approved on: {selectedIndent.principal_approved_at ? "recorded" : "—"}</span>
+              <span>Approved on: {selectedIndent.principal_approved_at ? "recorded" : "Not set"}</span>
             </div>
           ) : null}
         </FormSection>
@@ -327,7 +327,7 @@ export function RegisterAssetModal({
           {selectedCatalog ? (
             <div className="flex flex-wrap items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
               <Badge tone="neutral">{humanizeEnum(selectedCatalog.asset_category)}</Badge>
-              <span>Manufacturer: {selectedCatalog.manufacturer ?? "—"}</span>
+              <span>Manufacturer: {selectedCatalog.manufacturer ?? "Not set"}</span>
               <span>· Default risk: {RISK_LABELS[selectedCatalog.default_risk_level]}</span>
               {selectedDepartment ? <span>· Code prefix: {selectedDepartment.dept_code}</span> : null}
             </div>
@@ -485,7 +485,7 @@ export function RegisterAssetModal({
         {customFields.length > 0 ? (
           <FormSection
             title="Custom attributes"
-            description="Definitions come from custom_field_definitions; values are stored in assets.custom_attributes JSONB."
+            description="These fields are configured in Settings and saved with the asset."
           >
             <FormGrid>
               {customFields.map((field) => (
@@ -566,8 +566,7 @@ export function RegisterAssetModal({
         <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>
-            Registering this asset inserts into <code className="rounded bg-white/70 px-1">assets</code>; the Stage-1
-            trigger then generates up to three months of PM schedules. The code and QR payload are written once and never
+            Registration automatically generates up to three months of PM schedules. The code and QR payload are written once and never
             change.
           </span>
         </div>

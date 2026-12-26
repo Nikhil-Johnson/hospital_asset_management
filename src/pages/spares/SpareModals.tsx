@@ -145,8 +145,7 @@ export function AddSpareModal({
           </Field>
         </FormGrid>
         <p className="rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500">
-          Opening stock is always 0 in this form. Stock only moves through{" "}
-          <code className="rounded bg-white px-1">spare_transactions</code> so the ledger stays auditable.
+          Opening stock is zero. Record all movements in the stock ledger.
         </p>
       </form>
     </Modal>

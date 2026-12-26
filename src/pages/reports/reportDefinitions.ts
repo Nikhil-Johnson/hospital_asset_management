@@ -17,6 +17,7 @@ import type { ReportsData } from "@/hooks/useReportsData";
 import { changedFieldCount } from "@/lib/audit";
 import {
   AMC_LABELS,
+  labelOrHumanize,
   DECOMMISSION_LABELS,
   FUNDING_LABELS,
   GATE_PASS_PURPOSE_LABELS,
@@ -109,12 +110,12 @@ function departmentName(data: ReportsData, departmentId: string | null): string 
 }
 
 function catalogName(data: ReportsData, catalogId: string): string {
-  return data.maps.catalog.get(catalogId)?.equipment_name ?? "—";
+  return data.maps.catalog.get(catalogId)?.equipment_name ?? "Not set";
 }
 
 function assetLabel(data: ReportsData, assetId: string): string {
   const asset = data.maps.asset.get(assetId);
-  if (!asset) return "—";
+  if (!asset) return "Not set";
   return `${asset.permanent_asset_code} · ${catalogName(data, asset.catalog_id)}`;
 }
 
@@ -162,7 +163,7 @@ function calibrationState(date: string | null): string {
   const days = daysUntil(date);
   if (days === null) return "No due date";
   if (days < 0) return "Overdue";
-  if (days <= 30) return "Due soon";
+  if (days <= 30) return "Due Soon";
   return "Valid";
 }
 
@@ -201,13 +202,13 @@ const assetRegister: ReportDefinition = {
         {
           label: "Purchase value",
           value: formatCurrency(totalValue),
-          hint: "Sum of purchase_cost",
+          hint: "Sum of purchase cost",
           tone: "success",
         },
         {
           label: "Unverified",
           value: unverified,
-          hint: "Pending BME verification",
+          hint: "Pending biomedical verification",
           tone: unverified > 0 ? "warning" : "neutral",
         },
         {
@@ -251,7 +252,7 @@ const assetRegister: ReportDefinition = {
         risk: RISK_LABELS[asset.risk_level],
         status: OPERATIONAL_LABELS[asset.operational_status],
         cost: formatCurrency(asset.purchase_cost),
-        installed: asset.installation_date ? formatDate(asset.installation_date) : "—",
+        installed: asset.installation_date ? formatDate(asset.installation_date) : "Not set",
         verified: asset.is_verified ? "Yes" : "No",
       })),
       note: "Permanent asset codes are immutable. Soft-deleted assets are excluded by RLS.",
@@ -294,7 +295,7 @@ const riskCoverage: ReportDefinition = {
         {
           label: "Calibration tracked",
           value: calibrationAssets,
-          hint: "calibration_required = true",
+          hint: "Calibration required",
           tone: "neutral",
         },
         {
@@ -317,7 +318,7 @@ const riskCoverage: ReportDefinition = {
         { key: "risk", label: "Risk band", weight: 1.2 },
         { key: "assets", label: "Assets", align: "right" },
         { key: "active", label: "Active", align: "right" },
-        { key: "maintenance", label: "Under maintenance", align: "right", weight: 1.3 },
+        { key: "maintenance", label: "Under Maintenance", align: "right", weight: 1.3 },
         { key: "pm", label: "PM visits / month", align: "right", weight: 1.3 },
         { key: "calibration", label: "Calibration tracked", align: "right", weight: 1.3 },
         { key: "unverified", label: "Unverified", align: "right" },
@@ -334,7 +335,7 @@ const riskCoverage: ReportDefinition = {
           unverified: assets.filter((asset) => !asset.is_verified).length,
         };
       }),
-      note: "PM frequency comes from assets.pm_frequency_per_month, or HIGH=4 / MEDIUM=2 / LOW=1 when null.",
+      note: "When monthly PM frequency is unset, the defaults are 4 visits for High risk, 2 for Medium and 1 for Low.",
     };
   },
 };
@@ -374,13 +375,13 @@ const indentPipeline: ReportDefinition = {
         {
           label: "Awaiting approval",
           value: pending,
-          hint: "PENDING_HOD + PENDING_PRINCIPAL",
+          hint: "Pending HOD Approval + Pending Principal Approval",
           tone: pending > 0 ? "warning" : "success",
         },
         {
           label: "Approved value",
           value: formatCurrency(approvedValue),
-          hint: "Approved, PO uploaded or fulfilled",
+          hint: "Approved for Purchase, PO Uploaded or Fulfilled",
           tone: "success",
         },
         {
@@ -421,7 +422,7 @@ const indentPipeline: ReportDefinition = {
         raised: formatDate(indent.created_at),
         age: daysSince(indent.created_at),
       })),
-      note: "Approval chain: PENDING_HOD → PENDING_PRINCIPAL → APPROVED_FOR_PURCHASE → PO_UPLOADED → FULFILLED.",
+      note: "Approval chain: Pending HOD Approval → Pending Principal Approval → Approved for Purchase → PO Uploaded → Fulfilled.",
     };
   },
 };
@@ -450,7 +451,7 @@ const poSpend: ReportDefinition = {
     return {
       kpis: [
         { label: "Purchase orders", value: data.purchaseOrders.length, hint: "Unique PO numbers", tone: "clinical" },
-        { label: "PO value", value: formatCurrency(poValue), hint: "total_amount", tone: "neutral" },
+        { label: "PO value", value: formatCurrency(poValue), hint: "Total purchase order amount", tone: "neutral" },
         { label: "Paid to date", value: formatCurrency(paidValue), hint: "Sum of milestones", tone: "success" },
         {
           label: "Outstanding",
@@ -491,8 +492,8 @@ const poSpend: ReportDefinition = {
           const paid = paidByPo.get(po.po_id) ?? 0;
           return {
             po: po.po_number,
-            vendor: data.maps.vendor.get(po.vendor_id)?.vendor_name ?? "—",
-            indent: indentMap.get(po.indent_id)?.indent_no ?? "—",
+            vendor: data.maps.vendor.get(po.vendor_id)?.vendor_name ?? "Not set",
+            indent: indentMap.get(po.indent_id)?.indent_no ?? "Not set",
             date: formatDate(po.po_date),
             value: formatCurrency(po.total_amount),
             paid: formatCurrency(paid),
@@ -500,7 +501,7 @@ const poSpend: ReportDefinition = {
             milestones: milestonesByPo.get(po.po_id) ?? 0,
           };
         }),
-      note: "asset_payments.payment_status is per milestone, not per PO. Outstanding is computed from recorded amounts.",
+      note: "Payment status applies to each milestone. Outstanding is computed from recorded amounts.",
     };
   },
 };
@@ -509,25 +510,25 @@ const poSpend: ReportDefinition = {
 
 const EXPIRY_SERIES = [
   { key: "Expired", label: "Expired", color: COLORS.rose },
-  { key: "Due soon", label: "Due within 60 days", color: COLORS.amber },
+  { key: "Due Soon", label: "Due within 60 days", color: COLORS.amber },
   { key: "Valid", label: "Valid", color: COLORS.emerald },
   { key: "Not set", label: "Not set", color: COLORS.slate },
 ];
 
 function expiryBucket(date: string | null): keyof typeof expiryBucketLabels {
   const state = expiryState(date);
-  return state === "expired" ? "Expired" : state === "soon" ? "Due soon" : state === "valid" ? "Valid" : "Not set";
+  return state === "expired" ? "Expired" : state === "soon" ? "Due Soon" : state === "valid" ? "Valid" : "Not set";
 }
 
 const expiryBucketLabels = {
   Expired: "Expired",
-  "Due soon": "Due soon",
+  "Due Soon": "Due Soon",
   Valid: "Valid",
   "Not set": "Not set",
 } as const;
 
 function emptyExpiryCounts(): Record<string, number> {
-  return { Expired: 0, "Due soon": 0, Valid: 0, "Not set": 0 };
+  return { Expired: 0, "Due Soon": 0, Valid: 0, "Not set": 0 };
 }
 
 const warrantyCoverage: ReportDefinition = {
@@ -553,7 +554,7 @@ const warrantyCoverage: ReportDefinition = {
       insurance[insuranceBucket] += 1;
 
       for (const bucket of [warrantyBucket, amcBucket, insuranceBucket]) {
-        if (bucket === "Due soon") soonAssets.add(asset.asset_id);
+        if (bucket === "Due Soon") soonAssets.add(asset.asset_id);
         if (bucket === "Expired") expiredAssets.add(asset.asset_id);
       }
     }
@@ -577,7 +578,7 @@ const warrantyCoverage: ReportDefinition = {
         {
           label: "AMC / CMC covered",
           value: amcCovered,
-          hint: "amc_cmc_type ≠ NONE",
+          hint: "Warranty, AMC or CMC coverage",
           tone: "clinical",
         },
         {
@@ -612,17 +613,17 @@ const warrantyCoverage: ReportDefinition = {
         code: asset.permanent_asset_code,
         item: catalogName(data, asset.catalog_id),
         department: departmentName(data, asset.current_department_id),
-        warranty: asset.warranty_end_date ? formatDate(asset.warranty_end_date) : "—",
+        warranty: asset.warranty_end_date ? formatDate(asset.warranty_end_date) : "Not set",
         warrantyState: expiryBucket(asset.warranty_end_date),
         amc:
           asset.amc_cmc_type === "NONE"
-            ? "—"
+            ? "Not set"
             : `${AMC_LABELS[asset.amc_cmc_type]} · ${asset.amc_cmc_end_date ? formatDate(asset.amc_cmc_end_date) : "no end date"}`,
         amcState: asset.amc_cmc_type === "NONE" ? "Not set" : expiryBucket(asset.amc_cmc_end_date),
-        insurance: asset.insurance_expiry_date ? formatDate(asset.insurance_expiry_date) : "—",
+        insurance: asset.insurance_expiry_date ? formatDate(asset.insurance_expiry_date) : "Not set",
         insuranceState: expiryBucket(asset.insurance_expiry_date),
       })),
-      note: "Due soon = within 60 days of the report date. Date checks run client-side against expiryState().",
+      note: "Due Soon = within 60 days of the report date. Dates are checked in your browser.",
     };
   },
 };
@@ -670,11 +671,11 @@ const pmCompliance: ReportDefinition = {
         {
           label: "Overdue now",
           value: overdueNow,
-          hint: "SCHEDULED with a past date",
+          hint: "Scheduled with a past date",
           tone: overdueNow > 0 ? "danger" : "success",
         },
         {
-          label: "Escalated",
+          label: "Escalated to Breakdown",
           value: escalated,
           hint: "Fault found during PM",
           tone: escalated > 0 ? "warning" : "neutral",
@@ -697,7 +698,7 @@ const pmCompliance: ReportDefinition = {
         { key: "month", label: "Month", weight: 1.2 },
         { key: "scheduled", label: "Scheduled", align: "right" },
         { key: "completed", label: "Completed", align: "right" },
-        { key: "escalated", label: "Escalated", align: "right" },
+        { key: "escalated", label: "Escalated to Breakdown", align: "right" },
         { key: "overdue", label: "Overdue", align: "right" },
         { key: "compliance", label: "Compliance", align: "right" },
       ],
@@ -709,7 +710,7 @@ const pmCompliance: ReportDefinition = {
         overdue: month.overdue,
         compliance: `${month.compliance}%`,
       })),
-      note: "Compliance = completed PM logs ÷ schedules in that month. Rows come from trg_assets_generate_pm, never manual inserts.",
+      note: "Compliance = completed PM logs ÷ schedules in that month. Schedules are generated automatically.",
     };
   },
 };
@@ -788,12 +789,12 @@ const breakdownReport: ReportDefinition = {
         priority: TICKET_PRIORITY_LABELS[ticket.priority],
         status: TICKET_STATUS_LABELS[ticket.status],
         assigned: ticket.assigned_to
-          ? (data.maps.user.get(ticket.assigned_to)?.full_name ?? "—")
+          ? (data.maps.user.get(ticket.assigned_to)?.full_name ?? "Not set")
           : "Unassigned",
         reported: formatDate(ticket.reported_at),
-        downtime: ticket.downtime_hours === null ? "—" : ticket.downtime_hours.toFixed(1),
+        downtime: ticket.downtime_hours === null ? "Not set" : ticket.downtime_hours.toFixed(1),
       })),
-      note: "Open = any status other than RESOLVED or CLOSED. Downtime is captured when a call is resolved.",
+      note: "Open = any status other than Resolved or Closed. Downtime is captured when a call is resolved.",
     };
   },
 };
@@ -809,7 +810,7 @@ const calibrationReport: ReportDefinition = {
   build: (data) => {
     const states = countBy(data.calibrations, (record) => calibrationState(record.next_due_date));
     const overdue = states.get("Overdue") ?? 0;
-    const dueSoon = states.get("Due soon") ?? 0;
+    const dueSoon = states.get("Due Soon") ?? 0;
     const valid = states.get("Valid") ?? 0;
 
     return {
@@ -817,13 +818,13 @@ const calibrationReport: ReportDefinition = {
         {
           label: "Certificates",
           value: data.calibrations.length,
-          hint: "calibration_records rows",
+          hint: "Calibration records",
           tone: "clinical",
         },
         {
           label: "Overdue",
           value: overdue,
-          hint: "next_due_date in the past",
+          hint: "Next due date in the past",
           tone: overdue > 0 ? "danger" : "success",
         },
         {
@@ -837,7 +838,7 @@ const calibrationReport: ReportDefinition = {
       chart: {
         kind: "pie",
         xKey: "name",
-        data: ["Overdue", "Due soon", "Valid", "No due date"].map((state) => ({
+        data: ["Overdue", "Due Soon", "Valid", "No due date"].map((state) => ({
           name: state,
           value: states.get(state) ?? 0,
         })),
@@ -858,18 +859,18 @@ const calibrationReport: ReportDefinition = {
         const days = daysUntil(record.next_due_date);
         return {
           asset: assetLabel(data, record.asset_id),
-          department: asset ? departmentName(data, asset.current_department_id) : "—",
-          certificate: record.certificate_no ?? "—",
+          department: asset ? departmentName(data, asset.current_department_id) : "Not set",
+          certificate: record.certificate_no ?? "Not set",
           calibrated: formatDate(record.calibrated_date),
-          nextDue: record.next_due_date ? formatDate(record.next_due_date) : "—",
-          days: days === null ? "—" : days,
+          nextDue: record.next_due_date ? formatDate(record.next_due_date) : "Not set",
+          days: days === null ? "Not set" : days,
           state: calibrationState(record.next_due_date),
           agency: record.agency_id
-            ? (data.maps.vendor.get(record.agency_id)?.vendor_name ?? "—")
-            : "—",
+            ? (data.maps.vendor.get(record.agency_id)?.vendor_name ?? "Not set")
+            : "Not set",
         };
       }),
-      note: "Bucket ageing is recomputed on every render; stored calibration_records.status is not rewritten.",
+      note: "The report recalculates due dates against today without changing the saved calibration status.",
     };
   },
 };
@@ -903,11 +904,11 @@ const sparesReport: ReportDefinition = {
 
     return {
       kpis: [
-        { label: "SKUs tracked", value: data.spares.length, hint: "spares_inventory rows", tone: "clinical" },
+        { label: "SKUs tracked", value: data.spares.length, hint: "Registered spare parts", tone: "clinical" },
         {
           label: "At / below reorder",
           value: low.length,
-          hint: "Trigger raises BME_ENGINEER alerts",
+          hint: "Alerts the Biomedical Engineer",
           tone: low.length > 0 ? "warning" : "success",
         },
         {
@@ -916,7 +917,7 @@ const sparesReport: ReportDefinition = {
           hint: "Cannot be issued to a ticket",
           tone: out.length > 0 ? "warning" : "neutral",
         },
-        { label: "Stock value", value: formatCurrency(stockValue), hint: "current_stock × unit_cost", tone: "success" },
+        { label: "Stock value", value: formatCurrency(stockValue), hint: "current stock × unit cost", tone: "success" },
       ],
       chart: {
         kind: "bar",
@@ -947,7 +948,7 @@ const sparesReport: ReportDefinition = {
         name: spare.spare_name,
         equipment: spare.compatible_catalog_id
           ? catalogName(data, spare.compatible_catalog_id)
-          : "—",
+          : "Not set",
         stock: spare.current_stock,
         reorder: spare.reorder_level,
         gap: spare.current_stock - spare.reorder_level,
@@ -957,7 +958,7 @@ const sparesReport: ReportDefinition = {
           ? formatDateTime(lastMovement.get(spare.spare_id)!)
           : "No movements",
       })),
-      note: "current_stock is trigger-owned: every movement is a spare_transactions row (STOCK_IN / ISSUED_TO_TICKET / ADJUSTMENT).",
+      note: "The ledger updates stock automatically for each movement (Stock Receipt, Issued to Ticket or Stock Adjustment).",
     };
   },
 };
@@ -1003,7 +1004,7 @@ const transfersReport: ReportDefinition = {
       )}`,
       status: TRANSFER_LABELS[transfer.transfer_status],
       start: formatDate(transfer.effective_from),
-      end: transfer.effective_to ? formatDate(transfer.effective_to) : "—",
+      end: transfer.effective_to ? formatDate(transfer.effective_to) : "Not set",
     }));
 
     const decommissionRows = data.decommissions.map((record) => ({
@@ -1013,7 +1014,7 @@ const transfersReport: ReportDefinition = {
       route: record.reason,
       status: DECOMMISSION_LABELS[record.status],
       start: formatDate(record.created_at),
-      end: record.disposal_date ? formatDate(record.disposal_date) : "—",
+      end: record.disposal_date ? formatDate(record.disposal_date) : "Not set",
     }));
 
     return {
@@ -1058,7 +1059,7 @@ const transfersReport: ReportDefinition = {
         { key: "end", label: "Closed / disposed", weight: 1.1 },
       ],
       rows: [...transferRows, ...decommissionRows],
-      note: "Transfers never change permanent_asset_code. Condemnation ends at DISPOSED; no asset row is ever deleted.",
+      note: "Transfers never change the permanent asset code. Condemnation ends at Disposed; no asset row is ever deleted.",
     };
   },
 };
@@ -1068,7 +1069,7 @@ const transfersReport: ReportDefinition = {
 const utilizationReport: ReportDefinition = {
   code: "RPT-11",
   title: "Equipment Utilisation",
-  description: "Shift-level operating hours and case/scan throughput by department — aggregate counts only.",
+  description: "Shift-level operating hours and case/scan throughput by department. Aggregate counts only.",
   category: "Inventory",
   icon: Activity,
   build: (data) => {
@@ -1091,7 +1092,7 @@ const utilizationReport: ReportDefinition = {
         {
           label: "Operating hours",
           value: totalHours.toFixed(1),
-          hint: "Sum of operating_hours",
+          hint: "Sum of operating hours",
           tone: "neutral",
         },
         { label: "Cases / scans", value: totalCases, hint: "Aggregate count, no patient data", tone: "neutral" },
@@ -1131,11 +1132,11 @@ const utilizationReport: ReportDefinition = {
         shift: SHIFT_LABELS[log.shift_name],
         asset: assetLabel(data, log.asset_id),
         department: departmentName(data, log.department_id),
-        hours: log.operating_hours === null ? "—" : log.operating_hours.toFixed(1),
+        hours: log.operating_hours === null ? "Not set" : log.operating_hours.toFixed(1),
         cases: log.cases_or_scans_count,
-        logged: data.maps.user.get(log.logged_by)?.full_name ?? "—",
+        logged: data.maps.user.get(log.logged_by)?.full_name ?? "Not set",
       })),
-      note: "Daily utilisation logs store aggregate hours and counts only — no patient identifiers by design.",
+      note: "Daily utilisation logs store aggregate hours and counts only.",
     };
   },
 };
@@ -1209,16 +1210,16 @@ const gatePassReport: ReportDefinition = {
         return {
           pass: pass.gate_pass_no,
           asset: assetLabel(data, pass.asset_id),
-          vendor: data.maps.vendor.get(pass.vendor_id)?.vendor_name ?? "—",
+          vendor: data.maps.vendor.get(pass.vendor_id)?.vendor_name ?? "Not set",
           purpose: GATE_PASS_PURPOSE_LABELS[pass.purpose],
           outward: formatDate(pass.outward_date),
-          expected: pass.expected_return_date ? formatDate(pass.expected_return_date) : "—",
-          inward: pass.inward_date ? formatDate(pass.inward_date) : "—",
+          expected: pass.expected_return_date ? formatDate(pass.expected_return_date) : "Not set",
+          inward: pass.inward_date ? formatDate(pass.inward_date) : "Not set",
           status: GATE_PASS_STATUS_LABELS[pass.status],
           daysOut: Math.max(0, Math.round((end - start) / 86_400_000)),
         };
       }),
-      note: "Gate passes move assets but do not change operational_status on their own; the service-call flow updates it.",
+      note: "Gate passes move assets but do not change operational status on their own; the service-call flow updates it.",
     };
   },
 };
@@ -1255,7 +1256,7 @@ const auditReport: ReportDefinition = {
           hint: "Newest 2,000 rows",
           tone: "clinical",
         },
-        { label: "Entities tracked", value: entities.size, hint: "Distinct entity_table values", tone: "neutral" },
+        { label: "Entities tracked", value: entities.size, hint: "Distinct tables", tone: "neutral" },
         {
           label: "Soft deletes",
           value: softDeletes,
@@ -1281,7 +1282,7 @@ const auditReport: ReportDefinition = {
       columns: [
         { key: "when", label: "When", weight: 1.2 },
         { key: "actor", label: "Actor", weight: 1.2 },
-        { key: "entity", label: "Entity table", weight: 1.2 },
+        { key: "entity", label: "Entity", weight: 1.2 },
         { key: "action", label: "Action", weight: 1.1 },
         { key: "entityId", label: "Entity id", weight: 1.1 },
         { key: "changes", label: "Changed fields", align: "right" },
@@ -1291,12 +1292,12 @@ const auditReport: ReportDefinition = {
         actor: log.actor_user_id
           ? (data.maps.user.get(log.actor_user_id)?.full_name ?? "Unknown user")
           : "System / SQL",
-        entity: log.entity_table,
-        action: log.action_type.replace(/_/g, " "),
+        entity: labelOrHumanize(log.entity_table),
+        action: labelOrHumanize(log.action_type),
         entityId: log.entity_id.slice(0, 8),
         changes: changedFieldCount(log.old_values, log.new_values),
       })),
-      note: "Rows are written by SECURITY DEFINER audit triggers only. The full diff viewer lives in Settings → Audit Logs.",
+      note: "Audit events are recorded automatically. The full diff viewer lives in Settings → Audit Logs.",
     };
   },
 };

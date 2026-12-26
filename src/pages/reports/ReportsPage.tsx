@@ -175,7 +175,6 @@ export function ReportsPage() {
           <Card>
             <CardHeader
               title="Report library"
-              description="RPT-01 … RPT-13"
               action={<Badge tone="neutral">{REPORT_DEFINITIONS.length}</Badge>}
             />
             <CardBody className="space-y-4">
@@ -207,9 +206,6 @@ export function ReportsPage() {
                                 aria-hidden="true"
                               />
                               <span className="min-w-0">
-                                <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                                  {entry.code}
-                                </span>
                                 <span className="block text-xs font-semibold leading-snug">{entry.title}</span>
                               </span>
                             </button>
@@ -227,7 +223,7 @@ export function ReportsPage() {
         <div className="min-w-0 space-y-4">
           <Card>
             <CardHeader
-              title={`${definition.code} · ${definition.title}`}
+              title={definition.title}
               description={definition.description}
               action={
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -354,7 +350,7 @@ export function ReportsPage() {
                                     column.align === "right" ? "text-right tabular-nums" : ""
                                   }`}
                                 >
-                                  {row[column.key] ?? "—"}
+                                  {row[column.key] ?? "Not set"}
                                 </td>
                               ))}
                             </tr>

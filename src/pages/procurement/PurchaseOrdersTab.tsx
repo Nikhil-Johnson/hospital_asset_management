@@ -6,7 +6,7 @@ import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, Field, FormGrid, inputClass, selectClass } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { DocumentLink } from "@/components/documents/DocumentLink";
-import { INDENT_LABELS, INDENT_TONES } from "@/lib/display";
+import { INDENT_LABELS, INDENT_TONES, VENDOR_TYPE_LABELS } from "@/lib/display";
 import { friendlyError } from "@/lib/errors";
 import { formatCurrency, formatDate, todayIso } from "@/lib/format";
 import { uploadHospitalDocument } from "@/lib/storage";
@@ -65,7 +65,7 @@ export function PurchaseOrdersTab({
         <Card>
           <CardHeader
             title="Indents approved for purchase"
-            description="Upload the signed purchase order against an approved indent. This moves the indent to PO_UPLOADED."
+            description="Upload the signed purchase order against an approved indent. This moves the indent to PO Uploaded."
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="neutral">{awaiting.length} awaiting PO</Badge>
@@ -110,10 +110,10 @@ export function PurchaseOrdersTab({
                       <tr key={row.indent_id} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5 font-mono text-xs font-semibold text-slate-800">{row.indent_no}</td>
                         <td className="px-3 py-2.5">
-                          <p className="font-semibold text-slate-800">{row.catalog?.equipment_name ?? "—"}</p>
+                          <p className="font-semibold text-slate-800">{row.catalog?.equipment_name ?? "Not set"}</p>
                           <p className="text-xs text-slate-500">Qty {row.quantity}</p>
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-slate-600">{row.department?.dept_name ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600">{row.department?.dept_name ?? "Not set"}</td>
                         <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                           {formatCurrency(row.approx_cost)}
                         </td>
@@ -184,10 +184,10 @@ export function PurchaseOrdersTab({
                           <p className="font-mono text-xs font-semibold text-slate-800">{po.po_number}</p>
                           <p className="text-[11px] text-slate-500">{formatDate(po.po_date)}</p>
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-slate-600">{po.vendor?.vendor_name ?? "—"}</td>
+                        <td className="px-3 py-2.5 text-xs text-slate-600">{po.vendor?.vendor_name ?? "Not set"}</td>
                         <td className="px-3 py-2.5">
-                          <p className="text-xs font-semibold text-slate-700">{po.indent?.indent_no ?? "—"}</p>
-                          <p className="text-[11px] text-slate-500">{po.catalog?.equipment_name ?? "—"}</p>
+                          <p className="text-xs font-semibold text-slate-700">{po.indent?.indent_no ?? "Not set"}</p>
+                          <p className="text-[11px] text-slate-500">{po.catalog?.equipment_name ?? "Not set"}</p>
                         </td>
                         <td className="px-3 py-2.5 text-right font-semibold text-slate-700">
                           {formatCurrency(po.total_amount)}
@@ -308,7 +308,7 @@ function UploadPoModal({
       open
       onClose={onClose}
       title="Upload purchase order"
-      description="The PDF is stored under {hospital_id}/purchase_orders/ and the indent becomes PO_UPLOADED."
+      description="The PDF is stored privately and the indent moves to PO Uploaded."
       size="lg"
       footer={
         <>
@@ -351,8 +351,8 @@ function UploadPoModal({
 
         {selectedIndent ? (
           <div className="flex flex-wrap gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-            <span>Department: {selectedIndent.department?.dept_name ?? "—"}</span>
-            <span>· Requester: {selectedIndent.requester?.full_name ?? "—"}</span>
+            <span>Department: {selectedIndent.department?.dept_name ?? "Not set"}</span>
+            <span>· Requester: {selectedIndent.requester?.full_name ?? "Not set"}</span>
             <span>· Estimated: {formatCurrency(selectedIndent.approx_cost)}</span>
           </div>
         ) : null}
@@ -369,7 +369,7 @@ function UploadPoModal({
               <option value="">Select vendor…</option>
               {vendors.map((vendor) => (
                 <option key={vendor.vendor_id} value={vendor.vendor_id}>
-                  {vendor.vendor_name} · {vendor.vendor_type}
+                  {vendor.vendor_name} · {VENDOR_TYPE_LABELS[vendor.vendor_type]}
                 </option>
               ))}
             </select>

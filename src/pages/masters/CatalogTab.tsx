@@ -117,7 +117,7 @@ export function CatalogTab({
               title={loading ? "Loading catalogue…" : "No catalogue items match"}
               description={
                 loading
-                  ? "Reading master_equipment_catalog from your hospital."
+                  ? "Loading the equipment catalogue from your hospital."
                   : "Adjust the filters, or add the first equipment/furniture model."
               }
             />
@@ -141,7 +141,7 @@ export function CatalogTab({
                       <td className="px-3 py-2.5">
                         <p className="font-semibold text-slate-800">{row.equipment_name}</p>
                         <p className="text-xs text-slate-500">
-                          {[row.generic_name, row.model_no, row.manufacturer].filter(Boolean).join(" · ") || "—"}
+                          {[row.generic_name, row.model_no, row.manufacturer].filter(Boolean).join(" · ") || "Not set"}
                         </p>
                       </td>
                       <td className="px-3 py-2.5">
@@ -153,7 +153,7 @@ export function CatalogTab({
                         <Badge tone={RISK_TONES[row.default_risk_level]}>{RISK_LABELS[row.default_risk_level]}</Badge>
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-600">
-                        {row.expected_lifespan_years ? `${row.expected_lifespan_years} yrs` : "—"}
+                        {row.expected_lifespan_years ? `${row.expected_lifespan_years} yrs` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold text-slate-700">{row.registered_assets}</td>
                       <td className="px-3 py-2.5 text-right">
@@ -200,8 +200,8 @@ export function CatalogTab({
 
           {!canEdit ? (
             <Banner tone="info">
-              This catalogue is read-only for your role. Editing is limited to SUPER_ADMIN, HOSPITAL_ADMIN and
-              BME_ENGINEER.
+              This catalogue is read-only for your role. Editing is limited to Super Admin, Hospital Admin and
+              Biomedical Engineer.
             </Banner>
           ) : null}
         </CardBody>
@@ -310,7 +310,7 @@ function CatalogFormModal({
       open
       onClose={onClose}
       title={catalog ? "Edit catalogue item" : "Add catalogue item"}
-      description="Equipment and furniture only — consumables are out of Phase-1 scope."
+      description="Equipment and furniture only. Consumables are excluded."
       footer={
         <>
           <Button variant="secondary" onClick={onClose} disabled={saving}>

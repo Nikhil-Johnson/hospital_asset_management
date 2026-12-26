@@ -71,7 +71,7 @@ function FieldModal({
       open
       onClose={onClose}
       title={field ? `Edit ${field.field_label}` : "Add custom field"}
-      description="Definitions become inputs on the asset registration form and keys inside assets.custom_attributes."
+      description="Definitions become inputs on the asset registration form and keys inside the asset’s custom attributes."
       size="md"
       footer={
         <>
@@ -91,7 +91,7 @@ function FieldModal({
             label="Field key"
             required
             htmlFor="field-key"
-            hint="lowercase_letters_and_underscores"
+            hint="Lowercase letters and underscores"
           >
             <input
               id="field-key"
@@ -166,12 +166,12 @@ function FieldModal({
           <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
             Boolean fields render as a Yes / No checkbox and store a real JSON boolean
             (<code className="font-mono">true</code> / <code className="font-mono">false</code>) inside{" "}
-            <code className="font-mono">assets.custom_attributes</code>.
+            the asset’s custom attributes.
           </p>
         ) : null}
         {field ? (
           <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
-            The field key is immutable — existing assets store values under{" "}
+            The field key is immutable. Existing assets store values under{" "}
             <code className="font-mono">{field.field_key}</code>. Changing the type only affects new entries.
           </p>
         ) : null}
@@ -281,7 +281,7 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
                           {field.is_required ? "Required" : "Optional"}
                         </td>
                         <td className="max-w-[220px] px-3 py-2.5 text-xs text-slate-600">
-                          {options.length > 0 ? options.join(", ") : "—"}
+                          {options.length > 0 ? options.join(", ") : "Not set"}
                         </td>
                         <td className="px-3 py-2.5 text-right text-xs tabular-nums text-slate-700">
                           {usage.get(field.field_key) ?? 0}
@@ -349,7 +349,7 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
               <strong>{deleteTarget?.field_label}</strong> will no longer appear on new asset registrations.
             </p>
             <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-              Values already stored in assets.custom_attributes are kept. BMAMMS never hard-deletes definitions.
+              Values already stored in the asset’s custom attributes are kept. BMAMMS never hard-deletes definitions.
             </p>
           </div>
         }

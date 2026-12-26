@@ -156,7 +156,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: "Daily Utilization Logs",
     group: "inventory",
     icon: Activity,
-    description: "Shift-wise operating hours and case/scan counts, never patient data.",
+    description: "Shift-wise operating hours and case/scan counts.",
   },
   {
     key: "reports",
@@ -228,17 +228,7 @@ export const CREATE_SERVICE_CALL_ROLES: readonly UserRole[] = [
   "DEPT_USER",
 ];
 
-export const ROLE_LABELS: Record<UserRole, string> = {
-  SUPER_ADMIN: "Super Admin",
-  HOSPITAL_ADMIN: "Hospital Admin",
-  BME_ENGINEER: "BME Engineer",
-  BME_STAFF: "BME Staff",
-  DEPT_HOD: "Dept HOD",
-  DEPT_USER: "Dept User",
-  TECHNICIAN: "Technician",
-  PURCHASE_DEPT: "Purchase Dept",
-  ACCOUNTS_ADMIN: "Accounts Admin",
-};
+export { ROLE_LABELS } from "@/lib/display";
 
 export function canAccessNav(role: UserRole | null, key: NavKey): boolean {
   if (!role) return false;

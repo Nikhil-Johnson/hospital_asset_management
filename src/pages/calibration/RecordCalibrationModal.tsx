@@ -141,7 +141,7 @@ export function RecordCalibrationModal({
               ))}
             </select>
           </Field>
-          <Field label="Calibration lab" htmlFor="cal-agency" hint="Vendors with vendor_type = CALIBRATION_LAB.">
+          <Field label="Calibration Lab" htmlFor="cal-agency" hint="Vendors listed as Calibration Lab.">
             <select
               id="cal-agency"
               value={agencyId}
@@ -172,7 +172,7 @@ export function RecordCalibrationModal({
             htmlFor="cal-next"
             hint={`Auto-calculated: calibrated date + ${cycleMonths} months.`}
           >
-            <input id="cal-next" value={nextDueDate || "—"} className={inputClass} readOnly disabled />
+            <input id="cal-next" value={nextDueDate || "Not set"} className={inputClass} readOnly disabled />
           </Field>
           <Field label="Certificate number" htmlFor="cal-cert-no">
             <input
@@ -187,7 +187,7 @@ export function RecordCalibrationModal({
             label="Certificate PDF / image"
             htmlFor="cal-cert-file"
             className="sm:col-span-2"
-            hint="Optional. Stored under {hospital_id}/calibrations/ and opened through a signed URL."
+            hint="Optional. Stored privately for your hospital."
           >
             <input
               id="cal-cert-file"
@@ -202,10 +202,7 @@ export function RecordCalibrationModal({
         <div className="flex items-start gap-2 rounded-lg bg-clinical-50 px-3 py-2 text-[11px] leading-relaxed text-clinical-800">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>
-            The saved status is one of <code className="rounded bg-white/70 px-1">VALID</code>,{" "}
-            <code className="rounded bg-white/70 px-1">DUE_SOON</code> or{" "}
-            <code className="rounded bg-white/70 px-1">OVERDUE</code>, derived from{" "}
-            <code className="rounded bg-white/70 px-1">next_due_date</code>. The UI adds SCHEDULED / DUE buckets on top.
+            The next due date determines the saved status (Valid, Due Soon or Overdue). The register also groups records by Scheduled and Due.
           </span>
         </div>
       </form>

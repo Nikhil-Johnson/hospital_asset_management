@@ -115,20 +115,20 @@ export function PaymentsTab({
                           {payment.po?.po_number ?? "PO removed"}
                         </p>
                         <p className="text-[11px] text-slate-500">
-                          {purchaseOrders.find((po) => po.po_id === payment.po_id)?.indent?.indent_no ?? "—"}
+                          {purchaseOrders.find((po) => po.po_id === payment.po_id)?.indent?.indent_no ?? "Not set"}
                         </p>
                       </td>
                       <td className="px-3 py-2.5 text-xs font-semibold text-slate-700">
-                        {payment.milestone_label ?? "—"}
+                        {payment.milestone_label ?? "Not set"}
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
-                        {payment.asset?.permanent_asset_code ?? "—"}
+                        {payment.asset?.permanent_asset_code ?? "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold text-slate-800">
                         {formatCurrency(payment.amount_paid)}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        <p>{payment.payment_mode ?? "—"}</p>
+                        <p>{payment.payment_mode ?? "Not set"}</p>
                         <p className="font-mono text-[10px] text-slate-500">{payment.reference_no ?? "No reference"}</p>
                       </td>
                       <td className="px-3 py-2.5">
@@ -263,7 +263,7 @@ function PaymentModal({
       open
       onClose={onClose}
       title="Log payment milestones"
-      description="asset_payments stores one row per milestone — add several installments in a single submission."
+      description="Each milestone is recorded separately. Add several installments in a single submission."
       size="xl"
       footer={
         <>

@@ -1,3 +1,4 @@
+import { displayMessage, labelOrHumanize } from "@/lib/display";
 import { useEffect, useRef, useState } from "react";
 import { Bell, Inbox } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -71,7 +72,7 @@ export function NotificationBell() {
                 <Spinner /> Loading alerts…
               </div>
             ) : error ? (
-              <p className="px-4 py-6 text-xs text-rose-600">{error}</p>
+              <p className="px-4 py-6 text-xs text-rose-600">{displayMessage(error)}</p>
             ) : items.length === 0 ? (
               <EmptyState
                 icon={Inbox}
@@ -90,11 +91,11 @@ export function NotificationBell() {
                         aria-hidden="true"
                       />
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-stone-900">{item.title}</p>
-                        <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">{item.message}</p>
+                        <p className="text-xs font-semibold text-stone-900">{displayMessage(item.title)}</p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-stone-600">{displayMessage(item.message)}</p>
                         <p className="mt-1 text-[10px] uppercase tracking-[0.06em] text-stone-400">
                           {formatRelativeTime(item.created_at)}
-                          {item.recipient_role ? ` · ${item.recipient_role}` : ""}
+                          {item.recipient_role ? ` · ${labelOrHumanize(item.recipient_role)}` : ""}
                         </p>
                       </div>
                     </div>

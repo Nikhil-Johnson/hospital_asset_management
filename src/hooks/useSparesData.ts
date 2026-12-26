@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -88,7 +89,7 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
       setCatalogs(catalogResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load the spares inventory.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load the spares inventory.");
     }
   }, [hospitalId, viewerId]);
 

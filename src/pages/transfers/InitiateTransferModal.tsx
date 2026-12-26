@@ -1,3 +1,4 @@
+import { OPERATIONAL_LABELS } from "@/lib/display";
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -86,7 +87,7 @@ export function InitiateTransferModal({
       open
       onClose={onClose}
       title="Initiate asset transfer"
-      description="Creates a PENDING_HANDOVER transfer. The permanent asset code never changes — only custody and location."
+      description="Creates a Pending Handover transfer. The permanent asset code stays the same when custody and location change."
       size="lg"
       footer={
         <>
@@ -128,14 +129,14 @@ export function InitiateTransferModal({
 
           {selectedAsset ? (
             <div className="grid gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600 sm:col-span-2 sm:grid-cols-3">
-              <span>From dept: {departmentMap.get(selectedAsset.current_department_id)?.dept_name ?? "—"}</span>
+              <span>From dept: {departmentMap.get(selectedAsset.current_department_id)?.dept_name ?? "Not set"}</span>
               <span>
                 From location:{" "}
                 {selectedAsset.current_location_id
-                  ? (locationMap.get(selectedAsset.current_location_id)?.room_ward_name ?? "—")
+                  ? (locationMap.get(selectedAsset.current_location_id)?.room_ward_name ?? "Not set")
                   : "Unassigned"}
               </span>
-              <span>Status: {selectedAsset.operational_status}</span>
+              <span>Status: {OPERATIONAL_LABELS[selectedAsset.operational_status]}</span>
             </div>
           ) : null}
 

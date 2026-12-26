@@ -72,7 +72,7 @@ export function SettingsPage() {
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Hospital structure, dynamic asset attributes, user roles and the immutable audit trail. Nothing here
-            performs a hard delete — every removal is a soft delete.
+            performs a hard delete. Every removal is a soft delete.
           </p>
         </div>
         <button

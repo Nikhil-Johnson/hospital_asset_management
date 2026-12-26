@@ -16,6 +16,8 @@ import { Modal } from "@/components/ui/Modal";
 import { Tabs } from "@/components/ui/Tabs";
 import {
   GATE_PASS_PURPOSE_LABELS,
+  GATE_PASS_STATUS_LABELS,
+  ROLE_LABELS,
   GATE_PASS_STATUS_TONES,
   OPERATIONAL_LABELS,
   TICKET_PRIORITY_LABELS,
@@ -196,11 +198,11 @@ export function TicketDetailModal({
             <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs text-slate-600 sm:grid-cols-3">
               <span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Department</span>
-                {ticket.department?.dept_name ?? "—"}
+                {ticket.department?.dept_name ?? "Not set"}
               </span>
               <span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Reported by</span>
-                {ticket.reporter?.full_name ?? "—"}
+                {ticket.reporter?.full_name ?? "Not set"}
               </span>
               <span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Assignee</span>
@@ -212,7 +214,7 @@ export function TicketDetailModal({
               </span>
               <span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Downtime</span>
-                {ticket.downtime_hours !== null ? `${ticket.downtime_hours} hours` : "—"}
+                {ticket.downtime_hours !== null ? `${ticket.downtime_hours} hours` : "Not set"}
               </span>
               <span>
                 <span className="block text-[10px] font-semibold uppercase tracking-wide text-slate-400">Closed</span>
@@ -261,10 +263,10 @@ export function TicketDetailModal({
                       className={selectClass}
                       aria-label="Assign to"
                     >
-                      <option value="">Select BME staff or technician…</option>
+                      <option value="">Select Biomedical Staff or Technician…</option>
                       {staff.map((user) => (
                         <option key={user.user_id} value={user.user_id}>
-                          {user.full_name} · {user.role}
+                          {user.full_name} · {ROLE_LABELS[user.role]}
                         </option>
                       ))}
                     </select>
@@ -275,8 +277,8 @@ export function TicketDetailModal({
                     className={`${selectClass} w-auto`}
                     aria-label="Ticket status after assignment"
                   >
-                    <option value="ASSIGNED">ASSIGNED</option>
-                    <option value="IN_PROGRESS">IN_PROGRESS</option>
+                    <option value="ASSIGNED">Assigned</option>
+                    <option value="IN_PROGRESS">In Progress</option>
                   </select>
                   <Button
                     size="sm"
@@ -382,13 +384,13 @@ export function TicketDetailModal({
             {canClose ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-clinical-200 bg-clinical-50 px-3 py-2">
                 <p className="text-xs text-clinical-900">
-                  Closing restores the asset to ACTIVE. Outward gate passes must be returned first.
+                  Closing restores the asset to Active. Outward gate passes must be returned first.
                 </p>
                 <Button
                   size="sm"
                   loading={busy === "close"}
                   disabled={ticket.outward_gate_passes > 0}
-                  onClick={() => void run("close", onCloseTicket, "Call closed and asset restored to ACTIVE.")}
+                  onClick={() => void run("close", onCloseTicket, "Call closed and asset restored to Active.")}
                 >
                   Close service call
                 </Button>
@@ -483,14 +485,14 @@ export function TicketDetailModal({
                       <tr key={txn.spare_txn_id}>
                         <td className="px-3 py-2">
                           <p className="font-mono text-[11px] font-bold text-clinical-700">
-                            {txn.spare?.spare_code ?? "—"}
+                            {txn.spare?.spare_code ?? "Not set"}
                           </p>
                           <p className="text-xs text-slate-700">{txn.spare?.spare_name ?? "Spare"}</p>
                         </td>
                         <td className="px-3 py-2 text-xs text-slate-600">{txn.quantity}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{txn.actor?.full_name ?? "—"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{txn.actor?.full_name ?? "Not set"}</td>
                         <td className="px-3 py-2 text-xs text-slate-600">{formatDateTime(txn.transacted_at)}</td>
-                        <td className="px-3 py-2 text-xs text-slate-600">{txn.remarks ?? "—"}</td>
+                        <td className="px-3 py-2 text-xs text-slate-600">{txn.remarks ?? "Not set"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -567,7 +569,7 @@ export function TicketDetailModal({
                             outwardDate: gateOutwardDate,
                             expectedReturnDate: gateExpectedReturn || null,
                           }),
-                        "Gate pass raised. Asset marked EXTERNAL_SERVICE.",
+                        "Gate pass raised. Asset marked External Service.",
                       ).then((ok) => {
                         if (ok) {
                           setGateVendorId("");
@@ -605,7 +607,7 @@ export function TicketDetailModal({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={GATE_PASS_STATUS_TONES[pass.status]}>{pass.status}</Badge>
+                      <Badge tone={GATE_PASS_STATUS_TONES[pass.status]}>{GATE_PASS_STATUS_LABELS[pass.status]}</Badge>
                       {pass.status === "OUTWARD" && canGatePass ? (
                         <Button
                           size="sm"

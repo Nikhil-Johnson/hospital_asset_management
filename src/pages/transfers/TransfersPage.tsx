@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useMemo, useState } from "react";
 import {
   ArrowLeftRight,
@@ -97,13 +98,13 @@ export function TransfersPage() {
         });
       } else {
         await data.approveDecommission(pendingAction.record);
-        setFeedback({ tone: "success", message: "Asset condemned. Operational status set to CONDEMNED." });
+        setFeedback({ tone: "success", message: "Asset condemned. Operational status set to Condemned." });
       }
       setPendingAction(null);
     } catch (cause) {
       setFeedback({
         tone: "danger",
-        message: cause instanceof Error ? cause.message : "The action could not be completed.",
+        message: cause instanceof Error ? friendlyError(cause) : "The action could not be completed.",
       });
     } finally {
       setActionBusy(false);
@@ -160,14 +161,14 @@ export function TransfersPage() {
       <div className="kpi-strip">
         {tab === "transfers" ? (
           <>
-            <SummaryTile label="Pending handover" value={transferStats.handover} hint="Awaiting outgoing HOD" tone="warning" />
-            <SummaryTile label="Pending receipt" value={transferStats.receipt} hint="Awaiting receiving HOD" tone="warning" />
+            <SummaryTile label="Pending Handover" value={transferStats.handover} hint="Awaiting outgoing HOD" tone="warning" />
+            <SummaryTile label="Pending Receipt" value={transferStats.receipt} hint="Awaiting receiving HOD" tone="warning" />
             <SummaryTile label="Completed" value={transferStats.completed} hint="Custody updated" tone="success" />
             <SummaryTile label="Total transfers" value={data.transfers.length} hint="Visible to your role" tone="neutral" />
           </>
         ) : (
           <>
-            <SummaryTile label="Pending approval" value={decommissionStats.pending} hint="Awaiting admin sign-off" tone="warning" />
+            <SummaryTile label="Pending Approval" value={decommissionStats.pending} hint="Awaiting admin sign-off" tone="warning" />
             <SummaryTile label="Condemned" value={decommissionStats.condemned} hint="Approved, not yet disposed" />
             <SummaryTile label="Disposed" value={decommissionStats.disposed} hint="Final disposal logged" />
             <SummaryTile label="Total records" value={data.decommissions.length} hint="Visible to your role" tone="neutral" />
@@ -206,7 +207,7 @@ export function TransfersPage() {
             description={
               role === "DEPT_HOD"
                 ? "Transfers leaving or entering your department. Acknowledge outgoing handovers and confirm incoming receipts."
-                : "PENDING_HANDOVER → PENDING_RECEIPT → COMPLETED. Completion updates the asset's custodian department and location."
+                : "Pending Handover → Pending Receipt → Completed. Completion updates the asset's custodian department and location."
             }
             action={<Badge tone="clinical">{data.transfers.length} records</Badge>}
           />
@@ -218,7 +219,7 @@ export function TransfersPage() {
                 description={
                   canInitiateTransfer
                     ? "Initiate a transfer to move custody between departments."
-                    : "Transfers are initiated by BME_ENGINEER or BME_STAFF."
+                    : "Transfers are initiated by Biomedical Engineer or Biomedical Staff."
                 }
                 action={
                   canInitiateTransfer ? (
@@ -246,21 +247,21 @@ export function TransfersPage() {
                       <tr key={transfer.transfer_id} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5">
                           <p className="font-mono text-xs font-bold text-clinical-700">
-                            {transfer.asset?.permanent_asset_code ?? "—"}
+                            {transfer.asset?.permanent_asset_code ?? "Not set"}
                           </p>
                           <p className="mt-0.5 font-semibold text-slate-800">
-                            {transfer.catalog?.equipment_name ?? "—"}
+                            {transfer.catalog?.equipment_name ?? "Not set"}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            Initiated by {transfer.initiator?.full_name ?? "—"}
+                            Initiated by {transfer.initiator?.full_name ?? "Not set"}
                           </p>
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-600">
                           <p className="font-semibold text-slate-800">
-                            {transfer.from_department?.dept_name ?? "—"} → {transfer.to_department?.dept_name ?? "—"}
+                            {transfer.from_department?.dept_name ?? "Not set"} → {transfer.to_department?.dept_name ?? "Not set"}
                           </p>
                           <p className="text-[11px] text-slate-500">
-                            {transfer.from_location?.room_ward_name ?? "—"} → {transfer.to_location?.room_ward_name ?? "—"}
+                            {transfer.from_location?.room_ward_name ?? "Not set"} → {transfer.to_location?.room_ward_name ?? "Not set"}
                           </p>
                           {transfer.transfer_reason ? (
                             <p className="mt-0.5 max-w-[240px] truncate text-[11px] italic text-slate-500">
@@ -277,9 +278,9 @@ export function TransfersPage() {
                           </Badge>
                         </td>
                         <td className="px-3 py-2.5 text-[11px] text-slate-600">
-                          <p>Out: {transfer.from_hod?.full_name ?? "—"}</p>
+                          <p>Out: {transfer.from_hod?.full_name ?? "Not set"}</p>
                           <p className="text-slate-500">{formatDateTime(transfer.from_hod_ack_at)}</p>
-                          <p className="mt-1">In: {transfer.to_hod?.full_name ?? "—"}</p>
+                          <p className="mt-1">In: {transfer.to_hod?.full_name ?? "Not set"}</p>
                           <p className="text-slate-500">{formatDateTime(transfer.to_hod_ack_at)}</p>
                         </td>
                         <td className="px-3 py-2.5 text-right">
@@ -317,7 +318,7 @@ export function TransfersPage() {
         <Card>
           <CardHeader
             title="Decommissioning & disposal"
-            description="PENDING_APPROVAL → CONDEMNED → DISPOSED. Approval and disposal update the asset's operational_status."
+            description="Pending Approval → Condemned → Disposed. Approval and disposal update the asset's operational status."
             action={<Badge tone="clinical">{data.decommissions.length} records</Badge>}
           />
           <CardBody>
@@ -328,7 +329,7 @@ export function TransfersPage() {
                 description={
                   canInitiateDecommission
                     ? "Initiate condemnation for assets that are beyond economical repair."
-                    : "Condemnation is initiated by BME_ENGINEER and approved by hospital admins."
+                    : "Condemnation is initiated by a Biomedical Engineer and approved by a Hospital Admin or Super Admin."
                 }
                 action={
                   canInitiateDecommission ? (
@@ -357,17 +358,17 @@ export function TransfersPage() {
                       <tr key={record.decommission_id} className="hover:bg-slate-50/70">
                         <td className="px-3 py-2.5">
                           <p className="font-mono text-xs font-bold text-clinical-700">
-                            {record.asset?.permanent_asset_code ?? "—"}
+                            {record.asset?.permanent_asset_code ?? "Not set"}
                           </p>
                           <p className="mt-0.5 font-semibold text-slate-800">
-                            {record.catalog?.equipment_name ?? "—"}
+                            {record.catalog?.equipment_name ?? "Not set"}
                           </p>
-                          <p className="text-[11px] text-slate-500">{record.department?.dept_name ?? "—"}</p>
+                          <p className="text-[11px] text-slate-500">{record.department?.dept_name ?? "Not set"}</p>
                         </td>
                         <td className="px-3 py-2.5 max-w-[260px] text-xs text-slate-600">
                           <p className="whitespace-pre-wrap">{record.reason}</p>
                           <p className="mt-1 text-[11px] text-slate-500">
-                            Initiated by {record.initiator?.full_name ?? "—"} · {formatDateTime(record.created_at)}
+                            Initiated by {record.initiator?.full_name ?? "Not set"} · {formatDateTime(record.created_at)}
                           </p>
                         </td>
                         <td className="px-3 py-2.5">
@@ -376,7 +377,7 @@ export function TransfersPage() {
                           </Badge>
                         </td>
                         <td className="px-3 py-2.5 text-[11px] text-slate-600">
-                          <p>{record.approver?.full_name ?? "—"}</p>
+                          <p>{record.approver?.full_name ?? "Not set"}</p>
                           <p className="text-slate-500">{formatDateTime(record.approved_at)}</p>
                         </td>
                         <td className="px-3 py-2.5 text-[11px] text-slate-600">
@@ -387,7 +388,7 @@ export function TransfersPage() {
                               <p>Salvage: {formatCurrency(record.scrap_value)}</p>
                             </>
                           ) : (
-                            "—"
+                            "Not set"
                           )}
                         </td>
                         <td className="px-3 py-2.5">
@@ -449,7 +450,7 @@ export function TransfersPage() {
             await data.initiateDecommission(assetId, remarks, documentPath);
             setFeedback({
               tone: "success",
-              message: "Condemnation submitted for hospital admin approval.",
+              message: "Condemnation submitted for approval by a Hospital Admin or Super Admin.",
             });
           }}
         />
@@ -502,8 +503,7 @@ export function TransfersPage() {
 
       <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
         <ArrowLeftRight className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
-        Transfers update only <code className="rounded bg-slate-100 px-1">current_department_id</code> and{" "}
-        <code className="rounded bg-slate-100 px-1">current_location_id</code> when receipt is confirmed.
+        Transfers update only the asset's current department and location when receipt is confirmed.
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ export function UtilizationPage() {
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Daily Utilization Logs</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Shift-wise operating hours and case/scan counts. These tables does not contain any patient details.
+            Shift-wise operating hours and case/scan counts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -172,10 +172,10 @@ export function UtilizationPage() {
               title={data.loading ? "Loading utilization logs…" : "No logs in this view"}
               description={
                 data.loading
-                  ? "Reading daily_utilization_logs with your role scope."
+                  ? "Showing daily utilization logs with your role scope."
                   : canLog
                     ? "Log a shift to start tracking operating hours and throughput."
-                    : "Technicians and BME staff record shift utilisation."
+                    : "Technicians and Biomedical Staff record shift utilisation."
               }
               action={
                 canLog && data.logs.length === 0 ? (
@@ -213,25 +213,25 @@ export function UtilizationPage() {
                       </td>
                       <td className="px-3 py-2.5">
                         <p className="font-mono text-[11px] font-bold text-clinical-700">
-                          {log.asset?.permanent_asset_code ?? "—"}
+                          {log.asset?.permanent_asset_code ?? "Not set"}
                         </p>
-                        <p className="text-xs text-slate-700">{log.catalog?.equipment_name ?? "—"}</p>
+                        <p className="text-xs text-slate-700">{log.catalog?.equipment_name ?? "Not set"}</p>
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        {log.department?.dept_name ?? "—"}
+                        {log.department?.dept_name ?? "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        {log.operating_hours !== null ? `${log.operating_hours} h` : "—"}
+                        {log.operating_hours !== null ? `${log.operating_hours} h` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-xs font-semibold text-slate-800">
                         {log.cases_or_scans_count}
                       </td>
                       <td className="px-3 py-2.5 text-[11px] text-slate-600">
-                        {log.logger?.full_name ?? "—"}
+                        {log.logger?.full_name ?? "Not set"}
                         <span className="block text-slate-400">{formatDateTime(log.created_at)}</span>
                       </td>
                       <td className="px-3 py-2.5 max-w-[220px] text-xs text-slate-600">
-                        {log.remarks ?? "—"}
+                        {log.remarks ?? "Not set"}
                       </td>
                     </tr>
                   ))}
@@ -239,11 +239,6 @@ export function UtilizationPage() {
               </table>
             </div>
           )}
-
-          <Banner tone="info" title="No patient data by design">
-            This module records machine-level throughput only. Patient identifiers stay in the clinical systems — never
-            here.
-          </Banner>
         </CardBody>
       </Card>
 

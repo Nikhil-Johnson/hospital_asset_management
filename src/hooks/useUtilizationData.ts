@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -117,7 +118,7 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
       setDepartments(departmentRows);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load utilization logs.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load utilization logs.");
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

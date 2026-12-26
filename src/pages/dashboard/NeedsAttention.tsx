@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
-import { TICKET_STATUS_LABELS } from "@/lib/display";
+import { INDENT_LABELS, TICKET_STATUS_LABELS } from "@/lib/display";
 import { formatRelativeTime } from "@/lib/format";
 
 type AttentionRow = {
@@ -77,7 +77,7 @@ export function NeedsAttention({
       equipmentMeta: indent.indent_no,
       department: departmentName(indent.department_id),
       request: "Indent" as const,
-      status: "Pending approval",
+      status: INDENT_LABELS[indent.status],
       statusColor: "#B45309",
       rank: 2,
       updatedAt: indent.updated_at,

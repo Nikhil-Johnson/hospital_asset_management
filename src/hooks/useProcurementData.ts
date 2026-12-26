@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -263,7 +264,7 @@ export function useProcurementData({
       setAssets(assetRows);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load procurement data.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load procurement data.");
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment, canViewPayments]);
 
@@ -274,7 +275,7 @@ export function useProcurementData({
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
       if (!appUser.department_id) throw new Error("Your profile has no department; an indent cannot be raised.");
       if (appUser.role !== "DEPT_HOD" && appUser.role !== "DEPT_USER") {
-        throw new Error("Only department users and HODs can raise an indent.");
+        throw new Error("Only Department Users and HODs can raise an indent.");
       }
 
       const status: IndentStatus = appUser.role === "DEPT_HOD" ? "PENDING_PRINCIPAL" : "PENDING_HOD";
@@ -383,7 +384,7 @@ export function useProcurementData({
       await load();
       if (statusError) {
         throw new Error(
-          `The PO was saved, but the indent could not be marked PO_UPLOADED: ${statusError.message}`,
+          `The PO was saved, but the indent could not be marked PO Uploaded: ${statusError.message}`,
         );
       }
     },

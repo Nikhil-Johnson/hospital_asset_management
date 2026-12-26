@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -145,7 +146,7 @@ export function useCalibrationData(hospitalId: string | null, appUser: UserRow |
       setVendors(vendorResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load calibration records.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load calibration records.");
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

@@ -42,7 +42,7 @@ export function changedFieldCount(oldValues: Json | null, newValues: Json | null
 }
 
 export function formatJsonValue(value: Json | undefined, max = 180): string {
-  if (value === undefined) return "—";
+  if (value === undefined) return "Not set";
   if (value === null) return "null";
   if (typeof value === "boolean") return value ? "true" : "false";
   if (typeof value === "number") return String(value);

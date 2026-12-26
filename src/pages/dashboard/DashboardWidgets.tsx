@@ -341,10 +341,10 @@ export function TransfersWidget({ data, loading }: { data: DashboardOverviewData
         <ViewLink to="/transfers">View transfers</ViewLink>
       </header>
       {loading ? <LoadingBlock height={96} /> : (
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-          <div className="lg:pr-10">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div className="lg:pr-7">
             <h3 className={`${columnTitle} mb-4`}>Asset transfers</h3>
-            <div className="grid grid-cols-2 gap-y-2 sm:flex sm:items-center sm:gap-x-8 sm:[&>a:last-child]:ml-4">
+            <div className="grid grid-cols-2 gap-y-2 sm:flex sm:items-center sm:gap-x-5 xl:gap-x-8 sm:[&>a:last-child]:ml-4">
               {stages.map(({ key, count, label }) => {
                 const queued = key === "PENDING_HANDOVER" || key === "PENDING_RECEIPT";
                 const color = !count ? "#2C2E30" : queued ? "#B8610B" : key === "COMPLETED" ? "#0B6B5F" : "#141517";
@@ -360,7 +360,7 @@ export function TransfersWidget({ data, loading }: { data: DashboardOverviewData
               })}
             </div>
           </div>
-          <div className="mt-5 border-t border-[#E6E5E0] pt-5 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+          <div className="mt-5 border-t border-[#E6E5E0] pt-5 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
             <h3 className={`${columnTitle} mb-4`}>Condemnation and disposal</h3>
             <Link to="/transfers" className={`${stageLink} flex items-center gap-2`}>
               {!pending && <Check aria-hidden strokeWidth={2.2} className="size-4 shrink-0 self-start mt-1 text-[#0B6B5F]" />}

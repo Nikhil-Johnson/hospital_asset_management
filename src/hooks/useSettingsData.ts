@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -140,7 +141,7 @@ export function useSettingsData(hospitalId: string | null) {
       setAssets(assetResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load settings.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load settings.");
     }
   }, [hospitalId]);
 

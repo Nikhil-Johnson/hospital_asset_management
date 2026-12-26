@@ -1,3 +1,4 @@
+import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
@@ -236,7 +237,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       setUsers(userRows);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
-      setError(cause instanceof Error ? cause.message : "Could not load service calls.");
+      setError(cause instanceof Error ? friendlyError(cause) : "Could not load service calls.");
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

@@ -110,7 +110,7 @@ export function SparesPage() {
         <SummaryTile
           label="Stock value"
           value={formatCurrency(stats.value)}
-          hint="current_stock × unit_cost"
+          hint="current stock × unit cost"
         />
       </div>
 
@@ -157,7 +157,7 @@ export function SparesPage() {
               title={data.loading ? "Loading spares…" : "No spare parts match"}
               description={
                 data.loading
-                  ? "Reading spares_inventory and the stock ledger."
+                  ? "Loading spare parts and the stock ledger."
                   : canManage
                     ? "Add a spare SKU, then record a stock receipt to bring in the opening quantity."
                     : "No spares are registered yet."
@@ -201,8 +201,8 @@ export function SparesPage() {
                         </td>
                         <td className="px-3 py-2.5 text-xs text-slate-600">
                           {spare.compatible_catalog_id
-                            ? (catalogMap.get(spare.compatible_catalog_id)?.equipment_name ?? "—")
-                            : "—"}
+                            ? (catalogMap.get(spare.compatible_catalog_id)?.equipment_name ?? "Not set")
+                            : "Not set"}
                         </td>
                         <td className="px-3 py-2.5">
                           <Badge tone={zero ? "danger" : low ? "warning" : "success"}>
@@ -222,7 +222,7 @@ export function SparesPage() {
                                 variant="success"
                                 onClick={() => setMovement({ spare, mode: "IN" })}
                               >
-                                Stock in
+                                Stock Receipt
                               </Button>
                               <Button
                                 size="sm"
@@ -245,9 +245,7 @@ export function SparesPage() {
           )}
 
           <Banner tone="info" title="Stock is trigger-owned">
-            <code className="rounded bg-white/70 px-1">spares_inventory.current_stock</code> is never written directly.
-            Every receipt, issue and adjustment is a <code className="rounded bg-white/70 px-1">spare_transactions</code>{" "}
-            row; the database trigger applies it, blocks negative issues and raises low-stock alerts for BME_ENGINEER.
+            The stock ledger records every receipt, issue and adjustment. It prevents negative stock and alerts the Biomedical Engineer when stock runs low.
           </Banner>
         </CardBody>
       </Card>
@@ -255,7 +253,7 @@ export function SparesPage() {
       <Card>
         <CardHeader
           title="Stock ledger"
-          description="Append-only spare_transactions. Issued rows show as negative movements."
+          description="Stock ledger entries are permanent. Issued rows show as negative movements."
           action={
             <div className="flex items-center gap-2">
               <select
@@ -301,7 +299,7 @@ export function SparesPage() {
                       <td className="px-3 py-2 text-[11px] text-slate-600">{formatDateTime(txn.transacted_at)}</td>
                       <td className="px-3 py-2 text-xs text-slate-700">
                         <span className="font-mono text-[11px] font-bold text-clinical-700">
-                          {txn.spare?.spare_code ?? "—"}
+                          {txn.spare?.spare_code ?? "Not set"}
                         </span>
                         <span className="block text-[11px] text-slate-500">{txn.spare?.spare_name ?? ""}</span>
                       </td>
@@ -315,8 +313,8 @@ export function SparesPage() {
                       >
                         {txn.quantity > 0 ? `+${txn.quantity}` : txn.quantity}
                       </td>
-                      <td className="px-3 py-2 text-xs text-slate-600">{txn.actor?.full_name ?? "—"}</td>
-                      <td className="px-3 py-2 text-xs text-slate-600">{txn.remarks ?? "—"}</td>
+                      <td className="px-3 py-2 text-xs text-slate-600">{txn.actor?.full_name ?? "Not set"}</td>
+                      <td className="px-3 py-2 text-xs text-slate-600">{txn.remarks ?? "Not set"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -364,7 +362,7 @@ export function SparesPage() {
 
       <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
         <PackagePlus className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
-        Purchasing can use this read-only view to see what needs reordering. Stock receipts are recorded by BME stores.
+        Purchasing can use this read-only view to see what needs reordering. Stock receipts are recorded by Biomedical Staff.
       </div>
     </div>
   );

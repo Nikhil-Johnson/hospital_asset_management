@@ -17,8 +17,7 @@ export function NotAuthorized({ role }: { role: UserRole | null }) {
             {role
               ? `The ${ROLE_LABELS[role]} role does not have access to this section.`
               : "Your account has no role assigned yet."}{" "}
-            RLS still enforces hospital scope; this page is the UI gate defined in{" "}
-            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">src/config/navigation.ts</code>.
+            Contact your Hospital Admin if you need access.
           </p>
           <Link
             to="/dashboard"
