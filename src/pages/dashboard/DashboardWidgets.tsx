@@ -15,10 +15,10 @@ import { formatCurrency } from "@/lib/format";
 function LoadingBlock({ height = 200 }: { height?: number }) {
   return (
     <div className="space-y-3">
-      <div className="animate-pulse bg-stone-200/50" style={{ height }} />
+      <div className="motion-safe:animate-pulse bg-stone-200/50 motion-reduce:animate-none" style={{ height }} />
       <div className="flex gap-6">
         {[0, 1, 2, 3].map((key) => (
-          <div key={key} className="h-3 w-16 animate-pulse bg-stone-200/50" />
+          <div key={key} className="h-3 w-16 motion-safe:animate-pulse bg-stone-200/50 motion-reduce:animate-none" />
         ))}
       </div>
     </div>
@@ -56,7 +56,7 @@ function BandHalf({ title, link, to, stats, children }: {
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 border-[#E6E5E0] text-[13px] text-[#2C2E30] not-last:mb-6 not-last:border-b not-last:pb-6 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:only:col-span-2 lg:not-last:mb-0 lg:not-last:border-r lg:not-last:border-b-0 lg:not-last:pr-8 lg:not-last:pb-0 lg:not-first:pl-8">
+    <section className="overview-card h-full text-[13px] text-[#2C2E30]">
       <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[26px]">
           {title}
@@ -298,7 +298,7 @@ function StockRow({ item, scaleMax }: { item: StockModel["items"][number]; scale
 export function SparesWidget({ data, loading }: { data: DashboardOverviewData; loading: boolean }) {
   const model = buildSpareModel(data.spares);
   return (
-    <section className="border-t border-[#E6E5E0] py-6 tabular-nums">
+    <section className="overview-card h-full tabular-nums">
       <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
         <h2 className={sectionTitle}>Spares stock health</h2>
         {!loading && <StockSummary model={model} />}
@@ -335,7 +335,7 @@ const transferHints = {
 export function TransfersWidget({ data, loading }: { data: DashboardOverviewData; loading: boolean }) {
   const { stages, pending, condemned, disposed } = buildTransferModel(data.transfers, data.decommissions);
   return (
-    <section className="border-y border-[#E6E5E0] py-6 tabular-nums">
+    <section className="overview-card h-full tabular-nums">
       <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 className={sectionTitle}>Transfers and condemnation</h2>
         <ViewLink to="/transfers">View transfers</ViewLink>

@@ -8,10 +8,12 @@ import type {
   AssetRow,
   AssetTransferRow,
   BreakdownTicketRow,
+  BuildingLocationRow,
   CalibrationRow,
   DecommissioningRow,
   DepartmentRow,
   IndentRow,
+  MasterCatalogRow,
   PmScheduleRow,
   PurchaseOrderRow,
   SpareRow,
@@ -19,9 +21,19 @@ import type {
   UtilizationLogRow,
 } from "@/types/bmamms";
 
+export type AssetLocationSummary = Pick<
+  BuildingLocationRow,
+  "building_name" | "floor" | "room_ward_name"
+>;
+
+export type AssetWithLocationRow = AssetRow & {
+  location: AssetLocationSummary | null;
+};
+
 export type DashboardOverviewData = {
   departments: DepartmentRow[];
-  assets: AssetRow[];
+  catalogs: MasterCatalogRow[];
+  assets: AssetWithLocationRow[];
   pmSchedules: PmScheduleRow[];
   calibrations: CalibrationRow[];
   tickets: BreakdownTicketRow[];
@@ -33,8 +45,11 @@ export type DashboardOverviewData = {
   utilization: UtilizationLogRow[];
 };
 
+const ASSET_SELECT = "*, location:buildings_locations(building_name, floor, room_ward_name)" as const;
+
 const EMPTY: DashboardOverviewData = {
   departments: [],
+  catalogs: [],
   assets: [],
   pmSchedules: [],
   calibrations: [],
@@ -88,7 +103,7 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
 
       // Wave 1: reference data + the asset list (also the scope key for the
       // schedules, calibrations and condemnations that carry no department).
-      const [departments, assets] = await Promise.all([
+      const [departments, catalogs, assets] = await Promise.all([
         loadRows(
           supabase
             .from("departments")
@@ -98,14 +113,26 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
             .order("dept_name", { ascending: true }),
         ),
         loadRows(
+          supabase
+            .from("master_equipment_catalog")
+            .select("*")
+            .eq("hospital_id", hospitalId)
+            .eq("is_deleted", false)
+            .order("equipment_name", { ascending: true }),
+        ),
+        loadRows<AssetWithLocationRow>(
           deptId
             ? supabase
                 .from("assets")
-                .select("*")
+                .select(ASSET_SELECT)
                 .eq("hospital_id", hospitalId)
                 .eq("is_deleted", false)
                 .eq("current_department_id", deptId)
-            : supabase.from("assets").select("*").eq("hospital_id", hospitalId).eq("is_deleted", false),
+            : supabase
+                .from("assets")
+                .select(ASSET_SELECT)
+                .eq("hospital_id", hospitalId)
+                .eq("is_deleted", false),
         ),
       ]);
 
@@ -271,6 +298,7 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
 
       setData({
         departments,
+        catalogs,
         assets,
         pmSchedules,
         calibrations,

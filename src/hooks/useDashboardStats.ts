@@ -42,10 +42,12 @@ async function runCount(query: CountQuery): Promise<number> {
   return count ?? 0;
 }
 
-function isoInDays(days: number): string {
+function localIsoInDays(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -159,7 +161,7 @@ export function useDashboardStats(appUser: UserRow | null) {
 
       const skipPm = Boolean(deptId) && assetIds.length === 0;
 
-      let pmDueQuery = pmBase().eq("status", "SCHEDULED").lte("scheduled_date", isoInDays(30));
+      let pmDueQuery = pmBase().eq("status", "SCHEDULED").lte("scheduled_date", localIsoInDays(30));
       let pmOverdueQuery = pmBase().eq("status", "OVERDUE");
       if (deptId && assetIds.length > 0) {
         pmDueQuery = pmDueQuery.in("asset_id", assetIds);

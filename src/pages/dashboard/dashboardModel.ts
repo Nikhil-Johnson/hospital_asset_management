@@ -1,6 +1,8 @@
-import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
+import type { AssetWithLocationRow, DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import {
   INDENT_LABELS,
+  OPERATIONAL_LABELS,
+  RISK_LABELS,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
   TRANSFER_LABELS,
@@ -12,8 +14,10 @@ import type {
   CalibrationRow,
   DecommissioningRow,
   IndentRow,
+  OperationalStatus,
   PmScheduleRow,
   PurchaseOrderRow,
+  RiskLevel,
   SpareRow,
   AssetTransferRow,
 } from "@/types/bmamms";
@@ -80,15 +84,11 @@ export function buildUtilizationModel(
   today = toLocalDateKey(new Date()),
 ) {
   const logged = [...new Set(data.utilization.map(row => row.log_date))].sort();
-  let dates = logged;
-  let isFallback = false;
-  if (period !== "all") {
-    const start = addDaysToDateKey(today, 1 - period);
-    const latest = logged.filter(date => date <= today).at(-1);
-    const end = latest && latest < start ? latest : today;
-    isFallback = end !== today;
-    dates = Array.from({ length: period }, (_, i) => addDaysToDateKey(end, i + 1 - period));
-  }
+  // 7-day and 14-day windows are anchored on today only. A window with no
+  // shift logs stays empty instead of reaching back to older records.
+  const dates = period === "all"
+    ? logged
+    : Array.from({ length: period }, (_, i) => addDaysToDateKey(today, i + 1 - period));
 
   const days = new Map(dates.map(date => [date, new Map<string, number>()]));
   const totals = { hours: 0, cases: 0, logs: 0 };
@@ -114,7 +114,95 @@ export function buildUtilizationModel(
     const top = values.reduce((last, value, i) => value > 0 ? i : last, -1);
     return { date, values, top, total: values.reduce((a, b) => a + b, 0) };
   });
-  return { today, daily, departments, totals, isFallback };
+  return { today, daily, departments, totals };
+}
+
+/* ── Needs attention ──────────────────────────────────────────────────────── */
+
+const ATTENTION_PRIORITY_RANK: Record<string, number> = { CRITICAL: 0, HIGH: 1, NORMAL: 3 };
+const ATTENTION_INK = {
+  critical: "#A32F2B",
+  high: "#B8610B",
+  normal: "#57534E",
+  approval: "#2C2E30",
+} as const;
+
+export type AttentionItem = {
+  id: string;
+  kind: "ticket" | "indent";
+  title: string;
+  meta: string;
+  status: string;
+  statusColor: string;
+  rank: number;
+  updatedAt: string;
+  href: string;
+};
+
+function summarize(value: string | null | undefined, fallback: string, max = 58): string {
+  const text = (value ?? "").trim();
+  if (!text) return fallback;
+  return text.length > max ? `${text.slice(0, max - 1)}...` : text;
+}
+
+export function buildAttentionModel(
+  data: DashboardOverviewData,
+  departmentNames: Map<string, string>,
+): { items: AttentionItem[]; total: number } {
+  const assetById = new Map(data.assets.map(asset => [asset.asset_id, asset]));
+  const catalogNames = new Map(data.catalogs.map(catalog => [catalog.catalog_id, catalog.equipment_name]));
+  const departmentName = (id: string | null) =>
+    id ? (departmentNames.get(id) ?? "Unassigned") : "Unassigned";
+
+  const tickets: AttentionItem[] = data.tickets
+    .filter(ticket => ticket.status !== "RESOLVED" && ticket.status !== "CLOSED")
+    .map(ticket => {
+      const asset = assetById.get(ticket.asset_id);
+      const equipment = asset?.catalog_id ? catalogNames.get(asset.catalog_id) : undefined;
+      const code = asset?.permanent_asset_code ?? ticket.ticket_no;
+      const priority = ticket.priority;
+      const statusLabel = priority === "HIGH"
+        ? `${TICKET_PRIORITY_LABELS.HIGH} priority`
+        : TICKET_PRIORITY_LABELS[priority];
+      const statusColor = priority === "CRITICAL"
+        ? ATTENTION_INK.critical
+        : priority === "HIGH"
+          ? ATTENTION_INK.high
+          : ATTENTION_INK.normal;
+      return {
+        id: ticket.ticket_id,
+        kind: "ticket" as const,
+        title: equipment ?? code ?? "Unlinked asset",
+        meta: `${departmentName(ticket.department_id)} · ${code}`,
+        status: statusLabel,
+        statusColor,
+        rank: ATTENTION_PRIORITY_RANK[priority] ?? 3,
+        updatedAt: ticket.updated_at,
+        href: `/tickets?ticket=${ticket.ticket_id}`,
+      };
+    });
+
+  const indents: AttentionItem[] = data.indents
+    .filter(indent => indent.status === "PENDING_HOD" || indent.status === "PENDING_PRINCIPAL")
+    .map(indent => {
+      const catalogName = indent.catalog_id ? catalogNames.get(indent.catalog_id) : undefined;
+      return {
+        id: indent.indent_id,
+        kind: "indent" as const,
+        title: catalogName ? `${catalogName} indent` : summarize(indent.justification, "Indent request"),
+        meta: `${departmentName(indent.department_id)} · ${indent.indent_no}`,
+        status: INDENT_LABELS[indent.status],
+        statusColor: ATTENTION_INK.approval,
+        rank: 2,
+        updatedAt: indent.updated_at,
+        href: "/procurement",
+      };
+    });
+
+  const items = [...tickets, ...indents]
+    .sort((a, b) => a.rank - b.rank || b.updatedAt.localeCompare(a.updatedAt));
+
+  return { items, total: items.length };
 }
 
 function groupBy<T>(rows: T[], key: (row: T) => string) {
@@ -161,6 +249,216 @@ export function buildAssetModel(assets: AssetRow[], names: Map<string, string>) 
     return segment;
   });
   return { items, segments };
+}
+
+/* ── Asset health ─────────────────────────────────────────────────────────── */
+
+const OPERATIONAL_STATUS_ORDER: readonly OperationalStatus[] = [
+  "ACTIVE",
+  "UNDER_MAINTENANCE",
+  "EXTERNAL_SERVICE",
+  "CONDEMNED",
+  "DISPOSED",
+];
+
+const RISK_ORDER: readonly RiskLevel[] = ["HIGH", "MEDIUM", "LOW"];
+
+type ExpiryField = "warranty_end_date" | "amc_cmc_end_date" | "insurance_expiry_date";
+
+export type AssetBreakdownRow = {
+  key: string;
+  label: string;
+  active: number;
+  total: number;
+  percent: number;
+  muted?: boolean;
+};
+
+export type AssetBreakdownSection = {
+  title: "By department" | "By location";
+  rows: AssetBreakdownRow[];
+};
+
+export type AssetExpirySummary = {
+  expired: number;
+  soon: number;
+  dated: number;
+};
+
+export type AssetHealthModel = {
+  total: number;
+  active: number;
+  inactive: number;
+  verified: number;
+  pendingVerification: number;
+  breakdown: AssetBreakdownSection | null;
+  statuses: Array<{
+    key: OperationalStatus;
+    label: string;
+    count: number;
+    tone: "neutral" | "warning" | "danger";
+  }>;
+  risks: Array<{ key: string; label: string; count: number }>;
+  warranty: AssetExpirySummary;
+  amc: AssetExpirySummary;
+  insurance: AssetExpirySummary;
+};
+
+type AssetGroup = {
+  key: string;
+  label: string;
+  total: number;
+  active: number;
+};
+
+function groupAssets(
+  assets: AssetWithLocationRow[],
+  keyOf: (asset: AssetWithLocationRow) => string,
+  labelOf: (asset: AssetWithLocationRow) => string,
+): AssetGroup[] {
+  const groups = new Map<string, AssetGroup>();
+  for (const asset of assets) {
+    const key = keyOf(asset);
+    let group = groups.get(key);
+    if (!group) {
+      group = { key, label: labelOf(asset), total: 0, active: 0 };
+      groups.set(key, group);
+    }
+    group.total += 1;
+    if (asset.operational_status === "ACTIVE") group.active += 1;
+  }
+  return [...groups.values()].sort(
+    (a, b) => b.total - a.total || a.label.localeCompare(b.label),
+  );
+}
+
+function toBreakdownRows(groups: AssetGroup[], otherLabel: string): AssetBreakdownRow[] {
+  const rows: AssetBreakdownRow[] = groups.slice(0, 6).map((group) => ({
+    key: group.key,
+    label: group.label,
+    active: group.active,
+    total: group.total,
+    percent: group.total ? Math.round((group.active * 100) / group.total) : 0,
+  }));
+  if (groups.length > 6) {
+    const rest = groups.slice(6);
+    const active = rest.reduce((sum, group) => sum + group.active, 0);
+    const total = rest.reduce((sum, group) => sum + group.total, 0);
+    rows.push({
+      key: "__other",
+      label: otherLabel,
+      active,
+      total,
+      percent: total ? Math.round((active * 100) / total) : 0,
+      muted: true,
+    });
+  }
+  return rows;
+}
+
+function countExpiries(
+  assets: AssetWithLocationRow[],
+  field: ExpiryField,
+  today: string,
+  soonLimit: string,
+): AssetExpirySummary {
+  let expired = 0;
+  let soon = 0;
+  let dated = 0;
+  for (const asset of assets) {
+    const value = asset[field];
+    if (!value) continue;
+    const dateKey = value.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    dated += 1;
+    if (dateKey < today) expired += 1;
+    else if (dateKey <= soonLimit) soon += 1;
+  }
+  return { expired, soon, dated };
+}
+
+function locationLabel(asset: AssetWithLocationRow): string {
+  if (!asset.current_location_id || !asset.location) return "Unassigned";
+  const parts = [
+    asset.location.building_name,
+    asset.location.room_ward_name ?? asset.location.floor,
+  ].filter(Boolean);
+  return parts.join(" · ") || "Unassigned";
+}
+
+export function buildAssetHealthModel(
+  assets: AssetWithLocationRow[],
+  departmentNames: Map<string, string>,
+  today = toLocalDateKey(new Date()),
+): AssetHealthModel {
+  const total = assets.length;
+  const active = assets.filter((asset) => asset.operational_status === "ACTIVE").length;
+  const verified = assets.filter((asset) => asset.is_verified).length;
+
+  const departmentGroups = groupAssets(
+    assets,
+    (asset) => asset.current_department_id ?? "__unassigned",
+    (asset) =>
+      asset.current_department_id
+        ? departmentNames.get(asset.current_department_id) ?? "Unassigned"
+        : "Unassigned",
+  );
+  const locationGroups = groupAssets(
+    assets,
+    (asset) => asset.current_location_id ?? "__unassigned",
+    locationLabel,
+  );
+
+  let breakdown: AssetBreakdownSection | null = null;
+  if (departmentGroups.length > 1) {
+    breakdown = {
+      title: "By department",
+      rows: toBreakdownRows(departmentGroups, "Other departments"),
+    };
+  } else if (departmentGroups.length === 1 && locationGroups.length > 1) {
+    breakdown = {
+      title: "By location",
+      rows: toBreakdownRows(locationGroups, "Other locations"),
+    };
+  }
+
+  const statuses = OPERATIONAL_STATUS_ORDER.map((key) => {
+    const count = assets.filter((asset) => asset.operational_status === key).length;
+    const attention =
+      count > 0 &&
+      (key === "UNDER_MAINTENANCE" || key === "EXTERNAL_SERVICE" || key === "CONDEMNED" || key === "DISPOSED");
+    const tone: "neutral" | "warning" | "danger" = !attention
+      ? "neutral"
+      : key === "UNDER_MAINTENANCE" || key === "EXTERNAL_SERVICE"
+        ? "warning"
+        : "danger";
+    return { key, label: OPERATIONAL_LABELS[key], count, tone };
+  });
+
+  const risks: Array<{ key: string; label: string; count: number }> = RISK_ORDER.map((key) => ({
+    key,
+    label: RISK_LABELS[key],
+    count: assets.filter((asset) => asset.risk_level === key).length,
+  }));
+  const unassignedRisk = assets.filter((asset) => !asset.risk_level).length;
+  if (unassignedRisk > 0) {
+    risks.push({ key: "UNASSIGNED", label: "Unassigned", count: unassignedRisk });
+  }
+
+  const soonLimit = addDaysToDateKey(today, 30);
+  return {
+    total,
+    active,
+    inactive: total - active,
+    verified,
+    pendingVerification: total - verified,
+    breakdown,
+    statuses,
+    risks,
+    warranty: countExpiries(assets, "warranty_end_date", today, soonLimit),
+    amc: countExpiries(assets, "amc_cmc_end_date", today, soonLimit),
+    insurance: countExpiries(assets, "insurance_expiry_date", today, soonLimit),
+  };
 }
 
 export function buildPmModel(data: DashboardOverviewData) {

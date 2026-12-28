@@ -144,14 +144,38 @@ function DayDetails({ model, date, metric }: { model: Model; date: string; metri
   );
 }
 
-export function UtilizationWidget({ data, loading }: { data: DashboardOverviewData; loading: boolean }) {
-  const [period, setPeriod] = useState<Period>(7);
-  const [metric, setMetric] = useState<Metric>("hours");
+export function UtilizationWidget({
+  data,
+  loading,
+  period: controlledPeriod,
+  metric: controlledMetric,
+  onPeriodChange,
+  onMetricChange,
+}: {
+  data: DashboardOverviewData;
+  loading: boolean;
+  period?: Period;
+  metric?: Metric;
+  onPeriodChange?: (period: Period) => void;
+  onMetricChange?: (metric: Metric) => void;
+}) {
+  const [localPeriod, setLocalPeriod] = useState<Period>(7);
+  const [localMetric, setLocalMetric] = useState<Metric>("hours");
+  const period = controlledPeriod ?? localPeriod;
+  const metric = controlledMetric ?? localMetric;
+  const selectPeriod = (value: Period) => {
+    setLocalPeriod(value);
+    onPeriodChange?.(value);
+  };
+  const selectMetric = (value: Metric) => {
+    setLocalMetric(value);
+    onMetricChange?.(value);
+  };
   const [highlight, setHighlight] = useState<string | null>(null);
   const today = useLocalToday();
   const [narrow, setNarrow] = useState(false);
   const model = useMemo(() => buildUtilizationModel(data, period, metric, today), [data, period, metric, today]);
-  const { daily, departments, isFallback } = model;
+  const { daily, departments } = model;
   const first = daily[0]?.date;
   const last = daily.at(-1)?.date;
   const end = last ? dateLabel(last) + " " + last.slice(0, 4) : "";
@@ -159,18 +183,15 @@ export function UtilizationWidget({ data, loading }: { data: DashboardOverviewDa
   const range = first && first !== last ? dateLabel(first) + startYear + " to " + end : end;
 
   return (
-    <section className="overview-card mb-5 h-auto">
+    <section className="overview-card h-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-xl font-semibold tracking-tight">Daily utilization</h2>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          {!loading && isFallback && (
-            <span className="text-xs text-stone-500">Showing latest logs: {range}</span>
-          )}
-          <PeriodPicker period={period} select={setPeriod} range={range} />
+          <PeriodPicker period={period} select={selectPeriod} range={range} />
         </div>
       </div>
       {loading ? <p role="status">Loading utilization...</p> : <>
-        <MetricStrip model={model} metric={metric} select={setMetric} />
+        <MetricStrip model={model} metric={metric} select={selectMetric} />
         {model.totals.logs === 0 ? (
           <div className="grid h-52 place-items-center text-sm text-stone-500">No shift logs for this period.</div>
         ) : (

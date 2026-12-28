@@ -1,170 +1,132 @@
+import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
-import { INDENT_LABELS, TICKET_STATUS_LABELS } from "@/lib/display";
-import { formatRelativeTime } from "@/lib/format";
+import { Modal } from "@/components/ui/Modal";
+import { buildAttentionModel, type AttentionItem } from "@/pages/dashboard/dashboardModel";
 
-type AttentionRow = {
-  id: string;
-  equipment: string;
-  equipmentMeta: string;
-  department: string;
-  request: "Service call" | "Indent";
-  status: string;
-  statusColor: string;
-  rank: number;
-  updatedAt: string;
-  href: string;
-};
+function AttentionRow({ item }: { item: AttentionItem }) {
+  return (
+    <Link
+      to={item.href}
+      className="group grid grid-cols-[minmax(0,1fr)_1rem] items-center gap-x-3 py-4 sm:grid-cols-[minmax(0,1fr)_11.5rem_1rem] sm:gap-x-5"
+    >
+      <span className="min-w-0">
+        <span
+          className="block truncate text-[17px] leading-snug font-semibold text-[#141517] motion-safe:transition-colors motion-safe:duration-150 group-hover:text-[#0B6B5F] sm:text-[18px]"
+          title={item.title}
+        >
+          {item.title}
+        </span>
+        <span className="mt-0.5 block truncate text-[13px] leading-snug text-[#666A6E]" title={item.meta}>
+          {item.meta}
+        </span>
+      </span>
+      <span
+        className="col-start-1 row-start-2 mt-0.5 self-center text-[14px] leading-snug font-medium sm:col-start-2 sm:row-start-1 sm:mt-0 sm:text-[15px]"
+        style={{ color: item.statusColor }}
+      >
+        {item.status}
+      </span>
+      <ChevronRight
+        aria-hidden="true"
+        className="col-start-2 row-span-2 row-start-1 size-4 shrink-0 justify-self-end self-center text-[#8A8D90] motion-safe:transition-[translate,color] motion-safe:duration-150 group-hover:translate-x-0.5 group-hover:text-[#0B6B5F] sm:col-start-3 sm:row-span-1"
+      />
+    </Link>
+  );
+}
 
-const PRIORITY_RANK: Record<string, number> = { CRITICAL: 0, HIGH: 1, NORMAL: 3 };
-
-const TICKET_STATUS_COLORS: Record<string, string> = {
-  OPEN: "#B45309",
-  ASSIGNED: "#115E59",
-  IN_PROGRESS: "#115E59",
-  EXTERNAL_SERVICE: "#78716C",
-};
-
-function summarize(value: string | null | undefined, fallback: string, max = 58): string {
-  const text = (value ?? "").trim();
-  if (!text) return fallback;
-  return text.length > max ? `${text.slice(0, max - 1)}...` : text;
+function AttentionSkeleton() {
+  return (
+    <div role="status" aria-label="Loading needs attention">
+      {[0, 1, 2].map((key) => (
+        <div key={key} className="border-b border-[#EFEEE9] py-4 last:border-b-0">
+          <div className="h-4 w-44 motion-safe:animate-pulse bg-stone-200/60 motion-reduce:animate-none" />
+          <div className="mt-2 h-3 w-56 motion-safe:animate-pulse bg-stone-200/50 motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /**
- * Live, read-only "needs attention" queue: open breakdown calls plus indents
- * waiting on HOD or Principal approval, already scoped by the dashboard hook.
+ * Live, read-only priorities queue: open breakdown calls plus indents waiting
+ * on HOD or Principal approval, already scoped by the dashboard hook. The card
+ * shows the three most important items and the full list opens in a dialog.
  */
 export function NeedsAttention({
   data,
   departmentNames,
   loading,
-  viewAllHref,
 }: {
   data: DashboardOverviewData;
   departmentNames: Map<string, string>;
   loading: boolean;
-  viewAllHref: string;
 }) {
-  const assetById = new Map(data.assets.map((asset) => [asset.asset_id, asset]));
-  const departmentName = (id: string | null) =>
-    id ? (departmentNames.get(id) ?? "Unassigned") : "Unassigned";
-
-  const ticketRows: AttentionRow[] = data.tickets
-    .filter((ticket) => ticket.status !== "RESOLVED" && ticket.status !== "CLOSED")
-    .map((ticket) => {
-      const asset = assetById.get(ticket.asset_id);
-      return {
-        id: ticket.ticket_id,
-        equipment: asset?.permanent_asset_code ?? "Unlinked asset",
-        equipmentMeta: summarize(ticket.fault_description, ticket.ticket_no),
-        department: departmentName(ticket.department_id),
-        request: "Service call" as const,
-        status: TICKET_STATUS_LABELS[ticket.status],
-        statusColor: TICKET_STATUS_COLORS[ticket.status] ?? "#78716C",
-        rank: PRIORITY_RANK[ticket.priority] ?? 3,
-        updatedAt: ticket.updated_at,
-        href: `/tickets?ticket=${ticket.ticket_id}`,
-      };
-    });
-
-  const indentRows: AttentionRow[] = data.indents
-    .filter((indent) => indent.status === "PENDING_HOD" || indent.status === "PENDING_PRINCIPAL")
-    .map((indent) => ({
-      id: indent.indent_id,
-      equipment: summarize(indent.justification, "Indent request"),
-      equipmentMeta: indent.indent_no,
-      department: departmentName(indent.department_id),
-      request: "Indent" as const,
-      status: INDENT_LABELS[indent.status],
-      statusColor: "#B45309",
-      rank: 2,
-      updatedAt: indent.updated_at,
-      href: "/procurement",
-    }));
-
-  const rows = [...ticketRows, ...indentRows]
-    .sort((a, b) => a.rank - b.rank || b.updatedAt.localeCompare(a.updatedAt))
-    .slice(0, 6);
+  const headingId = useId();
+  const [open, setOpen] = useState(false);
+  const { items, total } = useMemo(
+    () => buildAttentionModel(data, departmentNames),
+    [data, departmentNames],
+  );
+  const topRows = items.slice(0, 3);
 
   return (
-    <section aria-labelledby="needs-attention-heading">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 pb-3">
-        <h2 id="needs-attention-heading" className="font-serif text-lg font-semibold tracking-tight text-stone-900">
+    <section aria-labelledby={headingId} className="overview-card h-full lg:p-7">
+      <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2
+          id={headingId}
+          className="font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[28px]"
+        >
           Needs attention
         </h2>
-        <Link
-          to={viewAllHref}
-          className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 transition-colors hover:text-[#115E59]"
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          disabled={loading}
+          className="group inline-flex items-center gap-1.5 text-[13px] font-medium whitespace-nowrap text-[#0B6B5F] underline-offset-4 motion-safe:transition-colors motion-safe:duration-150 hover:text-[#085249] hover:underline disabled:cursor-default disabled:opacity-60"
         >
-          View all
-          <ArrowRight className="size-3.5" aria-hidden="true" />
-        </Link>
-      </div>
+          View all{loading ? "" : ` ${total}`}
+          <ArrowUpRight
+            aria-hidden="true"
+            className="size-3.5 motion-safe:transition-transform motion-safe:duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+          />
+        </button>
+      </header>
 
       {loading ? (
-        <div className="space-y-2 border-t border-stone-200 py-4">
-          {[0, 1, 2, 3].map((key) => (
-            <div key={key} className="h-9 animate-pulse bg-stone-200/50" />
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="border-t border-stone-200 py-6 text-sm text-stone-500">
+        <AttentionSkeleton />
+      ) : topRows.length === 0 ? (
+        <p className="py-6 text-sm text-[#666A6E]">
           Nothing needs attention in your scope right now.
         </p>
       ) : (
-        <div className="overflow-x-auto border-t border-stone-200">
-          <table className="w-full min-w-[46rem] border-collapse text-left">
-            <thead>
-              <tr className="text-[10px] font-semibold uppercase tracking-[0.08em] text-stone-500">
-                <th scope="col" className="py-2.5 pr-4 font-semibold">Equipment</th>
-                <th scope="col" className="py-2.5 pr-4 font-semibold">Department</th>
-                <th scope="col" className="py-2.5 pr-4 font-semibold">Request</th>
-                <th scope="col" className="py-2.5 pr-4 font-semibold">Status</th>
-                <th scope="col" className="py-2.5 pr-4 font-semibold">Updated</th>
-                <th scope="col" className="py-2.5 text-right font-semibold">
-                  <span className="sr-only">Open</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={`${row.request}-${row.id}`} className="border-t border-stone-200/70 align-top">
-                  <td className="py-3 pr-4">
-                    <p className="text-sm font-medium text-stone-900">{row.equipment}</p>
-                    <p className="mt-0.5 max-w-[22rem] truncate text-xs text-stone-500" title={row.equipmentMeta}>
-                      {row.equipmentMeta}
-                    </p>
-                  </td>
-                  <td className="py-3 pr-4 text-sm text-stone-700">{row.department}</td>
-                  <td className="py-3 pr-4 text-sm text-stone-700">{row.request}</td>
-                  <td className="py-3 pr-4">
-                    <span className="inline-flex items-baseline gap-1.5 text-sm text-stone-700">
-                      <span
-                        className="size-1.5 shrink-0 translate-y-[-1px] rounded-full"
-                        style={{ backgroundColor: row.statusColor }}
-                        aria-hidden="true"
-                      />
-                      {row.status}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4 text-xs text-stone-500">{formatRelativeTime(row.updatedAt)}</td>
-                  <td className="py-3 text-right">
-                    <Link
-                      to={row.href}
-                      aria-label={`Open ${row.request.toLowerCase()} ${row.equipment}`}
-                      className="inline-flex items-center justify-center rounded p-1 text-stone-400 transition-colors hover:text-[#115E59]"
-                    >
-                      <ArrowRight className="size-4" aria-hidden="true" />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="divide-y divide-[#EAE9E4]">
+          {topRows.map((item) => (
+            <AttentionRow key={`${item.kind}-${item.id}`} item={item} />
+          ))}
         </div>
       )}
+
+      <Modal
+        open={open}
+        onClose={() => setOpen(false)}
+        title="Needs attention"
+        description={`${total} ${total === 1 ? "item" : "items"} in your scope`}
+        size="lg"
+      >
+        {items.length === 0 ? (
+          <p className="py-4 text-sm text-slate-500">
+            Nothing needs attention in your scope right now.
+          </p>
+        ) : (
+          <div className="divide-y divide-[#EAE9E4]">
+            {items.map((item) => (
+              <AttentionRow key={`${item.kind}-${item.id}`} item={item} />
+            ))}
+          </div>
+        )}
+      </Modal>
     </section>
   );
 }

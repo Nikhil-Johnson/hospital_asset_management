@@ -2,7 +2,14 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Gauge } from "lucide-react";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
-import { buildAssetModel, buildCalibrationModel, buildPmModel } from "./dashboardModel";
+import {
+  buildAssetHealthModel,
+  buildAssetModel,
+  buildCalibrationModel,
+  buildPmModel,
+  type AssetExpirySummary,
+  type AssetHealthModel,
+} from "./dashboardModel";
 
 type Props = { data: DashboardOverviewData; loading: boolean };
 type Breakdown = {
@@ -15,7 +22,7 @@ function percent(count: number, total: number) {
   return total ? Math.round(count * 100 / total) : 0;
 }
 
-function useBreakdown(items: Breakdown[], total: number) {
+function useBreakdown(items: Breakdown[], total: number, preferRoom = false) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
   const timer = useRef<number>(undefined);
@@ -31,7 +38,13 @@ function useBreakdown(items: Breakdown[], total: number) {
   function show(i: number) {
     cancel();
     const rect = group.current?.getBoundingClientRect();
-    if (rect) setAbove(rect.top > Math.min(340, window.innerHeight - rect.bottom + 56));
+    if (rect) {
+      setAbove(
+        preferRoom
+          ? rect.top > window.innerHeight - rect.bottom
+          : rect.top > Math.min(340, window.innerHeight - rect.bottom + 56),
+      );
+    }
     setIndex(i);
   }
 
@@ -98,12 +111,32 @@ function Heading({ title, to, link }: { title: string; to: string; link: string 
   );
 }
 
-export function AssetsWidget({ data, departmentNames, loading }: Props & { departmentNames: Map<string, string> }) {
+const microLabel = "text-[11px] leading-tight font-semibold tracking-[0.08em] text-[#666A6E] uppercase";
+
+function statusCountClass(tone: "neutral" | "warning" | "danger", count: number) {
+  if (count === 0) return "text-[#8A8D90]";
+  if (tone === "warning") return "text-[#B45309]";
+  if (tone === "danger") return "text-[#B91C1C]";
+  return "text-[#141517]";
+}
+
+function expiryHint(summary: AssetExpirySummary): { text: string; muted: boolean } {
+  if (summary.dated === 0) return { text: "No dates recorded", muted: true };
+  if (summary.expired === 0 && summary.soon === 0) {
+    return { text: "None in next 30 days", muted: true };
+  }
+  return {
+    text: `${summary.expired} expired · ${summary.soon} in 30 days`,
+    muted: false,
+  };
+}
+
+function AssetRegistryCard({ data, departmentNames, loading }: Props & { departmentNames: Map<string, string> }) {
   const { items, segments } = useMemo(() => buildAssetModel(data.assets, departmentNames), [data.assets, departmentNames]);
-  const { group, index, trigger, popup } = useBreakdown(items, data.assets.length);
+  const { group, index, trigger, popup } = useBreakdown(items, data.assets.length, true);
 
   return (
-    <section className="overview-card">
+    <section aria-label="Asset registry" className="overview-card h-full lg:col-span-5">
       <Heading title="Asset registry" to="/assets" link="View assets" />
       {loading ? <p role="status">Loading assets...</p> : (
         <div ref={group} className="relative mt-5 flex flex-1 flex-col items-center justify-center gap-5 @min-[390px]:flex-row @min-[480px]:gap-10">
@@ -141,8 +174,9 @@ export function AssetsWidget({ data, departmentNames, loading }: Props & { depar
               <div key={item.label} className={i === 2 ? "mt-1.5 border-t border-stone-200/80 pt-1.5" : ""}>
                 <button type="button" {...trigger(i)}
                   className={`flex w-full items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${index === i ? "bg-stone-50 text-[#115E59]" : "text-stone-600"}`}>
-                  {item.color && <span className="size-2.5 rounded-[3px]" style={{ background: item.color }} />}
-                  {item.label}<strong className="ml-auto font-semibold text-stone-900">{item.count}</strong>
+                  {item.color && <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: item.color }} />}
+                  <span className="whitespace-nowrap">{item.label}</span>
+                  <strong className="ml-auto font-semibold text-stone-900">{item.count}</strong>
                 </button>
               </div>
             ))}
@@ -151,6 +185,183 @@ export function AssetsWidget({ data, departmentNames, loading }: Props & { depar
         </div>
       )}
     </section>
+  );
+}
+
+function AssetBreakdownCard({ model, loading }: { model: AssetHealthModel; loading: boolean }) {
+  return (
+    <section aria-label="Asset breakdown" className="overview-card h-full lg:col-span-7">
+      <h2 className="font-serif text-xl font-semibold tracking-tight">Asset breakdown</h2>
+      {loading ? <p role="status">Loading assets...</p> : (
+        <div className="mt-2 flex flex-1 flex-col">
+          {model.breakdown ? (
+            <div className="pb-3">
+              <h3 className={microLabel}>{model.breakdown.title}</h3>
+              <ul className="mt-2 divide-y divide-stone-200/80">
+                {model.breakdown.rows.map((row) => (
+                  <li key={row.key} className="py-1.5 first:pt-0 last:pb-0">
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(150px,1.15fr)_minmax(96px,1.35fr)_auto]">
+                      <span
+                        className={`min-w-0 truncate text-[13px] ${row.muted ? "text-[#666A6E]" : "text-[#2C2E30]"}`}
+                        title={row.label}
+                      >
+                        {row.label}
+                      </span>
+                      <span className="text-right text-[13px] whitespace-nowrap text-[#666A6E] tabular-nums sm:order-3">
+                        {row.active} of {row.total} active
+                      </span>
+                      <div
+                        aria-hidden="true"
+                        className="col-span-2 h-1.5 w-full overflow-hidden rounded-full bg-stone-200/70 sm:order-2 sm:col-span-1"
+                      >
+                        <div
+                          className="h-full rounded-full bg-[#0F6258]"
+                          style={{ width: `${row.percent}%` }}
+                        />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+          <div className={model.breakdown ? "border-t border-stone-200/80 pt-3" : "flex flex-1 flex-col justify-center py-2"}>
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-0">
+              <div className="sm:pr-6">
+                <h3 className={microLabel}>Operational status</h3>
+                <dl className="mt-1.5 divide-y divide-stone-200/80">
+                  {model.statuses.map((row) => (
+                    <div key={row.key} className="flex items-baseline justify-between gap-4 py-1 first:pt-0 last:pb-0">
+                      <dt className="text-[13px] text-[#2C2E30]">{row.label}</dt>
+                      <dd className={`text-[13px] font-medium tabular-nums ${statusCountClass(row.tone, row.count)}`}>
+                        {row.count}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <div className="border-t border-stone-200/80 pt-3 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+                <h3 className={microLabel}>Risk tier</h3>
+                <dl className="mt-1.5 divide-y divide-stone-200/80">
+                  {model.risks.map((row) => (
+                    <div key={row.key} className="flex items-baseline justify-between gap-4 py-1 first:pt-0 last:pb-0">
+                      <dt className="text-[13px] text-[#2C2E30]">{row.label}</dt>
+                      <dd className={`text-[13px] font-medium tabular-nums ${row.count > 0 ? "text-[#141517]" : "text-[#8A8D90]"}`}>
+                        {row.count}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AssetReadinessStrip({ model, loading }: { model: AssetHealthModel; loading: boolean }) {
+  if (loading) {
+    return (
+      <section
+        aria-label="Asset verification and contract dates"
+        className="overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)]"
+      >
+        <p role="status" className="px-5 py-4 text-sm text-stone-600">Loading asset readiness...</p>
+      </section>
+    );
+  }
+
+  const warranty = expiryHint(model.warranty);
+  const amc = expiryHint(model.amc);
+  const insurance = expiryHint(model.insurance);
+  const metrics: Array<{
+    key: string;
+    label: string;
+    value: number;
+    hint: string;
+    mutedHint: boolean;
+    to?: string;
+  }> = [
+    {
+      key: "verification",
+      label: "Pending verification",
+      value: model.pendingVerification,
+      hint: model.total ? `${model.verified} of ${model.total} verified` : "No assets in scope",
+      mutedHint: model.pendingVerification === 0 || model.total === 0,
+      to: "/assets",
+    },
+    {
+      key: "warranty",
+      label: "Warranty expiring",
+      value: model.warranty.expired + model.warranty.soon,
+      hint: warranty.text,
+      mutedHint: warranty.muted,
+    },
+    {
+      key: "amc",
+      label: "AMC / CMC expiring",
+      value: model.amc.expired + model.amc.soon,
+      hint: amc.text,
+      mutedHint: amc.muted,
+    },
+    {
+      key: "insurance",
+      label: "Insurance expiring",
+      value: model.insurance.expired + model.insurance.soon,
+      hint: insurance.text,
+      mutedHint: insurance.muted,
+    },
+  ];
+
+  return (
+    <section
+      aria-label="Asset verification and contract dates"
+      className="overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04)] tabular-nums"
+    >
+      <div className="grid grid-cols-1 divide-y divide-stone-200/80 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        {metrics.map((metric) => (
+          <div key={metric.key} className="min-w-0 px-5 py-2.5">
+            {metric.to ? (
+              <Link
+                to={metric.to}
+                className="block text-[10px] leading-tight font-semibold tracking-[0.08em] text-[#0B6B5F] uppercase underline-offset-4 hover:text-[#085249] hover:underline"
+              >
+                {metric.label}
+              </Link>
+            ) : (
+              <span className="block text-[10px] leading-tight font-semibold tracking-[0.08em] text-[#666A6E] uppercase">
+                {metric.label}
+              </span>
+            )}
+            <span className="mt-1 block text-[22px] leading-none font-bold tracking-[-0.02em] text-[#141517] tabular-nums">
+              {metric.value}
+            </span>
+            <span className={`mt-1 block text-[11px] leading-snug ${metric.mutedHint ? "text-[#8A8D90]" : "text-[#666A6E]"}`}>
+              {metric.hint}
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function AssetsWidget({ data, departmentNames, loading }: Props & { departmentNames: Map<string, string> }) {
+  const model = useMemo(
+    () => buildAssetHealthModel(data.assets, departmentNames),
+    [data.assets, departmentNames],
+  );
+
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+        <AssetRegistryCard data={data} departmentNames={departmentNames} loading={loading} />
+        <AssetBreakdownCard model={model} loading={loading} />
+      </div>
+      <AssetReadinessStrip model={model} loading={loading} />
+    </div>
   );
 }
 

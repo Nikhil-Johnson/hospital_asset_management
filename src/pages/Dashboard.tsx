@@ -1,12 +1,13 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import { Plus, RefreshCw } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
 import { useDashboardOverview } from "@/hooks/useDashboardOverview";
 import { Banner } from "@/components/ui/Feedback";
 import { CREATE_SERVICE_CALL_ROLES, type NavKey } from "@/config/navigation";
 import { firstName, greeting, todayEditorial } from "@/lib/format";
-import { NeedsAttention } from "@/pages/dashboard/NeedsAttention";
+import { PrioritiesTab } from "@/pages/dashboard/PrioritiesTab";
 import {
   AssetsWidget,
   MaintenanceWidget,
@@ -16,125 +17,152 @@ import {
   TransfersWidget,
   UtilizationWidget,
 } from "@/pages/dashboard/DashboardWidgets";
-import { StatCard } from "@/components/ui/StatCard";
+import { DashboardKpiStrip, type DashboardKpiMetric } from "@/pages/dashboard/DashboardKpiStrip";
+import { DashboardTabs, type DashboardTab, type DashboardTabKey } from "@/pages/dashboard/DashboardTabs";
+import type { Metric, Period } from "@/pages/dashboard/dashboardModel";
+
+const DASHBOARD_TABS: ReadonlyArray<DashboardTab> = [
+  { key: "priorities", label: "Priorities" },
+  { key: "asset-health", label: "Asset health" },
+  { key: "utilization", label: "Utilization" },
+  { key: "service-pm", label: "Service & PM" },
+  { key: "procurement", label: "Procurement" },
+  { key: "stock-transfers", label: "Stock & transfers" },
+];
 
 export function Dashboard() {
-  const { appUser, role, hospitalName, canAccess } = useAuth();
+  const { appUser, role, hospitalId, hospitalName, canAccess } = useAuth();
   const { stats, loading, error, refresh } = useDashboardStats(appUser);
-  const overview = useDashboardOverview(appUser?.hospital_id ?? null, appUser);
+  const overview = useDashboardOverview(hospitalId, appUser);
 
-  const departmentNames = new Map(
-    overview.data.departments.map((department) => [department.department_id, department.dept_name]),
+  const [selectedTab, setSelectedTab] = useState<DashboardTabKey>("priorities");
+  const [utilizationPeriod, setUtilizationPeriod] = useState<Period>(7);
+  const [utilizationMetric, setUtilizationMetric] = useState<Metric>("hours");
+
+  const departmentNames = useMemo(
+    () => new Map(overview.data.departments.map((department) => [department.department_id, department.dept_name])),
+    [overview.data.departments],
   );
+
   const liveError = error ?? overview.error;
   const busy = loading || overview.loading;
   const showProcurementValue = role === "ACCOUNTS_ADMIN" || role === "SUPER_ADMIN";
   const canCreateCall = role ? CREATE_SERVICE_CALL_ROLES.includes(role) : false;
   const canOpen = (key: NavKey) => canAccess(key);
+
+  const showAssets = canOpen("assets");
   const showPm = canOpen("pm");
   const showTickets = canOpen("tickets");
+  const showCalibration = canOpen("calibration");
   const showProcurement = canOpen("procurement");
+  const showSpares = canOpen("spares");
+  const showTransfers = canOpen("transfers");
+  const showUtilization = canOpen("utilization");
+  const showAttention = showTickets || showProcurement;
+  const showMaintenance = showPm;
+
+  const visibility: Record<DashboardTabKey, boolean> = {
+    priorities: showAttention || showMaintenance,
+    "asset-health": showAssets,
+    utilization: showUtilization,
+    "service-pm": showPm || showTickets,
+    procurement: showProcurement,
+    "stock-transfers": showSpares || showTransfers,
+  };
+  const visibleTabs = DASHBOARD_TABS.filter((tab) => visibility[tab.key]);
+  const activeTab: DashboardTabKey = visibleTabs.some((tab) => tab.key === selectedTab)
+    ? selectedTab
+    : (visibleTabs[0]?.key ?? "priorities");
 
   const refreshAll = () => {
     void refresh();
     void overview.refresh();
   };
 
-  const metrics = [
+  const metrics: Array<DashboardKpiMetric & { visible: boolean }> = [
     {
       key: "assets",
-      tone: "success" as const,
       label: "Active assets",
       value: stats.assetsActive,
-      caption: `of ${stats.assetsTotal} total`,
-      visible: true,
+      hint: `of ${stats.assetsTotal} total`,
+      visible: showAssets,
+      onClick: () => setSelectedTab("asset-health"),
     },
     {
       key: "tickets",
-      tone: stats.criticalTickets > 0 ? "critical" as const : undefined,
-      label: "Open service calls",
+      label: "Open calls",
       value: stats.openTickets,
-      caption: stats.criticalTickets > 0 ? `${stats.criticalTickets} critical` : "None critical",
-      visible: canOpen("tickets"),
+      hint: stats.criticalTickets > 0 ? `${stats.criticalTickets} critical` : "None critical",
+      hintTone: stats.criticalTickets > 0 ? "danger" : "muted",
+      visible: showTickets,
+      onClick: () => setSelectedTab("service-pm"),
     },
     {
       key: "procurement",
-      tone: "warning" as const,
       label: "Pending indents",
       value: stats.pendingIndents,
-      caption: "Pending HOD and Principal approval",
-      visible: canOpen("procurement"),
+      hint: "HOD and Principal approval",
+      visible: showProcurement,
+      onClick: () => setSelectedTab("procurement"),
     },
     {
       key: "pm",
-      tone: "warning" as const,
       label: "Maintenance due",
       value: stats.pmDue30,
-      caption: "Next 30 days",
-      visible: canOpen("pm"),
+      hint: "Next 30 days",
+      visible: showPm,
+      onClick: () => setSelectedTab("service-pm"),
     },
     {
       key: "spares",
-      tone: "warning" as const,
       label: "Low-stock spares",
       value: stats.lowStockSpares,
-      caption: "Items at or below reorder level",
-      visible: canOpen("spares"),
+      hint: "At or below reorder level",
+      visible: showSpares,
+      onClick: () => setSelectedTab("stock-transfers"),
     },
-  ].filter((metric) => metric.visible);
+  ];
+  const visibleMetrics = metrics.filter((metric) => metric.visible);
 
   const name = firstName(appUser?.full_name);
-  const viewAllHref = canOpen("tickets") ? "/tickets" : "/procurement";
 
   return (
-    <div className="space-y-6">
-      <header className="border-b border-stone-200 pb-5">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#115E59]">
-              {hospitalName} / Biomedical Wing
-            </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
-              {greeting()}
-              {name ? `, ${name}` : ""}.
-            </h1>
-            <p className="mt-1.5 text-sm text-stone-600">{todayEditorial()}</p>
-          </div>
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[11px] font-semibold tracking-[0.08em] text-[#115E59] uppercase">
+            {hospitalName} / Biomedical Wing
+          </p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+            {greeting()}
+            {name ? `, ${name}` : ""}.
+          </h1>
+          <p className="mt-1.5 text-sm text-stone-600">{todayEditorial()}</p>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={refreshAll}
-              disabled={busy}
-              aria-label="Refresh dashboard"
-              className="grid size-9 place-items-center rounded-md border border-stone-200 text-stone-600 transition-colors hover:border-stone-300 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={refreshAll}
+            disabled={busy}
+            aria-label="Refresh dashboard"
+            className="grid size-10 place-items-center rounded-lg border border-stone-200 text-stone-600 motion-safe:transition-colors hover:border-stone-300 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
+          </button>
+          {canCreateCall ? (
+            <Link
+              to="/tickets?new=1"
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[#115E59] px-4 text-sm font-medium text-white motion-safe:transition-colors hover:bg-[#0F4C48]"
             >
-              <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
-            </button>
-            {canCreateCall ? (
-              <Link
-                to="/tickets?new=1"
-                className="inline-flex items-center rounded-md bg-[#115E59] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#0F4C48]"
-              >
-                + New service call
-              </Link>
-            ) : null}
-          </div>
+              <Plus className="size-4" aria-hidden="true" />
+              New service call
+            </Link>
+          ) : null}
         </div>
       </header>
 
-      <section aria-label="Key metrics" className="kpi-strip">
-        {metrics.map((metric) => (
-          <StatCard
-            key={metric.key}
-            label={metric.label}
-            value={metric.value}
-            hint={metric.caption}
-            tone={metric.tone}
-            loading={loading}
-          />
-        ))}
-      </section>
+      <DashboardKpiStrip metrics={visibleMetrics} loading={loading} />
 
       {liveError ? (
         <Banner tone="danger" title="Live data could not be loaded">
@@ -142,51 +170,75 @@ export function Dashboard() {
         </Banner>
       ) : null}
 
-      <NeedsAttention
-        data={overview.data}
-        departmentNames={departmentNames}
-        loading={overview.loading}
-        viewAllHref={viewAllHref}
-      />
+      <div className="min-w-0">
+        <DashboardTabs tabs={visibleTabs} active={activeTab} onChange={setSelectedTab} />
 
-      <div>
-        {canOpen("utilization") ? (
-          <UtilizationWidget data={overview.data} loading={overview.loading} />
-        ) : null}
-
-        <div className="mb-6 grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <div className={`min-w-0 ${showPm ? "" : "lg:col-span-2"}`}>
-            <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
-          </div>
-          {showPm ? (
-            <div className="min-w-0">
-              <MaintenanceWidget
-                data={overview.data}
-                showCalibration={canOpen("calibration")}
-                loading={overview.loading}
-              />
-            </div>
+        <div
+          key={activeTab}
+          id="dashboard-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`dashboard-tab-${activeTab}`}
+          className="dashboard-panel-enter min-w-0 pt-5"
+        >
+          {activeTab === "priorities" ? (
+            <PrioritiesTab
+              data={overview.data}
+              departmentNames={departmentNames}
+              loading={overview.loading}
+              showAttention={showAttention}
+              showMaintenance={showMaintenance}
+            />
           ) : null}
-        </div>
 
-        {showTickets || showProcurement ? (
-          <div className="overview-card h-auto overflow-hidden p-6 lg:p-7">
-            <div className="grid grid-cols-1 lg:grid-cols-2">
-              {showProcurement ? (
-                <ProcurementWidget
+          {activeTab === "asset-health" && showAssets ? (
+            <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
+          ) : null}
+
+          {activeTab === "utilization" && showUtilization ? (
+            <UtilizationWidget
+              data={overview.data}
+              loading={overview.loading}
+              period={utilizationPeriod}
+              metric={utilizationMetric}
+              onPeriodChange={setUtilizationPeriod}
+              onMetricChange={setUtilizationMetric}
+            />
+          ) : null}
+
+          {activeTab === "service-pm" ? (
+            <div
+              className={
+                showPm && showTickets
+                  ? "grid grid-cols-1 gap-5 xl:grid-cols-2"
+                  : "grid grid-cols-1 gap-5"
+              }
+            >
+              {showPm ? (
+                <MaintenanceWidget
                   data={overview.data}
-                  showValue={showProcurementValue}
+                  showCalibration={showCalibration}
                   loading={overview.loading}
                 />
               ) : null}
               {showTickets ? <TicketsWidget data={overview.data} loading={overview.loading} /> : null}
             </div>
-          </div>
-        ) : null}
+          ) : null}
 
-        {canOpen("spares") ? <SparesWidget data={overview.data} loading={overview.loading} /> : null}
+          {activeTab === "procurement" && showProcurement ? (
+            <ProcurementWidget
+              data={overview.data}
+              showValue={showProcurementValue}
+              loading={overview.loading}
+            />
+          ) : null}
 
-        {canOpen("transfers") ? <TransfersWidget data={overview.data} loading={overview.loading} /> : null}
+          {activeTab === "stock-transfers" ? (
+            <div className="grid grid-cols-1 gap-5">
+              {showSpares ? <SparesWidget data={overview.data} loading={overview.loading} /> : null}
+              {showTransfers ? <TransfersWidget data={overview.data} loading={overview.loading} /> : null}
+            </div>
+          ) : null}
+        </div>
       </div>
     </div>
   );
