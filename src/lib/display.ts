@@ -22,22 +22,22 @@ import type {
 import { humanizeEnum } from "@/lib/format";
 
 export const RISK_TONES: Record<RiskLevel, BadgeTone> = {
-  HIGH: "danger",
+  HIGH: "warning",
   MEDIUM: "warning",
-  LOW: "success",
+  LOW: "neutral",
 };
 
 export const STATUS_TONES: Record<OperationalStatus, BadgeTone> = {
   ACTIVE: "success",
   UNDER_MAINTENANCE: "warning",
-  EXTERNAL_SERVICE: "info",
+  EXTERNAL_SERVICE: "warning",
   CONDEMNED: "danger",
   DISPOSED: "neutral",
 };
 
 export const INDENT_TONES: Record<IndentStatus, BadgeTone> = {
   PENDING_HOD: "warning",
-  PENDING_PRINCIPAL: "info",
+  PENDING_PRINCIPAL: "success",
   APPROVED_FOR_PURCHASE: "success",
   REJECTED: "danger",
   PO_UPLOADED: "clinical",
@@ -60,7 +60,7 @@ export const TICKET_STATUS_TONES: Record<TicketStatus, BadgeTone> = {
   OPEN: "warning",
   ASSIGNED: "info",
   IN_PROGRESS: "clinical",
-  EXTERNAL_SERVICE: "info",
+  EXTERNAL_SERVICE: "warning",
   RESOLVED: "success",
   CLOSED: "neutral",
 };
@@ -131,8 +131,8 @@ export const OPERATIONAL_LABELS: Record<OperationalStatus, string> = {
 };
 
 export const INDENT_LABELS: Record<IndentStatus, string> = {
-  PENDING_HOD: "Pending HOD Approval",
-  PENDING_PRINCIPAL: "Pending Principal Approval",
+  PENDING_HOD: "Pending HOD Review",
+  PENDING_PRINCIPAL: "Forwarded by HOD",
   APPROVED_FOR_PURCHASE: "Approved for Purchase",
   REJECTED: "Rejected",
   PO_UPLOADED: "PO Uploaded",
@@ -213,7 +213,7 @@ export const CALIBRATION_LABELS: Record<CalibrationStatus, string> = {
 
 export const TRANSFER_TONES: Record<TransferStatus, BadgeTone> = {
   PENDING_HANDOVER: "warning",
-  PENDING_RECEIPT: "info",
+  PENDING_RECEIPT: "warning",
   COMPLETED: "success",
   CANCELLED: "neutral",
 };
@@ -278,6 +278,11 @@ const displayLabels: Record<string, string> = {
   breakdown_tickets: "Breakdown service calls",
   current_department_id: "current department",
   current_location_id: "current location",
+  operational_status: "operational status",
+  current_stock: "current stock",
+  purchase_cost: "purchase cost",
+  hod_approved_by: "forwarded by HOD",
+  hod_approved_at: "HOD forwarding time",
   auth_user_id: "linked login account",
 };
 
@@ -287,7 +292,11 @@ export function labelOrHumanize(value: string | null | undefined): string {
 
 /** Translate database tokens in system messages without changing the stored text. */
 export function displayMessage(message: string): string {
-  return message.replace(/\b[A-Z][A-Z_]+\b|\b[a-z]+(?:_[a-z]+)+\b/g, token =>
+  return message.replace(/[\u2013\u2014]/g, ",").replace(/\b[A-Z][A-Z_]+\b|\b[a-z]+(?:_[a-z]+)+\b/g, token =>
     Object.hasOwn(displayLabels, token) ? displayLabels[token]! : token.replaceAll("_", " "),
   );
+}
+
+export function formatCount(n: number, singular: string, plural = singular + "s") {
+  return n.toLocaleString("en-IN") + " " + (n === 1 ? singular : plural);
 }

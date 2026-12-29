@@ -1,7 +1,8 @@
+import { usePieHover } from "@/components/ui/ChartTooltip";
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight } from "lucide-react";
-import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { Cell, Pie, PieChart, ResponsiveContainer } from "recharts";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import { buildPmModel } from "@/pages/dashboard/dashboardModel";
 
@@ -17,6 +18,7 @@ export function MaintenanceCard({
   const slices = items
     .filter((item) => item.count > 0)
     .map((item) => ({ label: item.label, value: item.count, color: item.color }));
+  const hover = usePieHover(slices, "visit");
   const chartData = slices.length > 0
     ? slices
     : [{ label: "No maintenance visits", value: 1, color: "#ECECE8" }];
@@ -62,7 +64,7 @@ export function MaintenanceCard({
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie
+                <Pie {...hover.events}
                   data={chartData}
                   dataKey="value"
                   nameKey="label"
@@ -76,29 +78,18 @@ export function MaintenanceCard({
                   strokeWidth={2}
                   isAnimationActive={false}
                 >
-                  {chartData.map((entry) => (
-                    <Cell key={entry.label} fill={entry.color} />
+                  {chartData.map((entry, i) => (
+                    <Cell style={hover.style(i)} key={entry.label} fill={entry.color} />
                   ))}
                 </Pie>
-                {slices.length > 0 ? (
-                  <Tooltip
-                    allowEscapeViewBox={{ x: true, y: true }}
-                    isAnimationActive={false}
-                    contentStyle={{
-                      fontSize: 12,
-                      border: "1px solid #E6E5E0",
-                      borderRadius: 8,
-                      padding: "4px 8px",
-                    }}
-                  />
-                ) : null}
               </PieChart>
             </ResponsiveContainer>
+            {hover.tooltip}
             <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
               <strong className="text-[36px] leading-none font-semibold tracking-[-0.02em] text-[#141517] tabular-nums">
                 {total}
               </strong>
-              <span className="mt-1.5 text-[13px] text-[#666A6E]">visits</span>
+              <span className="mt-1.5 text-[13px] text-[#666A6E]">{total === 1 ? "visit" : "visits"}</span>
             </div>
           </div>
 

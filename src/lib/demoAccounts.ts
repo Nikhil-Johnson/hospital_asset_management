@@ -63,7 +63,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     roleLabel: ROLE_LABELS.DEPT_HOD,
     deptCode: "CAR",
     deptName: "Cardiology",
-    summary: "Department-scoped dashboard and approvals",
+    summary: "Department dashboard and indent review",
   },
   {
     email: "car.user@gmch.example.org",
@@ -81,7 +81,7 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
     roleLabel: ROLE_LABELS.TECHNICIAN,
     deptCode: "BME",
     deptName: "Biomedical Engineering",
-    summary: "Assigned worklist, PM and calibration",
+    summary: "Hospital-wide service calls, maintenance and utilization",
   },
   {
     email: "purchase.officer@gmch.example.org",

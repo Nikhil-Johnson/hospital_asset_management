@@ -1,10 +1,13 @@
+import { validateText } from "@/lib/validation";
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { formatCount } from "@/lib/display";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits, numericError } from "@/lib/numbers";
 import { useState } from "react";
 import {
-  ArrowLeftRight,
   CheckCircle2,
-  ClipboardList,
   MessageSquare,
-  PackageSearch,
   RotateCcw,
   UserCheck,
   Wrench,
@@ -20,6 +23,7 @@ import {
   ROLE_LABELS,
   GATE_PASS_STATUS_TONES,
   OPERATIONAL_LABELS,
+  STATUS_TONES,
   TICKET_PRIORITY_LABELS,
   TICKET_PRIORITY_TONES,
   TICKET_STATUS_LABELS,
@@ -155,15 +159,15 @@ export function TicketDetailModal({
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Badge tone={TICKET_STATUS_TONES[ticket.status]}>{TICKET_STATUS_LABELS[ticket.status]}</Badge>
-          <Badge tone={TICKET_PRIORITY_TONES[ticket.priority]}>
+          <Badge status tone={TICKET_STATUS_TONES[ticket.status]}>{TICKET_STATUS_LABELS[ticket.status]}</Badge>
+          <Badge status tone={TICKET_PRIORITY_TONES[ticket.priority]}>
             {TICKET_PRIORITY_LABELS[ticket.priority]} priority
           </Badge>
           {ticket.asset ? (
-            <Badge tone="neutral">{OPERATIONAL_LABELS[ticket.asset.operational_status]}</Badge>
+            <Badge status tone={STATUS_TONES[ticket.asset.operational_status]}>{OPERATIONAL_LABELS[ticket.asset.operational_status]}</Badge>
           ) : null}
           {openPasses.length > 0 ? (
-            <Badge tone="warning">{openPasses.length} open gate pass</Badge>
+            <Badge tone="warning">{formatCount(openPasses.length, "open gate pass", "open gate passes")}</Badge>
           ) : null}
           <span className="ml-auto text-[11px] text-slate-500">Reported {formatDateTime(ticket.reported_at)}</span>
         </div>
@@ -176,19 +180,14 @@ export function TicketDetailModal({
             {
               key: "overview",
               label: "Overview",
-              icon: <ClipboardList className="size-4" aria-hidden="true" />,
             },
             {
               key: "spares",
               label: "Spares",
-              icon: <PackageSearch className="size-4" aria-hidden="true" />,
-              badge: <Badge tone="neutral">{ticketSpares.length}</Badge>,
             },
             {
               key: "gate",
               label: "Gate passes",
-              icon: <ArrowLeftRight className="size-4" aria-hidden="true" />,
-              badge: <Badge tone="neutral">{ticketGatePasses.length}</Badge>,
             },
           ]}
         />
@@ -304,9 +303,9 @@ export function TicketDetailModal({
                   <MessageSquare className="size-3.5" aria-hidden="true" />
                   Append vendor / service note
                 </p>
-                <textarea
+                <TextField rule="note" multiline
                   value={note}
-                  onChange={(event) => setNote(event.target.value)}
+                  onValueChange={(draft) => setNote(draft)}
                   className={`${textareaClass} mt-2 min-h-[64px]`}
                   placeholder="Call logged with vendor, engineer ETA, parts ordered…"
                 />
@@ -315,7 +314,7 @@ export function TicketDetailModal({
                     size="sm"
                     variant="secondary"
                     loading={busy === "note"}
-                    disabled={note.trim().length < 2}
+                    disabled={Boolean(validateText(note, "note", true))}
                     onClick={() => {
                       void run(
                         "note",
@@ -340,23 +339,20 @@ export function TicketDetailModal({
                 </p>
                 <FormGrid>
                   <Field label="Resolution notes" required htmlFor="ticket-resolution" className="sm:col-span-2">
-                    <textarea
+                    <TextField rule="description" multiline required
                       id="ticket-resolution"
                       value={resolutionNotes}
-                      onChange={(event) => setResolutionNotes(event.target.value)}
+                      onValueChange={(draft) => setResolutionNotes(draft)}
                       className={textareaClass}
                       placeholder="Root cause, parts replaced, functional verification…"
                     />
                   </Field>
                   <Field label="Downtime hours" htmlFor="ticket-downtime">
-                    <input
+                    <NumericInput
                       id="ticket-downtime"
-                      type="number"
-                      min={0}
-                      step="0.5"
+                      rule={limits.downtime}
                       value={downtime}
-                      onChange={(event) => setDowntime(event.target.value)}
-                      className={inputClass}
+                      onValueChange={setDowntime}
                       placeholder="e.g. 6"
                     />
                   </Field>
@@ -366,7 +362,7 @@ export function TicketDetailModal({
                     size="sm"
                     variant="success"
                     loading={busy === "resolve"}
-                    disabled={resolutionNotes.trim().length < 5}
+                    disabled={Boolean(validateText(resolutionNotes, "description", true)) || Boolean(numericError(downtime, limits.downtime))}
                     onClick={() =>
                       void run(
                         "resolve",
@@ -422,18 +418,17 @@ export function TicketDetailModal({
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    min={1}
-                    step={1}
+                  <NumericInput
+                    rule={limits.stock}
                     value={spareQty}
-                    onChange={(event) => setSpareQty(event.target.value)}
+                    onValueChange={setSpareQty}
+                    required
                     className={`${inputClass} w-24`}
                     aria-label="Issue quantity"
                   />
-                  <input
+                  <TextField rule="note"
                     value={spareRemarks}
-                    onChange={(event) => setSpareRemarks(event.target.value)}
+                    onValueChange={(draft) => setSpareRemarks(draft)}
                     className={inputClass}
                     placeholder="Remarks (optional)"
                     aria-label="Spare issue remarks"
@@ -443,12 +438,12 @@ export function TicketDetailModal({
                   <Button
                     size="sm"
                     loading={busy === "spare"}
-                    disabled={!spareId}
+                    disabled={!spareId || Boolean(validateText(spareRemarks, "note")) || Boolean(numericError(spareQty, limits.stock, true))}
                     onClick={() => {
                       void run(
                         "spare",
                         () => onIssueSpare(spareId, Number(spareQty), spareRemarks || null),
-                        "Spare issued. The trigger deducted stock and may raise a low-stock alert.",
+                        "Spare issued. Stock levels have been updated.",
                       ).then((ok) => {
                         if (ok) {
                           setSpareId("");
@@ -464,6 +459,7 @@ export function TicketDetailModal({
               </div>
             ) : null}
 
+            <p className="text-[13px] text-stone-500 tabular-nums">There {ticketSpares.length === 1 ? "is" : "are"} {formatCount(ticketSpares.length, "spare transaction")}.</p>
             {ticketSpares.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-500">
                 No spare parts issued against this call yet.
@@ -536,21 +532,17 @@ export function TicketDetailModal({
                     </select>
                   </Field>
                   <Field label="Outward date" required htmlFor="gate-outward">
-                    <input
-                      id="gate-outward"
-                      type="date"
+                    <DatePicker
+                      required id="gate-outward"
                       value={gateOutwardDate}
-                      onChange={(event) => setGateOutwardDate(event.target.value)}
-                      className={inputClass}
+                      onChange={(date) => setGateOutwardDate(date)}
                     />
                   </Field>
                   <Field label="Expected return" htmlFor="gate-return">
-                    <input
-                      id="gate-return"
-                      type="date"
+                    <DatePicker
+                      min={gateOutwardDate} id="gate-return"
                       value={gateExpectedReturn}
-                      onChange={(event) => setGateExpectedReturn(event.target.value)}
-                      className={inputClass}
+                      onChange={(date) => setGateExpectedReturn(date)}
                     />
                   </Field>
                 </FormGrid>
@@ -558,7 +550,7 @@ export function TicketDetailModal({
                   <Button
                     size="sm"
                     loading={busy === "gate"}
-                    disabled={!gateVendorId}
+                    disabled={!gateVendorId || !gateOutwardDate || (!!gateExpectedReturn && gateExpectedReturn < gateOutwardDate)}
                     onClick={() => {
                       void run(
                         "gate",
@@ -584,6 +576,7 @@ export function TicketDetailModal({
               </div>
             ) : null}
 
+            <p className="text-[13px] text-stone-500 tabular-nums">There {ticketGatePasses.length === 1 ? "is" : "are"} {formatCount(ticketGatePasses.length, "gate pass", "gate passes")}.</p>
             {ticketGatePasses.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-500">
                 No gate passes raised for this call.
@@ -607,7 +600,7 @@ export function TicketDetailModal({
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Badge tone={GATE_PASS_STATUS_TONES[pass.status]}>{GATE_PASS_STATUS_LABELS[pass.status]}</Badge>
+                      <Badge status tone={GATE_PASS_STATUS_TONES[pass.status]}>{GATE_PASS_STATUS_LABELS[pass.status]}</Badge>
                       {pass.status === "OUTWARD" && canGatePass ? (
                         <Button
                           size="sm"

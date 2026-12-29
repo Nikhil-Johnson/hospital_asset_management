@@ -1,3 +1,10 @@
+import { HOSPITAL_NAME } from "@/lib/constants";
+import { exportReportPdf } from "@/lib/exports";
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { formatCount } from "@/lib/display";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { FileUp, PackageCheck, Plus, Search, Truck } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -16,6 +23,28 @@ import type {
   PurchaseOrderWithRefs,
 } from "@/hooks/useProcurementData";
 import type { UserRow, VendorRow } from "@/types/bmamms";
+
+function downloadSummary(po: PurchaseOrderWithRefs) {
+  exportReportPdf({
+    hospital: HOSPITAL_NAME,
+    title: "Purchase order summary",
+    fileBase: po.po_number.replace(/[^a-z0-9_-]/gi, "_") + "-summary",
+    subtitle: po.po_number,
+    kpis: [
+      { label: "Order date", value: formatDate(po.po_date) },
+      { label: "Indent", value: po.indent?.indent_no ?? "Not set" },
+      { label: "Total amount", value: formatCurrency(po.total_amount) },
+    ],
+    columns: [
+      { key: "vendor", label: "Vendor" }, { key: "department", label: "Department" },
+      { key: "equipment", label: "Equipment" }, { key: "model", label: "Model" },
+      { key: "requested", label: "Indent quantity", align: "right" },
+    ],
+    rows: [{ vendor: po.vendor?.vendor_name ?? "Not set", department: po.department?.dept_name ?? "Not set",
+      equipment: po.catalog?.equipment_name ?? "Not set", model: po.catalog?.model_no ?? "Not set",
+      requested: po.indent?.quantity ?? "Not set" }],
+  });
+}
 
 export function PurchaseOrdersTab({
   indents,
@@ -68,7 +97,6 @@ export function PurchaseOrdersTab({
             description="Upload the signed purchase order against an approved indent. This moves the indent to PO Uploaded."
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="neutral">{awaiting.length} awaiting PO</Badge>
                 {canUpload && awaiting.length > 0 ? (
                   <Button
                     size="sm"
@@ -118,7 +146,7 @@ export function PurchaseOrdersTab({
                           {formatCurrency(row.approx_cost)}
                         </td>
                         <td className="px-3 py-2.5">
-                          <Badge tone={INDENT_TONES[row.status]}>{INDENT_LABELS[row.status]}</Badge>
+                          <Badge status tone={INDENT_TONES[row.status]}>{INDENT_LABELS[row.status]}</Badge>
                         </td>
                         {canUpload ? (
                           <td className="px-3 py-2.5 text-right">
@@ -142,7 +170,6 @@ export function PurchaseOrdersTab({
             description="Signed PO documents live in the private bucket and open through short-lived signed URLs."
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <Badge tone="clinical">{purchaseOrders.length} POs</Badge>
                 <Badge tone="neutral">{formatCurrency(totalAwarded)} awarded</Badge>
               </div>
             }
@@ -159,6 +186,7 @@ export function PurchaseOrdersTab({
               />
             </div>
 
+            <p className="text-[13px] text-stone-500 tabular-nums">There {filteredOrders.length === 1 ? "is" : "are"} {formatCount(filteredOrders.length, "purchase order")}.</p>
             {filteredOrders.length === 0 ? (
               <EmptyState
                 icon={Truck}
@@ -193,7 +221,8 @@ export function PurchaseOrdersTab({
                           {formatCurrency(po.total_amount)}
                         </td>
                         <td className="px-3 py-2.5">
-                          <DocumentLink path={po.po_document_url} label="View / download PO" />
+                          <button type="button" className="block text-xs font-semibold text-stone-800 hover:underline" onClick={() => downloadSummary(po)}>Download PO summary</button>
+                          <DocumentLink path={po.po_document_url} label="View uploaded PO" />
                         </td>
                       </tr>
                     ))}
@@ -215,7 +244,7 @@ export function PurchaseOrdersTab({
           onSubmit={async (input) => {
             await onUpload(input);
             setModalTarget(null);
-            setFeedback({ tone: "success", message: `${input.po_number} uploaded and the indent is now PO_UPLOADED.` });
+            setFeedback({ tone: "success", message: `${input.po_number} uploaded. The indent now shows PO Uploaded.` });
           }}
         />
       ) : null}
@@ -375,34 +404,29 @@ function UploadPoModal({
             </select>
           </Field>
           <Field label="PO number" required htmlFor="po-number">
-            <input
+            <TextField rule="order"
               id="po-number"
               value={form.po_number}
-              onChange={(event) => setForm((prev) => ({ ...prev, po_number: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, po_number: draft }))}
               className={inputClass}
               placeholder="PO-2026-0002"
               required
             />
           </Field>
           <Field label="PO date" required htmlFor="po-date">
-            <input
+            <DatePicker
               id="po-date"
-              type="date"
               value={form.po_date}
-              onChange={(event) => setForm((prev) => ({ ...prev, po_date: event.target.value }))}
-              className={inputClass}
+              onChange={(date) => setForm((prev) => ({ ...prev, po_date: date }))}
               required
             />
           </Field>
           <Field label="Total amount (₹)" required htmlFor="po-amount">
-            <input
+            <NumericInput
               id="po-amount"
-              type="number"
-              min={0}
-              step="0.01"
+              rule={limits.amount}
               value={form.total_amount}
-              onChange={(event) => setForm((prev) => ({ ...prev, total_amount: event.target.value }))}
-              className={inputClass}
+              onValueChange={value => setForm(prev => ({ ...prev, total_amount: value }))}
               required
             />
           </Field>

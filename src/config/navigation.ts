@@ -180,19 +180,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
 export const ROLE_MATRIX: Record<UserRole, readonly NavKey[]> = {
   SUPER_ADMIN: NAV_KEYS,
   HOSPITAL_ADMIN: NAV_KEYS,
-  BME_ENGINEER: [
-    "dashboard",
-    "masters",
-    "procurement",
-    "assets",
-    "transfers",
-    "pm",
-    "tickets",
-    "calibration",
-    "spares",
-    "utilization",
-    "reports",
-  ],
+  BME_ENGINEER: NAV_KEYS,
   BME_STAFF: [
     "dashboard",
     "assets",

@@ -1,3 +1,4 @@
+import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -196,6 +197,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load transfers.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
@@ -297,7 +299,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
         hospital_id: hospitalId,
         asset_id: asset.asset_id,
         initiated_by: appUser.user_id,
-        reason: `${asset.permanent_asset_code} — ${remarks}`,
+        reason: `${asset.permanent_asset_code}: ${remarks}`,
         condemnation_doc_url: documentPath,
         status: "PENDING_APPROVAL",
       });
@@ -335,9 +337,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
     async (record: DecommissioningRow, input: DisposeInput) => {
       if (!input.method.trim()) throw new Error("Enter the disposal method (e.g. e-waste auction).");
       if (!input.date) throw new Error("Enter the disposal date.");
-      if (input.scrapValue !== null && (!Number.isFinite(input.scrapValue) || input.scrapValue < 0)) {
-        throw new Error("Salvage value must be zero or more.");
-      }
+      if (input.scrapValue !== null) assertNumber(input.scrapValue, limits.salvage);
 
       const { error: updateError } = await supabase
         .from("decommissioning_records")

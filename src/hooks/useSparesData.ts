@@ -1,3 +1,4 @@
+import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -17,9 +18,9 @@ export type SpareTxnWithRefs = SpareTransactionRow & {
 export type AddSpareInput = {
   spareCode: string;
   spareName: string;
-  compatibleCatalogId: string | null;
+  compatibleCatalogId: string;
   reorderLevel: number;
-  unitCost: number | null;
+  unitCost: number;
 };
 
 /**
@@ -90,6 +91,7 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load the spares inventory.");
+      return false;
     }
   }, [hospitalId, viewerId]);
 
@@ -102,9 +104,9 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
       const name = input.spareName.trim();
       if (!code) throw new Error("Enter a unique spare code.");
       if (!name) throw new Error("Enter the spare name.");
-      if (!Number.isFinite(input.reorderLevel) || input.reorderLevel < 0) {
-        throw new Error("Reorder level must be zero or more.");
-      }
+      assertNumber(input.reorderLevel, limits.reorder);
+      if (!input.compatibleCatalogId) throw new Error("Select a catalogue item.");
+      assertNumber(input.unitCost, limits.unitCost);
 
       const { error: insertError } = await supabase.from("spares_inventory").insert({
         hospital_id: hospitalId,
@@ -124,9 +126,7 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
   const recordStockIn = useCallback(
     async (spareId: string, quantity: number, remarks: string | null) => {
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        throw new Error("Stock-in quantity must be a whole number above zero.");
-      }
+      assertNumber(quantity, limits.stock);
 
       const { error: insertError } = await supabase.from("spare_transactions").insert({
         hospital_id: hospitalId,
@@ -145,9 +145,7 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
   const recordAdjustment = useCallback(
     async (spareId: string, quantity: number, remarks: string | null) => {
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
-      if (!Number.isInteger(quantity) || quantity === 0) {
-        throw new Error("Adjustment must be a whole number other than zero (negative to reduce stock).");
-      }
+      assertNumber(quantity, limits.adjustment);
       if (!remarks?.trim()) throw new Error("An adjustment needs a reason in remarks.");
 
       const { error: insertError } = await supabase.from("spare_transactions").insert({

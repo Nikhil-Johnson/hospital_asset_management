@@ -52,8 +52,7 @@ function localIsoInDays(days: number): string {
 
 /**
  * Phase-1 dashboard counts. Hospital-wide for most roles; department-scoped for
- * DEPT_HOD / DEPT_USER / TECHNICIAN. Technicians additionally see tickets
- * assigned to them, because the seeded technician sits in BME (zero assets).
+ * DEPT_HOD / DEPT_USER.
  */
 export function useDashboardStats(appUser: UserRow | null) {
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
@@ -73,8 +72,12 @@ export function useDashboardStats(appUser: UserRow | null) {
     setError(null);
 
     try {
-      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(viewerRole);
+      const isDeptRole = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const deptId = isDeptRole ? viewerDepartment : null;
+      if (isDeptRole && !deptId) {
+        setStats(EMPTY_STATS);
+        throw new Error("A department assignment is required.");
+      }
 
       let scopeLabel = "Hospital-wide";
       let assetIds: string[] = [];
@@ -131,14 +134,8 @@ export function useDashboardStats(appUser: UserRow | null) {
       let criticalQuery = ticketsBase().eq("priority", "CRITICAL");
 
       if (deptId) {
-        if (viewerRole === "TECHNICIAN") {
-          const assignedFilter = `department_id.eq.${deptId},assigned_to.eq.${viewerId}`;
-          ticketsQuery = ticketsQuery.or(assignedFilter);
-          criticalQuery = criticalQuery.or(assignedFilter);
-        } else {
-          ticketsQuery = ticketsQuery.eq("department_id", deptId);
-          criticalQuery = criticalQuery.eq("department_id", deptId);
-        }
+        ticketsQuery = ticketsQuery.eq("department_id", deptId);
+        criticalQuery = criticalQuery.eq("department_id", deptId);
       }
 
       const indentsBase = () =>
@@ -218,6 +215,7 @@ export function useDashboardStats(appUser: UserRow | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load dashboard metrics.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

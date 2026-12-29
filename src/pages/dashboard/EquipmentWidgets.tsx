@@ -1,3 +1,4 @@
+import { usePieHover } from "@/components/ui/ChartTooltip";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronRight, Gauge } from "lucide-react";
@@ -134,6 +135,8 @@ function expiryHint(summary: AssetExpirySummary): { text: string; muted: boolean
 function AssetRegistryCard({ data, departmentNames, loading }: Props & { departmentNames: Map<string, string> }) {
   const { items, segments } = useMemo(() => buildAssetModel(data.assets, departmentNames), [data.assets, departmentNames]);
   const { group, index, trigger, popup } = useBreakdown(items, data.assets.length, true);
+  // Only active and inactive partition the ring. High risk and verified overlap both.
+  const hover = usePieHover(items.flatMap(i => i.color ? [{ label: i.label, color: i.color, value: i.count }] : []), "asset");
 
   return (
     <section aria-label="Asset registry" className="overview-card h-full lg:col-span-5">
@@ -152,7 +155,10 @@ function AssetRegistryCard({ data, departmentNames, loading }: Props & { departm
                   stroke: items[s.status].color, strokeDashoffset: -s.start - gap / 2,
                 };
                 return (
-                  <g key={s.key} {...trigger(s.status)} className="cursor-default">
+                  <g key={s.key} style={hover.style(s.status)}
+                    onMouseEnter={e => hover.events.onMouseEnter(s, s.status, e)}
+                    onMouseMove={e => hover.events.onMouseMove(s, s.status, e)}
+                    onClick={e => hover.events.onClick(s, s.status, e)} onMouseLeave={hover.events.onMouseLeave}>
                     <circle {...arc} strokeWidth="19" strokeDasharray={length + " 100"} opacity=".18" />
                     <circle {...arc} strokeWidth={index !== null && fraction ? 23 : 19}
                       strokeDasharray={length * fraction + " 100"}
@@ -161,6 +167,7 @@ function AssetRegistryCard({ data, departmentNames, loading }: Props & { departm
                 );
               })}
             </svg>
+            {hover.tooltip}
             {items.map((item, i) => (
               <div key={item.label} aria-hidden="true"
                 className={`pointer-events-none absolute inset-0 grid place-content-center text-center transition duration-200 ${(index ?? 0) === i ? "opacity-100" : "translate-y-1 opacity-0"}`}>

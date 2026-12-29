@@ -1,8 +1,10 @@
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { OPERATIONAL_LABELS } from "@/lib/display";
 import { useMemo, useState, type FormEvent } from "react";
 import { ArrowLeftRight } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
-import { Button, Field, FormGrid, inputClass, selectClass, textareaClass } from "@/components/ui/Form";
+import { Button, Field, FormGrid, selectClass, textareaClass } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { friendlyError } from "@/lib/errors";
 import { formatDate, todayIso } from "@/lib/format";
@@ -174,20 +176,18 @@ export function InitiateTransferModal({
             </select>
           </Field>
           <Field label="Effective date" required htmlFor="transfer-effective">
-            <input
+            <DatePicker
               id="transfer-effective"
-              type="date"
               value={effectiveDate}
-              onChange={(event) => setEffectiveDate(event.target.value)}
-              className={inputClass}
+              onChange={(date) => setEffectiveDate(date)}
               required
             />
           </Field>
           <Field label="Reason" htmlFor="transfer-reason" className="sm:col-span-2">
-            <textarea
+            <TextField rule="note" multiline
               id="transfer-reason"
               value={reason}
-              onChange={(event) => setReason(event.target.value)}
+              onValueChange={(draft) => setReason(draft)}
               className={textareaClass}
               placeholder="Clinical need, ward relocation, replacement…"
             />

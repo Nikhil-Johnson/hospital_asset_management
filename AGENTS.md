@@ -509,10 +509,10 @@ D:\Hosptal_Asset_Management_System
 | `/spares` | `SparesPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, TECHNICIAN, PURCHASE_DEPT |
 | `/utilization` | `UtilizationPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER, TECHNICIAN |
 | `/reports` | `ReportsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, DEPT_HOD, PURCHASE_DEPT, ACCOUNTS_ADMIN |
-| `/settings` | `SettingsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN |
+| `/settings` | `SettingsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER (Audit Logs only) |
 | `*` | `NotFound` | public |
 
-**New service call location & gate:** the `New service call` button (Plus icon + label, links to `/tickets?new=1`) lives in the **`Dashboard` page header**, not the `Topbar`. It is rendered only when `role` is in `CREATE_SERVICE_CALL_ROLES` (`src/config/navigation.ts`) = `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. The same constant gates the create modal on `/tickets`; `TECHNICIAN` and other roles can still work calls assigned/visible to them. Topbar search is a disabled placeholder ("Global search arrives in a later release"). A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
+**New service call location & gate:** the `New service call` button (Plus icon + label, links to `/tickets?new=1`) lives in the **`Dashboard` page header**, not the `Topbar`. It is rendered only when `role` is in `CREATE_SERVICE_CALL_ROLES` (`src/config/navigation.ts`) = `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. The same constant gates the create modal on `/tickets`; `TECHNICIAN` and other roles can still work calls assigned/visible to them. The navigation and account menu both link to Settings for eligible users. A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
 
 ### 10.3 `useAuth()` contract
 
@@ -584,12 +584,12 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 | Low-stock spares | `spares_inventory` | `current_stock <= reorder_level` (**column compare done client-side** — PostgREST cannot compare two columns) |
 
 - Each KPI metric is shown only when the role's `ROLE_MATRIX` can open the related module; clicking a KPI switches to the matching dashboard tab.
-- Department-scoped for `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN`; hospital-wide for the other six.
-- `pm_schedules` and `spares_inventory` have no `department_id` → the hook first resolves the department's `asset_id[]` and filters with `IN (...)`. An empty asset list short-circuits to 0.
-- `TECHNICIAN` is also matched via `assigned_to = user_id` on tickets (the seeded technician is in BME, which owns no assets — department-only scoping would show zeros).
+- Only `DEPT_HOD` and `DEPT_USER` are department-scoped. The other seven roles have hospital-wide scope within their allowed modules.
+- PM counts use the department’s asset IDs and return zero for an empty list. Spare stock is hospital-wide.
+- `TECHNICIAN` remains in BME and sees hospital-wide metrics and tickets regardless of assignment.
 - `notifications_alerts` is queried by `useNotifications` as `recipient_user_id = uid OR recipient_role = role`, which is what surfaces the seeded `SP-VENT-FILTER` low-stock alert to `BME_ENGINEER` and the admins.
 
-`useDashboardOverview(hospitalId, appUser)` supplies the tabbed Overview Dashboard widgets with a read-only snapshot: wave 1 loads departments, catalogue and assets (with location join); wave 2 loads only the module tables for modules the role can open (`pm_schedules`, `calibration_records`, `breakdown_tickets`, `equipment_indents`, `purchase_orders`, `spares_inventory`, `asset_transfers`, `decommissioning_records`, `daily_utilization_logs`). It applies the same `DEPARTMENT_SCOPED_ROLES` scoping, the technician `department_id OR assigned_to` ticket rule and the purchase/accounts indent-status restriction; POs are filtered to visible indent IDs. It performs no writes.
+`useDashboardOverview(hospitalId, appUser)` supplies the tabbed Overview Dashboard widgets with a read-only snapshot: wave 1 loads departments, catalogue and assets (with location join); wave 2 loads only the module tables for modules the role can open (`pm_schedules`, `calibration_records`, `breakdown_tickets`, `equipment_indents`, `purchase_orders`, `spares_inventory`, `asset_transfers`, `decommissioning_records`, `daily_utilization_logs`). It applies the same `DEPARTMENT_SCOPED_ROLES` scoping and the purchase/accounts indent-status restriction; POs are filtered to visible indent IDs. It performs no writes.
 
 ### 10.6 Auth/RLS notes that matter for Stage 3
 
@@ -679,7 +679,7 @@ All hooks use the same pattern: `requestRef` to discard stale responses, `loadin
    - `DEPT_HOD` → `PENDING_PRINCIPAL` and `hod_approved_by/at` are set at insert
    - `indent_no` is generated as `IND-YYYY-NNNN` and retried on a duplicate-key race.
    - Supporting PDF path is stored in `supporting_doc_url`; only the **path** is stored, never a signed URL.
-2. **Approvals.** `DEPT_HOD` can approve only own-department `PENDING_HOD` → `PENDING_PRINCIPAL`. `HOSPITAL_ADMIN` approves `PENDING_PRINCIPAL` → `APPROVED_FOR_PURCHASE`. Reject requires `rejection_remarks` (≥5 chars) and sets `REJECTED`.
+2. **Review and approval.** `DEPT_HOD` uses **Forward** for own-department `PENDING_HOD` → `PENDING_PRINCIPAL` (Forwarded by HOD). The existing `hod_approved_by` and `hod_approved_at` record forwarding. The Principal (`HOSPITAL_ADMIN`) uses **Approve** for `PENDING_PRINCIPAL` → `APPROVED_FOR_PURCHASE`. Reject requires `rejection_remarks` (≥5 chars) and sets `REJECTED`.
 3. **PO upload** (`PURCHASE_DEPT`, `SUPER_ADMIN`). Required: indent, vendor, unique `po_number`, `po_date`, `total_amount`, signed PDF. Inserts `purchase_orders`, then updates the indent to `PO_UPLOADED`. If the status update fails after the insert, the hook surfaces a specific partial-success error.
 4. **Payments** (`ACCOUNTS_ADMIN`, `SUPER_ADMIN`). One modal can submit multiple `asset_payments` rows (Advance / Delivery / Final Settlement); status is per milestone (`PENDING` / `PARTIALLY_PAID` / `FULLY_PAID`). Asset is optional and filtered by `assets.po_id`.
 
@@ -740,12 +740,13 @@ The transaction was rolled back and verified empty afterwards (`ZZZ0099999`, `IN
 | `/calibration` | `src/pages/calibration/CalibrationPage.tsx` | Summary tiles + Completed/Scheduled/Due/Overdue buckets. |
 | `/spares` | `src/pages/spares/SparesPage.tsx` | Stock master with reorder highlighting + append-only ledger. |
 | `/transfers` | `src/pages/transfers/TransfersPage.tsx` | Tabs: asset transfers and decommissioning/disposal. |
-| `/utilization` | `src/pages/utilization/UtilizationPage.tsx` | Department-scoped shift log table + log modal. |
+| `/utilization` | `src/pages/utilization/UtilizationPage.tsx` | Shift log table and usage metric selector. |
 
 `ROLE_MATRIX` changes:
 
 - `BME_STAFF` gained `transfers` and `utilization` (now: dashboard, assets, transfers, pm, tickets, calibration, spares, utilization).
-- `CREATE_SERVICE_CALL_ROLES` is `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. `TECHNICIAN` does not see the `New service call` button (currently rendered in the `Dashboard` page header, not the `Topbar`) or the `/tickets` create action — both read this constant — but still works the calls assigned to them.
+- `CREATE_SERVICE_CALL_ROLES` is `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. `TECHNICIAN` does not see the `New service call` button (currently rendered in the `Dashboard` page header, not the `Topbar`) or the `/tickets` create action — both read this constant — and can view all hospital calls.
+- `TECHNICIAN` works across departments from BME, including asset reads, PM (all assignments), calibration, tickets and utilization. Only `BME_STAFF` retains the assigned-or-unassigned PM filter. Only `BME_STAFF` and `BME_ENGINEER` may register or bulk import assets.
 
 Write permissions inside the pages (UI gates on top of hospital-wide RLS):
 
@@ -812,7 +813,7 @@ All follow the Stage-3 pattern: `requestRef` stale-response guard, `loading`/`er
 ### 12.6 Service call workflow details (`/tickets`)
 
 - `?new=1` opens the create modal (only for `CREATE_SERVICE_CALL_ROLES`); `?ticket=<id>` opens the detail modal. Closing a modal removes the query param with `replace: true`.
-- Scope: `DEPT_HOD`/`DEPT_USER` see their department; `TECHNICIAN` sees their department plus calls assigned to them; the rest hospital-wide.
+- Scope: `DEPT_HOD`/`DEPT_USER` see their department; all other authorized roles, including `TECHNICIAN`, see hospital-wide calls and gate passes.
 - **Vendor notes** are appended as `[ISO-timestamp] note` lines in `vendor_communication_notes` (no separate notes table).
 - **Resolve** requires at least 5 characters of notes, writes `RESOLVED`, `resolution_notes`, `downtime_hours`, `resolved_at`. The asset stays `UNDER_MAINTENANCE`.
 - **Close** (`BME_ENGINEER`) is blocked while any `OUTWARD` gate pass exists for the ticket; on success it writes `CLOSED`, `closed_by`, `closed_at` and restores the asset to `ACTIVE`.
@@ -844,8 +845,8 @@ All follow the Stage-3 pattern: `requestRef` stale-response guard, `loading`/`er
 
 - One row per `(asset_id, log_date, shift_name)`; duplicates are rejected by the unique index and mapped to a friendly message.
 - `department_id` comes from the asset's current custodian department at log time, not the logger's profile.
-- Scope: `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN` are department-scoped; others hospital-wide.
-- The log modal blocks submission until the user ticks the "no patient identifiers" confirmation; only aggregate counts and operating hours are stored.
+- Only `DEPT_HOD` and `DEPT_USER` are department-scoped. Technicians can select non-disposed assets across the hospital.
+- Choose **Operating hours** (0.01 to 24) or **Cases / scans** (positive integer). Unused hours are null and unused cases are zero because the count is non-nullable. No patient identifiers are collected. RPT-11 averages only shifts with recorded hours.
 
 ### 12.11 Storage paths used in Stage 4
 
@@ -893,7 +894,7 @@ ALTER TYPE public.custom_field_type ADD VALUE IF NOT EXISTS 'BOOLEAN';
 | `/settings` | `src/pages/settings/SettingsPage.tsx` | Tabs `structure`, `fields`, `users`, `audit`; selected with `?tab=…`. |
 
 - `/reports` is visible to `SUPER_ADMIN`, `HOSPITAL_ADMIN`, `BME_ENGINEER`, `DEPT_HOD`, `PURCHASE_DEPT`, `ACCOUNTS_ADMIN`.
-- `/settings` is visible to `SUPER_ADMIN` and `HOSPITAL_ADMIN` only (all edits are UI-gated on top of hospital-wide RLS).
+- `/settings` allows both admins and `BME_ENGINEER`. Engineers see only read-only Audit Logs. Missing or unauthorized tabs redirect to `?tab=audit` with history replacement. Tab permissions are enforced in the UI over hospital-wide RLS.
 - `NavItem.stage` and every `Stage N` badge/roadmap label were removed; `src/pages/StubPage.tsx` was deleted and `App.tsx` now declares all twelve routes explicitly.
 
 ### 13.3 Report library (RPT-01 … RPT-13)
@@ -934,14 +935,14 @@ ALTER TYPE public.custom_field_type ADD VALUE IF NOT EXISTS 'BOOLEAN';
 
 ### 13.5 Settings — structure, custom fields, users
 
-`useSettingsData(hospitalId)` loads the hospital, departments, locations, users, custom-field definitions and a minimal asset projection, with the standard `requestRef` / `loading` / `error` / `refresh` pattern.
+For admins, `useSettingsData(hospitalId)` loads the hospital, departments, locations, users, custom-field definitions and a minimal asset projection, with the standard `requestRef` / `loading` / `error` / `refresh` pattern.
 
 | Tab | Component | Actions |
 |---|---|---|
-| Structure | `StructureTab.tsx` | Edit hospital name/address/city/state (code immutable); create/edit/soft-delete departments (code, name, HOD); create/edit/soft-delete buildings/locations. Department delete is blocked while it still owns assets. |
-| Custom fields | `CustomFieldsTab.tsx` | Create/edit/soft-delete `custom_field_definitions`; supports `TEXT`, `NUMBER`, `DATE`, `DROPDOWN` and `BOOLEAN`; shows usage counts read from `assets.custom_attributes`. Field keys are immutable. |
-| Users & roles | `UsersTab.tsx` | Edit `full_name`, `designation`, `mobile`, `role`, `department_id`, `is_active` plus the auth-link state; email is read-only (Supabase Auth owns it). |
-| Audit logs | `AuditLogsTab.tsx` | Paginated (25/page) `audit_logs` read with entity/action/date filters, actor mapping and the JSON diff viewer. |
+| Structure | `StructureTab.tsx` | `SUPER_ADMIN` writes, `HOSPITAL_ADMIN` reads only. Edit hospital name/address/city/state (code immutable); create/edit/soft-delete departments (code, name, HOD); create/edit/soft-delete buildings/locations. Department delete is blocked while it still owns assets. |
+| Custom fields | `CustomFieldsTab.tsx` | `SUPER_ADMIN` writes, `HOSPITAL_ADMIN` reads only. Create/edit/soft-delete `custom_field_definitions`; supports `TEXT`, `NUMBER`, `DATE`, `DROPDOWN` and `BOOLEAN`; shows usage counts read from `assets.custom_attributes`. Field keys are immutable. |
+| Users & roles | `UsersTab.tsx` | Both admins edit `full_name`, `designation`, `mobile`, `role`, `department_id`, `is_active`. Login linkage and email are read-only (Supabase Auth owns it). |
+| Audit logs | `AuditLogsTab.tsx` | Read-only for both admins and `BME_ENGINEER`. Paginated (25/page) `audit_logs` read with entity/action/date filters, joined actor names and the JSON diff viewer. The engineer view skips the admin data loader. |
 
 - No hard deletes: department/location/field removal is `UPDATE ... SET is_deleted = true`. Users are deactivated (`is_active = false`), never deleted.
 - `hospitals.code` is immutable because `app_current_hospital_id()` (and therefore almost every RLS policy) depends on it.

@@ -1,3 +1,4 @@
+import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -108,6 +109,7 @@ export function useCalibrationData(hospitalId: string | null, appUser: UserRow |
 
       if (requestId !== requestRef.current) return;
 
+      const deptScoped = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const assetRows = assetResult.data ?? [];
       const assetMap = new Map(assetRows.map((row) => [row.asset_id, row]));
       const catalogMap = new Map((catalogResult.data ?? []).map((row) => [row.catalog_id, row]));
@@ -130,23 +132,20 @@ export function useCalibrationData(hospitalId: string | null, appUser: UserRow |
           };
         })
         .filter((record) => {
-          if (
-            viewerRole === "DEPT_HOD" ||
-            viewerRole === "DEPT_USER" ||
-            viewerRole === "TECHNICIAN"
-          ) {
+          if (deptScoped) {
             return record.asset?.current_department_id === viewerDepartment;
           }
           return true;
         });
 
       setRecords(enriched);
-      setAssets(assetRows);
+      setAssets(deptScoped ? assetRows.filter(asset => asset.current_department_id === viewerDepartment) : assetRows);
       setCatalogs(catalogResult.data ?? []);
       setVendors(vendorResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load calibration records.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

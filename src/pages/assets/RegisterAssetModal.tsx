@@ -1,3 +1,8 @@
+import { formatCount } from "@/lib/display";
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { FilePlus2, Info } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -223,7 +228,7 @@ export function RegisterAssetModal({
                 <option value="">No indent / direct stock-in</option>
                 {indentOptions.map((indent) => (
                   <option key={indent.indent_id} value={indent.indent_id}>
-                    {indent.indent_no} · {indent.quantity} unit(s)
+                    {indent.indent_no} · {formatCount(indent.quantity, "unit")}
                     {indent.po ? ` · PO ${indent.po.po_number}` : ""}
                   </option>
                 ))}
@@ -340,40 +345,35 @@ export function RegisterAssetModal({
         >
           <FormGrid>
             <Field label="Serial number" htmlFor="asset-serial">
-              <input
+              <TextField rule="identifier"
                 id="asset-serial"
                 value={form.serial_number}
-                onChange={(event) => setForm((prev) => ({ ...prev, serial_number: event.target.value }))}
+                onValueChange={(draft) => setForm((prev) => ({ ...prev, serial_number: draft }))}
                 className={inputClass}
                 placeholder="Manufacturer serial / service tag"
               />
             </Field>
             <Field label="Purchase cost (₹)" htmlFor="asset-cost">
-              <input
+              <NumericInput
                 id="asset-cost"
-                type="number"
-                min={0}
-                step="0.01"
+                rule={limits.purchase}
                 value={form.purchase_cost}
-                onChange={(event) => setForm((prev) => ({ ...prev, purchase_cost: event.target.value }))}
-                className={inputClass}
+                onValueChange={value => setForm(prev => ({ ...prev, purchase_cost: value }))}
                 placeholder="e.g. 850000"
               />
             </Field>
             <Field label="Installation date" htmlFor="asset-install">
-              <input
+              <DatePicker
                 id="asset-install"
-                type="date"
                 value={form.installation_date}
-                onChange={(event) => setForm((prev) => ({ ...prev, installation_date: event.target.value }))}
-                className={inputClass}
+                onChange={(date) => setForm((prev) => ({ ...prev, installation_date: date }))}
               />
             </Field>
             <Field
               label="Risk level"
               required
               htmlFor="asset-risk"
-              hint={`PM rate: ${PM_BY_RISK[form.risk_level]} visits/month at ${RISK_LABELS[form.risk_level]} risk.`}
+              hint={`PM rate: ${formatCount(PM_BY_RISK[form.risk_level], "visit")}/month at ${RISK_LABELS[form.risk_level]} risk.`}
             >
               <select
                 id="asset-risk"
@@ -420,21 +420,17 @@ export function RegisterAssetModal({
               </select>
             </Field>
             <Field label="Warranty start" htmlFor="asset-warranty-start">
-              <input
+              <DatePicker
                 id="asset-warranty-start"
-                type="date"
                 value={form.warranty_start_date}
-                onChange={(event) => setForm((prev) => ({ ...prev, warranty_start_date: event.target.value }))}
-                className={inputClass}
+                onChange={(date) => setForm((prev) => ({ ...prev, warranty_start_date: date }))}
               />
             </Field>
             <Field label="Warranty end" htmlFor="asset-warranty-end">
-              <input
-                id="asset-warranty-end"
-                type="date"
+              <DatePicker
+                min={form.warranty_start_date} id="asset-warranty-end"
                 value={form.warranty_end_date}
-                onChange={(event) => setForm((prev) => ({ ...prev, warranty_end_date: event.target.value }))}
-                className={inputClass}
+                onChange={(date) => setForm((prev) => ({ ...prev, warranty_end_date: date }))}
               />
             </Field>
             <Field label="AMC / CMC type" htmlFor="asset-amc-type">
@@ -452,31 +448,27 @@ export function RegisterAssetModal({
               </select>
             </Field>
             <Field label="AMC / CMC end" htmlFor="asset-amc-end">
-              <input
+              <DatePicker
                 id="asset-amc-end"
-                type="date"
                 value={form.amc_cmc_end_date}
-                onChange={(event) => setForm((prev) => ({ ...prev, amc_cmc_end_date: event.target.value }))}
-                className={inputClass}
+                onChange={(date) => setForm((prev) => ({ ...prev, amc_cmc_end_date: date }))}
                 disabled={form.amc_cmc_type === "NONE"}
               />
             </Field>
             <Field label="Insurance policy no." htmlFor="asset-insurance-no">
-              <input
+              <TextField rule="identifier"
                 id="asset-insurance-no"
                 value={form.insurance_policy_no}
-                onChange={(event) => setForm((prev) => ({ ...prev, insurance_policy_no: event.target.value }))}
+                onValueChange={(draft) => setForm((prev) => ({ ...prev, insurance_policy_no: draft }))}
                 className={inputClass}
                 placeholder="Policy number"
               />
             </Field>
             <Field label="Insurance expiry" htmlFor="asset-insurance-expiry">
-              <input
+              <DatePicker
                 id="asset-insurance-expiry"
-                type="date"
                 value={form.insurance_expiry_date}
-                onChange={(event) => setForm((prev) => ({ ...prev, insurance_expiry_date: event.target.value }))}
-                className={inputClass}
+                onChange={(date) => setForm((prev) => ({ ...prev, insurance_expiry_date: date }))}
               />
             </Field>
           </FormGrid>
@@ -528,31 +520,27 @@ export function RegisterAssetModal({
                       ))}
                     </select>
                   ) : field.field_type === "DATE" ? (
-                    <input
-                      id={`custom-${field.field_key}`}
-                      type="date"
+                    <DatePicker
+                      required={field.is_required} id={`custom-${field.field_key}`}
                       value={customText(field.field_key)}
-                      onChange={(event) =>
-                        setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
+                      onChange={(date) =>
+                        setCustomValues((prev) => ({ ...prev, [field.field_key]: date }))
                       }
-                      className={inputClass}
                     />
                   ) : field.field_type === "NUMBER" ? (
-                    <input
+                    <NumericInput
                       id={`custom-${field.field_key}`}
-                      type="number"
+                      rule={limits.custom}
                       value={customText(field.field_key)}
-                      onChange={(event) =>
-                        setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
-                      }
-                      className={inputClass}
+                      onValueChange={value => setCustomValues(prev => ({ ...prev, [field.field_key]: value }))}
+                      required={field.is_required}
                     />
                   ) : (
-                    <input
+                    <TextField rule="text" required={field.is_required}
                       id={`custom-${field.field_key}`}
                       value={customText(field.field_key)}
-                      onChange={(event) =>
-                        setCustomValues((prev) => ({ ...prev, [field.field_key]: event.target.value }))
+                      onValueChange={(draft) =>
+                        setCustomValues((prev) => ({ ...prev, [field.field_key]: draft }))
                       }
                       className={inputClass}
                     />

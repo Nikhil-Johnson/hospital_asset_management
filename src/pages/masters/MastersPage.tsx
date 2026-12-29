@@ -1,5 +1,6 @@
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useState } from "react";
-import { Boxes, Layers, RefreshCw, Truck } from "lucide-react";
+import { Boxes, Truck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useMastersData } from "@/hooks/useMastersData";
 import { Badge } from "@/components/ui/Badge";
@@ -21,7 +22,7 @@ export function MastersPage() {
   const canEdit = role ? MASTER_EDIT_ROLES.has(role) : false;
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Master Catalog & Vendors</h1>
@@ -30,15 +31,7 @@ export function MastersPage() {
             agency directory used by procurement and maintenance.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void data.refresh()}
-          disabled={data.loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-        >
-          <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          Refresh
-        </button>
+        <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
       </header>
 
       {data.error ? (
@@ -91,15 +84,6 @@ export function MastersPage() {
         />
       )}
 
-      {!canEdit ? (
-        <Banner tone="info" title="Read-only access">
-          <span className="inline-flex items-center gap-1.5">
-            <Layers className="size-3.5" aria-hidden="true" />
-            Your role can browse the catalogue and vendor directory. Only Super Admin, Hospital Admin and
-            Biomedical Engineer can add, edit or soft-delete master records.
-          </span>
-        </Banner>
-      ) : null}
     </div>
   );
 }

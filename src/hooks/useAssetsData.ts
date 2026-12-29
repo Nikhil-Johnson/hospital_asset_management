@@ -1,8 +1,9 @@
+import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
-import { HOSPITAL_NAME } from "@/lib/constants";
+import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import {
   buildQrPayload,
   formatAssetCode,
@@ -66,7 +67,6 @@ export type BulkAssetInput = {
 export type IndentOption = IndentRow & { po: PurchaseOrderRow | null };
 
 const PM_FREQUENCY: Record<RiskLevel, number> = { HIGH: 4, MEDIUM: 2, LOW: 1 };
-const DEPARTMENT_SCOPED_ASSET_ROLES = ["DEPT_HOD", "DEPT_USER", "TECHNICIAN"] as const;
 
 export function useAssetsData(hospitalId: string | null, appUser: UserRow | null) {
   const [assets, setAssets] = useState<AssetWithRefs[]>([]);
@@ -91,7 +91,7 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     setError(null);
 
     try {
-      const deptScoped = (DEPARTMENT_SCOPED_ASSET_ROLES as readonly string[]).includes(viewerRole);
+      const deptScoped = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
 
       let assetQuery = supabase
         .from("assets")
@@ -218,6 +218,7 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load the asset registry.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
@@ -249,6 +250,10 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     async (input: RegisterAssetInput): Promise<AssetRow> => {
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
 
+      if (input.purchase_cost !== null) assertNumber(input.purchase_cost, limits.purchase);
+      if (input.calibration_required && ![6, 12].includes(input.calibration_cycle_months ?? 0)) {
+        throw new Error("Calibration cycle must be 6 or 12 months.");
+      }
       const department = departments.find((row) => row.department_id === input.current_department_id);
       const catalog = catalogs.find((row) => row.catalog_id === input.catalog_id);
       if (!department) throw new Error("Select a custodian department.");
@@ -263,13 +268,7 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
           .insert({
             hospital_id: hospitalId,
             permanent_asset_code: code,
-            qr_code_payload: buildQrPayload({
-              code,
-              hospital: HOSPITAL_NAME,
-              equipment: catalog.equipment_name,
-              department: `${department.dept_name} (${department.dept_code})`,
-              serial: input.serial_number,
-            }),
+            qr_code_payload: buildQrPayload(code),
             catalog_id: input.catalog_id,
             indent_id: input.indent_id,
             po_id: input.po_id,
@@ -317,6 +316,9 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
       if (rows.length === 0) throw new Error("There are no valid rows to import.");
 
+      for (const row of rows) {
+        if (row.purchase_cost !== null) assertNumber(row.purchase_cost, { ...limits.purchase, min: 0 });
+      }
       const { data: codeRows, error: codeError } = await supabase
         .from("assets")
         .select("permanent_asset_code")
@@ -346,13 +348,7 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
         return {
           hospital_id: hospitalId,
           permanent_asset_code: code,
-          qr_code_payload: buildQrPayload({
-            code,
-            hospital: HOSPITAL_NAME,
-            equipment: catalog.equipment_name,
-            department: `${department.dept_name} (${department.dept_code})`,
-            serial: row.serial_number,
-          }),
+          qr_code_payload: buildQrPayload(code),
           catalog_id: row.catalog_id,
           vendor_id: row.vendor_id,
           current_department_id: row.department_id,

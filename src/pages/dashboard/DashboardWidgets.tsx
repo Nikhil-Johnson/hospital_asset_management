@@ -1,7 +1,8 @@
+import { usePieHover } from "@/components/ui/ChartTooltip";
 import { Link } from "react-router-dom";
 import { Fragment, useRef, type ReactNode } from "react";
 import { ArrowRight, Check } from "lucide-react";
-import { Pie, PieChart, Tooltip } from "recharts";
+import { Pie, PieChart, Cell } from "recharts";
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import type { MiniStat } from "@/pages/dashboard/dashboardModel";
 import {
@@ -71,7 +72,7 @@ function BandHalf({ title, link, to, stats, children }: {
             <dt className="mt-1.5 text-[12.5px] leading-snug font-normal text-[#5F6368]">{stat.label}</dt>
             <dd className={`order-first text-[26px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums lg:text-[28px] ${
               stat.label === "Critical" ? "text-[#A32F2B]"
-                : stat.label === "Unassigned" || stat.label === "Awaiting approval" ? "text-[#B8610B]"
+                : stat.label === "Unassigned" || stat.label === "Awaiting review" ? "text-[#B8610B]"
                 : "text-[#141517]"
             }`}>{stat.value}</dd>
           </div>
@@ -96,26 +97,27 @@ function Track({ percent, color, minimum = false }: { percent: number; color: st
 
 function PriorityRing({ model }: { model: ReturnType<typeof buildTicketModel> }) {
   const slices = model.priority.map((item, i) => ({ ...item, fill: priorityColors[i] }));
+  const calls = slices.filter(s => s.count > 0);
+  const hover = usePieHover(calls.map(s => ({ label: s.label, value: s.count, color: s.fill })), "call");
   return (
     <div>
       <h3 className={microLabel}>By priority</h3>
       <div className="flex items-center gap-3 xl:gap-5">
         <div className="relative size-32 shrink-0">
           <PieChart width={128} height={128} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-            <Pie
-              data={model.openTotal ? slices.filter(s => s.count > 0) : [{ count: 1, fill: "#E9EAEB" }]}
+            <Pie {...hover.events}
+              data={model.openTotal ? calls : [{ count: 1, fill: "#E9EAEB" }]}
               nameKey="label" dataKey="count" innerRadius={44} outerRadius={60}
               startAngle={90} endAngle={-270} paddingAngle={2}
               stroke="#FFFFFF" strokeWidth={2} isAnimationActive={false}
-            />
-            {model.openTotal > 0 && (
-              <Tooltip allowEscapeViewBox={{ x: true, y: true }} isAnimationActive={false}
-                contentStyle={{ fontSize: 12, border: "1px solid #E6E5E0", padding: "4px 8px" }} />
-            )}
+            >
+              {calls.map((s, i) => <Cell key={s.label} fill={s.fill} style={hover.style(i)} />)}
+            </Pie>
           </PieChart>
+          {hover.tooltip}
           <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
             <strong className="text-[24px] leading-none font-bold text-[#141517] tabular-nums">{model.openTotal}</strong>
-            <span className="mt-1 text-[11px] text-[#666A6E]">Open calls</span>
+            <span className="mt-1 text-[11px] text-[#666A6E]">{model.openTotal === 1 ? "Open call" : "Open calls"}</span>
           </div>
         </div>
         <ul className="min-w-24 space-y-3.5">

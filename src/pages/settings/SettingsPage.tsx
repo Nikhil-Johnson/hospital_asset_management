@@ -1,5 +1,6 @@
-import { useSearchParams } from "react-router-dom";
-import { Building2, ListChecks, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { Building2, ListChecks, ShieldCheck, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useSettingsData } from "@/hooks/useSettingsData";
 import { Badge } from "@/components/ui/Badge";
@@ -16,7 +17,17 @@ type SettingsTabKey = "structure" | "fields" | "users" | "audit";
 const TAB_KEYS: SettingsTabKey[] = ["structure", "fields", "users", "audit"];
 
 export function SettingsPage() {
-  const { hospitalId } = useAuth();
+  const { role, hospitalId } = useAuth();
+  const [params] = useSearchParams();
+  if (role === "BME_ENGINEER") {
+    if (params.get("tab") !== "audit") return <Navigate replace to="/settings?tab=audit" />;
+    return <AuditLogsTab hospitalId={hospitalId} />;
+  }
+  if (role !== "SUPER_ADMIN" && role !== "HOSPITAL_ADMIN") return null;
+  return <AdminSettings key={role} hospitalId={hospitalId} />;
+}
+
+function AdminSettings({ hospitalId }: { hospitalId: string | null }) {
   const settings = useSettingsData(hospitalId);
   const [params, setParams] = useSearchParams();
 
@@ -59,34 +70,17 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">System Settings &amp; Audit Logs</h1>
-            <Badge tone="clinical">
-              <ShieldCheck className="size-3" aria-hidden="true" />
-              Admin only
-            </Badge>
-            {settings.hospital ? <Badge tone="success">{settings.hospital.code}</Badge> : null}
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Hospital structure, dynamic asset attributes, user roles and the immutable audit trail. Nothing here
-            performs a hard delete. Every removal is a soft delete.
+            Hospital structure, custom device fields, user access and audit history.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void settings.refresh()}
-          disabled={settings.loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-        >
-          <RefreshCw
-            className={`size-3.5 ${settings.loading ? "animate-spin" : ""}`}
-            aria-hidden="true"
-          />
-          Refresh
-        </button>
+        {tab !== "audit" && <RefreshButton onRefresh={settings.refresh} disabled={settings.loading} />}
       </header>
 
       {settings.error ? (
@@ -111,7 +105,7 @@ export function SettingsPage() {
           {tab === "structure" ? <StructureTab data={settings} /> : null}
           {tab === "fields" ? <CustomFieldsTab data={settings} /> : null}
           {tab === "users" ? <UsersTab data={settings} /> : null}
-          {tab === "audit" ? <AuditLogsTab hospitalId={hospitalId} users={settings.users} /> : null}
+          {tab === "audit" ? <AuditLogsTab hospitalId={hospitalId} /> : null}
         </>
       )}
     </div>

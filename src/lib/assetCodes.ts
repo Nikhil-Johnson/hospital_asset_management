@@ -1,14 +1,14 @@
+import { HOSPITAL_CODE } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 
-const CODE_PATTERN = /^([A-Z]+)(\d+)$/;
 const BASELINE_SEQUENCE = 2_8800;
 
 /** Extracts the numeric suffix from a permanent asset code, e.g. CAR0028801 → 28801. */
 export function parseAssetSequence(code: string, prefix: string): number | null {
-  const match = CODE_PATTERN.exec(code.toUpperCase());
-  if (!match) return null;
-  if (match[1] !== prefix.toUpperCase()) return null;
-  const numeric = Number.parseInt(match[2], 10);
+  if (!prefix || !code.toUpperCase().startsWith(prefix.toUpperCase())) return null;
+  const suffix = code.slice(prefix.length);
+  if (!/^\d+$/.test(suffix)) return null;
+  const numeric = Number.parseInt(suffix, 10);
   return Number.isFinite(numeric) ? numeric : null;
 }
 
@@ -40,29 +40,9 @@ export async function nextPermanentAssetCode(hospitalId: string, deptCode: strin
   return formatAssetCode(prefix, highest + 1);
 }
 
-export type QrMetadata = {
-  code: string;
-  hospital: string;
-  equipment: string;
-  department: string;
-  serial?: string | null;
-};
-
-/** QR payload stored in assets.qr_code_payload and printed on the sticker. */
-export function buildQrPayload(meta: QrMetadata): string {
-  return JSON.stringify({
-    v: 1,
-    code: meta.code,
-    hospital: meta.hospital,
-    equipment: meta.equipment,
-    department: meta.department,
-    serial: meta.serial ?? null,
-  });
-}
-
-/** Human-readable fallback when qr_code_payload is null on legacy rows. */
-export function qrValueForAsset(code: string, payload: string | null): string {
-  return payload && payload.trim().length > 0 ? payload : code;
+// Use the same stable payload for legacy stickers, registration and import.
+export function buildQrPayload(code: string): string {
+  return ["BMAMMS", HOSPITAL_CODE, code].join("|");
 }
 
 /** IND-2026-0042 using the current year and the highest existing suffix. */

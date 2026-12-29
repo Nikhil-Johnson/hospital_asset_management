@@ -11,5 +11,5 @@ export const HOSPITAL_CODE = "GMCH-01";
  */
 export const DEMO_PASSWORD = "Bmamms#2026";
 
-/** Roles whose dashboard is restricted to their own department. */
-export const DEPARTMENT_SCOPED_ROLES = ["DEPT_HOD", "DEPT_USER", "TECHNICIAN"] as const;
+/** Roles whose operational views are restricted to their own department. */
+export const DEPARTMENT_SCOPED_ROLES: readonly string[] = ["DEPT_HOD", "DEPT_USER"];

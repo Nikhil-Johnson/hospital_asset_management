@@ -98,7 +98,7 @@ export function buildUtilizationModel(
     if (!day) continue;
     const id = row.department_id;
     ids.add(id);
-    const values = { hours: row.operating_hours ?? 0, cases: row.cases_or_scans_count, logs: 1 };
+    const values = { hours: row.operating_hours ?? 0, cases: row.cases_or_scans_count ?? 0, logs: 1 };
     totals.hours += values.hours;
     totals.cases += values.cases;
     totals.logs++;
@@ -610,7 +610,7 @@ export function buildProcurementModel(
     items,
     stats: [
       { label: "Indents", value: String(indents.length), tone: "primary" },
-      { label: "Awaiting approval", value: String(pending), tone: pending > 0 ? "warning" : "neutral" },
+      { label: "Awaiting review", value: String(pending), tone: pending > 0 ? "warning" : "neutral" },
       { label: "Purchase orders", value: String(purchaseOrders.length), tone: "neutral" },
       {
         label: "PO value",

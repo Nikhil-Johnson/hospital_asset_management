@@ -1,3 +1,4 @@
+import { labelOrHumanize } from "@/lib/display";
 import { jsPDF } from "jspdf";
 import * as XLSX from "xlsx";
 
@@ -12,9 +13,7 @@ export type ExportColumn = {
 export type ExportKpi = { label: string; value: string | number; hint?: string };
 
 export type ReportExportMeta = {
-  /** Filename without extension, e.g. RPT-01_asset-register_2026-12-11 */
   fileBase: string;
-  code: string;
   title: string;
   hospital: string;
   subtitle?: string;
@@ -23,16 +22,12 @@ export type ReportExportMeta = {
   rows: Array<Record<string, string | number>>;
   kpis: ExportKpi[];
   chartData?: Array<Record<string, string | number>>;
-  chartImage?: string | null;
+  pdfSections?: { title: string; rows: ReportExportMeta["rows"] }[];
   generatedAt?: Date;
 };
 
-const CLINICAL = { r: 15, g: 118, b: 110 };
-const SLATE = { r: 71, g: 85, b: 105 };
-const TEXT = { r: 15, g: 23, b: 42 };
-
 function stamp(meta: ReportExportMeta): string {
-  return (meta.generatedAt ?? new Date()).toLocaleString(undefined, {
+  return (meta.generatedAt ?? new Date()).toLocaleString("en-US", {
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -41,13 +36,23 @@ function stamp(meta: ReportExportMeta): string {
   });
 }
 
-function cellText(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  return String(value);
+export function reportCell(value: string | number | null | undefined): string | number {
+  if (typeof value === "number") return Number.isFinite(value) ? value : "Not set";
+  return value?.trim().replace(/\s*[\u2013\u2014]\s*/g, " - ") || "Not set";
+}
+
+// jsPDF's built-in Helvetica lacks the rupee and arrow glyphs.
+function pdfText(value: string | number | null | undefined): string {
+  return String(reportCell(value))
+    .replace(/(?:₹|\bINR\b)\s*/g, "Rs. ")
+    .replace(/→/g, " to ")
+    .replace(/−/g, "-")
+    .replace(/\b(?:[A-Z]+(?:_[A-Z]+)+|[a-z]+(?:_[a-z]+)+)\b/g, token => labelOrHumanize(token))
+    .replace(/\s+/g, " ");
 }
 
 function csvCell(value: string | number | null | undefined): string {
-  const text = cellText(value);
+  const text = String(reportCell(value));
   return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
@@ -66,10 +71,10 @@ function download(blob: Blob, fileName: string) {
 /** CSV: report metadata + KPI block + the same table shown on screen. */
 export function exportReportCsv(meta: ReportExportMeta) {
   const lines: string[] = [];
-  lines.push(`${meta.code} · ${meta.title}`);
-  lines.push(meta.hospital);
-  if (meta.subtitle) lines.push(meta.subtitle);
-  lines.push(`Generated: ${stamp(meta)}`);
+  lines.push(csvCell(meta.title));
+  lines.push(csvCell(meta.hospital));
+  if (meta.subtitle) lines.push(csvCell(meta.subtitle));
+  lines.push(csvCell(`Generated: ${stamp(meta)}`));
   lines.push("");
   lines.push(["KPI", "Value", "Context"].map(csvCell).join(","));
   for (const kpi of meta.kpis) {
@@ -94,7 +99,7 @@ export function exportReportCsv(meta: ReportExportMeta) {
 /** XLSX: Report sheet (meta + KPIs + table) and an optional Chart data sheet. */
 export function exportReportXlsx(meta: ReportExportMeta) {
   const aoa: Array<Array<string | number>> = [
-    [`${meta.code} · ${meta.title}`],
+    [meta.title],
     [meta.hospital],
     ...(meta.subtitle ? [[meta.subtitle]] : []),
     [`Generated: ${stamp(meta)}`],
@@ -103,13 +108,14 @@ export function exportReportXlsx(meta: ReportExportMeta) {
     ...meta.kpis.map((kpi) => [kpi.label, kpi.value, kpi.hint ?? ""]),
     [],
     meta.columns.map((column) => column.label),
-    ...meta.rows.map((row) => meta.columns.map((column) => cellText(row[column.key]))),
+    ...meta.rows.map((row) => meta.columns.map((column) => reportCell(row[column.key]))),
   ];
   if (meta.note) aoa.push([], [meta.note]);
 
   const sheet = XLSX.utils.aoa_to_sheet(aoa);
   sheet["!cols"] = meta.columns.map((column) => ({
-    wch: Math.max(14, Math.min(46, column.label.length + 8)),
+    wch: Math.min(52, meta.rows.reduce((width, row) =>
+      Math.max(width, String(reportCell(row[column.key])).length + 2), Math.max(14, column.label.length + 4))),
   }));
 
   const book = XLSX.utils.book_new();
@@ -123,197 +129,219 @@ export function exportReportXlsx(meta: ReportExportMeta) {
   XLSX.writeFile(book, `${meta.fileBase}.xlsx`);
 }
 
-function fitText(doc: jsPDF, text: string, maxWidth: number): string {
-  if (doc.getTextWidth(text) <= maxWidth) return text;
-  let cut = text;
-  while (cut.length > 1 && doc.getTextWidth(`${cut}…`) > maxWidth) {
-    cut = cut.slice(0, -1);
-  }
-  return `${cut}…`;
-}
-
-/** Landscape A4 PDF: branded header, KPI strip, optional chart capture and a paginated table. */
+/** Landscape A4. All measurements are in points. */
 export function exportReportPdf(meta: ReportExportMeta) {
   const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const margin = 32;
-  const contentWidth = pageWidth - margin * 2;
-  const generated = stamp(meta);
+  const left = 36;
+  const right = doc.internal.pageSize.getWidth() - left;
+  const width = right - left;
+  const footer = doc.internal.pageSize.getHeight() - 35;
+  const bottom = footer - 14;
+  const title = pdfText(meta.title);
+  const generated = pdfText(stamp(meta));
+  const ink = "#141517";
+  const muted = "#5B6168";
+  const caption = "#666A6E";
+  const slate = "#6B7280";
+  let y = 0;
 
-  function drawFirstBanner() {
-    doc.setFillColor(CLINICAL.r, CLINICAL.g, CLINICAL.b);
-    doc.rect(0, 0, pageWidth, 64, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(16);
-    doc.text(fitText(doc, meta.title, contentWidth - 110), margin, 30);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
-    doc.text(`${meta.hospital}${meta.subtitle ? ` · ${meta.subtitle}` : ""}`, margin, 46);
-    doc.setFontSize(8);
-    doc.text(`Generated ${generated}`, margin, 57);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(11);
-    doc.text(meta.code, pageWidth - margin, 30, { align: "right" });
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.text("BMAMMS", pageWidth - margin, 46, { align: "right" });
+  doc.setProperties({ title, author: "BMAMMS" });
+
+  function font(size: number, color: string, bold = false) {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    doc.setFontSize(size);
+    doc.setTextColor(color);
   }
 
-  function drawContinuationBanner() {
-    doc.setFillColor(241, 245, 249);
-    doc.rect(0, 0, pageWidth, 30, "F");
-    doc.setTextColor(TEXT.r, TEXT.g, TEXT.b);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9);
-    doc.text(fitText(doc, `${meta.code} · ${meta.title}`, contentWidth - 80), margin, 20);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(SLATE.r, SLATE.g, SLATE.b);
-    doc.text("continued", pageWidth - margin, 20, { align: "right" });
+  function rule(at: number, thickness: number, color: string) {
+    doc.setDrawColor(color);
+    doc.setLineWidth(thickness);
+    doc.line(left, at, right, at);
   }
 
-  drawFirstBanner();
+  function wrap(text: string, available: number): string[] {
+    // Leave a little room for differences between PDF viewers' font metrics.
+    return doc.splitTextToSize(text, available - 2);
+  }
 
-  let y = 82;
+  function pageHeader() {
+    font(18, ink, true);
+    const titles = wrap(title, width - 84);
+    doc.text(titles, left, 42);
+    font(8, slate, true);
+    doc.text("BMAMMS", right - 6, 41, { align: "right", charSpace: 1.2 });
+    font(8.5, muted);
+    const details = [meta.hospital, meta.subtitle, `Generated ${generated}`]
+      .filter(Boolean).map(pdfText).join("  |  ");
+    const lines = wrap(details, width);
+    y = 58 + (titles.length - 1) * 21;
+    doc.text(lines, left, y);
+    y += 12 + (lines.length - 1) * 10;
+    rule(y, 0.75, "#1F2933");
+  }
 
-  // KPI strip
-  const kpis = meta.kpis.slice(0, 4);
-  if (kpis.length > 0) {
-    const gap = 8;
-    const boxWidth = (contentWidth - gap * (kpis.length - 1)) / kpis.length;
-    const boxHeight = 46;
-    kpis.forEach((kpi, index) => {
-      const x = margin + index * (boxWidth + gap);
-      doc.setFillColor(248, 250, 252);
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(x, y, boxWidth, boxHeight, 4, 4, "FD");
-      doc.setTextColor(SLATE.r, SLATE.g, SLATE.b);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(6.5);
-      doc.text(fitText(doc, kpi.label.toUpperCase(), boxWidth - 10), x + 5, y + 12);
-      doc.setTextColor(TEXT.r, TEXT.g, TEXT.b);
-      let size = 13;
+  function summary() {
+    if (!meta.kpis.length) return;
+    const slot = width / meta.kpis.length;
+    const available = slot - 22;
+    const items = meta.kpis.map(kpi => {
+      font(6.5, caption, true);
+      const label = wrap(pdfText(kpi.label).toUpperCase(), available);
+      font(7, caption);
+      const hint = kpi.hint ? wrap(pdfText(kpi.hint), available) : [];
+      font(14.5, ink, true);
+      const value = pdfText(kpi.value);
+      const size = Math.min(14.5, Math.max(10, 14.5 * (available - 3) / doc.getTextWidth(value)));
       doc.setFontSize(size);
-      const value = cellText(kpi.value);
-      while (size > 7 && doc.getTextWidth(value) > boxWidth - 10) {
-        size -= 0.5;
-        doc.setFontSize(size);
+      return { label, hint, size, value: wrap(value, available) };
+    });
+    const valueY = y + 26 + Math.max(...items.map(item => item.label.length)) * 8;
+    const hintY = valueY + 13 + (Math.max(...items.map(item => item.value.length)) - 1) * 17;
+    const end = hintY + 5 + Math.max(...items.map(item => item.hint.length)) * 8;
+    items.forEach((item, i) => {
+      const x = left + slot * i;
+      if (i) {
+        doc.setLineWidth(0.4);
+        doc.setDrawColor("#E2E2DE");
+        doc.line(x, y + 10, x, end - 10);
       }
-      doc.text(fitText(doc, value, boxWidth - 10), x + 5, y + 30);
-      if (kpi.hint) {
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(6);
-        doc.setTextColor(SLATE.r, SLATE.g, SLATE.b);
-        doc.text(fitText(doc, kpi.hint, boxWidth - 10), x + 5, y + 40);
-      }
+      const inset = i ? 11 : 0;
+      font(6.5, caption, true);
+      doc.text(item.label, x + inset, y + 15);
+      font(item.size, ink, true);
+      doc.text(item.value, x + inset, valueY);
+      font(7, caption);
+      if (item.hint.length) doc.text(item.hint, x + inset, hintY);
     });
-    y += boxHeight + 12;
+    y = end;
+    rule(y, 0.4, "#D6D6D2");
   }
 
-  // Chart capture
-  if (meta.chartImage) {
-    const chartWidth = Math.min(contentWidth, 330);
-    const chartHeight = 150;
-    doc.setFillColor(255, 255, 255);
-    doc.setDrawColor(226, 232, 240);
-    doc.roundedRect(margin, y, chartWidth, chartHeight, 4, 4, "D");
-    try {
-      doc.addImage(meta.chartImage, "PNG", margin + 2, y + 2, chartWidth - 4, chartHeight - 4);
-      y += chartHeight + 12;
-    } catch {
-      // A failed capture must never block the PDF table.
-    }
-  }
-
-  const weights = meta.columns.map((column) => column.weight ?? 1);
-  const weightTotal = weights.reduce((sum, weight) => sum + weight, 0) || 1;
-  const colWidths = weights.map((weight) => (contentWidth * weight) / weightTotal);
-  const colX = colWidths.reduce<number[]>((acc, _width, index) => {
-    acc.push(index === 0 ? margin : acc[index - 1]! + colWidths[index - 1]!);
-    return acc;
-  }, []);
-
-  const rowHeight = 16;
-
-  function drawTableHeader() {
-    doc.setFillColor(CLINICAL.r, CLINICAL.g, CLINICAL.b);
-    doc.rect(margin, y, contentWidth, rowHeight, "F");
-    doc.setTextColor(255, 255, 255);
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(7);
-    meta.columns.forEach((column, index) => {
-      const width = colWidths[index]!;
-      const right = column.align === "right";
-      doc.text(
-        fitText(doc, column.label.toUpperCase(), width - 8),
-        right ? colX[index]! + width - 4 : colX[index]! + 4,
-        y + 10.5,
-        { align: right ? "right" : "left" },
-      );
-    });
-    y += rowHeight;
-  }
-
-  drawTableHeader();
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7);
-
-  meta.rows.forEach((row, rowIndex) => {
-    if (y + rowHeight > pageHeight - margin - 18) {
-      doc.addPage();
-      drawContinuationBanner();
-      y = 44;
-      drawTableHeader();
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(7);
-    }
-
-    if (rowIndex % 2 === 1) {
-      doc.setFillColor(248, 250, 252);
-      doc.rect(margin, y, contentWidth, rowHeight, "F");
-    }
-    doc.setTextColor(TEXT.r, TEXT.g, TEXT.b);
-    meta.columns.forEach((column, index) => {
-      const width = colWidths[index]!;
-      const right = column.align === "right";
-      doc.text(
-        fitText(doc, cellText(row[column.key]), width - 8),
-        right ? colX[index]! + width - 4 : colX[index]! + 4,
-        y + 10.5,
-        { align: right ? "right" : "left" },
-      );
-    });
-    doc.setDrawColor(241, 245, 249);
-    doc.line(margin, y + rowHeight, margin + contentWidth, y + rowHeight);
-    y += rowHeight;
+  const totalWeight = meta.columns.reduce((sum, col) => sum + (col.weight ?? 1), 0);
+  let edge = left;
+  const columns = meta.columns.map((column, index) => {
+    const start = edge;
+    edge = index === meta.columns.length - 1 ? right : start + width * (column.weight ?? 1) / totalWeight;
+    const align = column.align ?? "left";
+    return { ...column, align, x: align === "right" ? edge - 5 : start + 5, available: edge - start - 10 };
   });
 
-  if (meta.note) {
-    if (y + 30 > pageHeight - margin) {
-      doc.addPage();
-      drawContinuationBanner();
-      y = 44;
+  function measure(values: string[], header = false, size = 8) {
+    font(size, "#1F2328", header);
+    const cells = columns.map((col, i) => wrap(values[i]!, col.available));
+    const leading = size * 1.28;
+    const height = Math.max(...cells.map(cell => cell.length)) * leading + 11;
+    return { cells, header, size, leading, height };
+  }
+
+  function drawRow(row: ReturnType<typeof measure>) {
+    const { cells, header, size, leading, height } = row;
+    if (header) rule(y, 0.35, "#D6D6D2");
+    font(size, "#1F2328", header);
+    cells.forEach((lines, i) => {
+      const { x, align } = columns[i]!;
+      const baseline = y + (height - lines.length * leading) / 2 + size;
+      lines.forEach((line, j) => doc.text(line, x, baseline + j * leading, { align }));
+    });
+    y += height;
+    rule(y, header ? 0.6 : 0.35, header ? "#2C2E30" : "#E5E5E0");
+  }
+
+  pageHeader();
+  const pageTop = y;
+  summary();
+  const heading = measure(columns.map(col => pdfText(col.label)), true);
+  font(7.5, muted);
+  const notes = meta.note ? wrap(pdfText(meta.note), width) : [];
+  const noteSpace = notes.length ? 9 + notes.length * 9 : 0;
+  const sections = meta.pdfSections ?? [{ title: "", rows: meta.rows }];
+
+  sections.forEach((section, sectionIndex) => {
+    const last = sectionIndex === sections.length - 1;
+    const topSpace = section.title ? 36 : 16;
+    const headerHeight = topSpace + (section.rows.length ? heading.height : 0);
+    const reserve = last ? noteSpace : 0;
+
+    function beginTable() {
+      y += topSpace;
+      if (section.title) {
+        font(10, ink, true);
+        doc.text(pdfText(section.title), left, y - 10);
+        font(7.5, caption);
+        const count = section.rows.length;
+        doc.text(`${count} ${count === 1 ? "record" : "records"}`, right, y - 10, { align: "right" });
+      }
+      if (section.rows.length) drawRow(heading);
     }
-    doc.setFont("helvetica", "italic");
-    doc.setFontSize(7.5);
-    doc.setTextColor(SLATE.r, SLATE.g, SLATE.b);
-    doc.text(doc.splitTextToSize(meta.note, contentWidth), margin, y + 14);
+
+    function nextPage() {
+      doc.addPage();
+      pageHeader();
+    }
+
+    if (!section.rows.length) {
+      if (y + headerHeight + 16 + reserve > bottom) nextPage();
+      beginTable();
+      font(8, muted);
+      doc.text("No records match the current filters.", left, y + 10);
+      y += 16;
+      return;
+    }
+
+    section.rows.forEach((record, index) => {
+      const values = columns.map(col => pdfText(record[col.key]));
+      const extra = index === section.rows.length - 1 ? reserve : 0;
+      const capacity = bottom - pageTop - headerHeight - extra;
+      let row = measure(values);
+      // Exceptionally long free-text reasons must fit on one sheet with their record.
+      while (row.height > capacity && row.size > 5) {
+        row = measure(values, false, row.size - 0.25);
+      }
+      if (row.height > capacity) throw new Error("A record is too long for one PDF page. Export to Excel for the full text.");
+      const newPage = y + (index === 0 ? headerHeight : 0) + row.height + extra > bottom;
+      if (newPage) nextPage();
+      if (index === 0 || newPage) beginTable();
+      drawRow(row);
+    });
+  });
+
+  if (notes.length) {
+    font(7.5, muted);
+    doc.text(notes, left, y + 16);
   }
 
   const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page += 1) {
+  for (let page = 1; page <= pages; page++) {
     doc.setPage(page);
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(6.5);
-    doc.setTextColor(148, 163, 184);
-    doc.text(`${meta.code} · BMAMMS · Phase 1`, margin, pageHeight - 16);
-    doc.text(`Page ${page} of ${pages} · ${generated}`, pageWidth - margin, pageHeight - 16, {
-      align: "right",
-    });
+    rule(footer, 0.35, "#DCDCD8");
+    font(7.5, slate);
+    doc.text(`BMAMMS  |  ${title}`, left, footer + 15);
+    doc.text(`Page ${page} of ${pages}  |  ${generated}`, right, footer + 15, { align: "right" });
   }
-
   doc.save(`${meta.fileBase}.pdf`);
+}
+
+export function stickerPdf(qr: string, hospital: string, code: string, equipment: string, department: string, serial: string | null) {
+  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: [100, 60] });
+  doc.setDrawColor("#2C2E30").setLineWidth(0.18).rect(1, 1, 98, 58);
+  doc.setTextColor("#2C2E30").setFont("helvetica", "bold").setFontSize(10);
+  doc.text(hospital, 5, 8);
+  doc.line(5, 11, 95, 11);
+  doc.addImage(qr, "PNG", 2, 14, 42, 42, undefined, "FAST");
+  function block(text: string, top: number, height: number, size: number, bold = false) {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    let lines: string[];
+    do {
+      doc.setFontSize(size);
+      lines = doc.splitTextToSize(text.replace(/[\u2013\u2014]/g, "-"), 50);
+      if (lines.length * size * 0.42 <= height) break;
+      size -= 0.25;
+    } while (size >= 4);
+    doc.text(lines, 45, top, { baseline: "top" });
+  }
+  block(code, 15, 8, 14, true);
+  block(equipment, 24, 12, 10, true);
+  block(department, 37, 10, 9);
+  if (serial) block("S/N " + serial, 48, 9, 8);
+  return doc.output("blob");
 }

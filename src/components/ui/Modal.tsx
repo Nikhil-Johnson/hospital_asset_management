@@ -55,10 +55,10 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`my-auto w-full ${SIZES[size]} rounded-2xl bg-white shadow-2xl`}
+        className={`my-auto flex max-h-[calc(100dvh-2rem)] w-full flex-col overflow-hidden sm:max-h-[calc(100dvh-3rem)] ${SIZES[size]} rounded-2xl bg-white shadow-2xl`}
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
           <div className="min-w-0">
             <h2 className="text-base font-semibold text-slate-900">{title}</h2>
             {description ? <p className="mt-0.5 text-xs text-slate-500">{description}</p> : null}
@@ -72,9 +72,9 @@ export function Modal({
             <X className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <div className={`max-h-[calc(100vh-13rem)] overflow-y-auto px-5 py-4 ${bodyClassName}`}>{children}</div>
+        <div className={`min-h-0 overflow-y-auto overscroll-contain px-5 py-4 ${bodyClassName}`}>{children}</div>
         {footer ? (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-3">
             {footer}
           </div>
         ) : null}

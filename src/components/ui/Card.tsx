@@ -7,7 +7,7 @@ type CardProps = {
 
 export function Card({ children, className = "" }: CardProps) {
   return (
-    <section className={`rounded-md border border-stone-200/80 bg-white ${className}`}>{children}</section>
+    <section data-refresh-surface className={`rounded-md border border-stone-200/80 bg-white ${className}`}>{children}</section>
   );
 }
 

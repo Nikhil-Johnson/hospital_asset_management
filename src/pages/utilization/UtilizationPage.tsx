@@ -1,5 +1,8 @@
+import { todayIso } from "@/lib/format";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useMemo, useState } from "react";
-import { Activity, Plus, RefreshCw, Search } from "lucide-react";
+import { Activity, Plus, Search } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useUtilizationData } from "@/hooks/useUtilizationData";
 import { Badge } from "@/components/ui/Badge";
@@ -45,42 +48,31 @@ export function UtilizationPage() {
   }, [data.logs, dateFilter, search, shiftFilter]);
 
   const stats = useMemo(() => {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = todayIso();
     return {
       total: data.logs.length,
       today: data.logs.filter((log) => log.log_date === today).length,
       hours: data.logs.reduce((sum, log) => sum + (log.operating_hours ?? 0), 0),
-      cases: data.logs.reduce((sum, log) => sum + log.cases_or_scans_count, 0),
+      cases: data.logs.reduce((sum, log) => sum + (log.cases_or_scans_count ?? 0), 0),
     };
   }, [data.logs]);
 
   const selectableAssets = useMemo(() => {
     if (!appUser) return [];
-    if (role === "TECHNICIAN") {
-      return data.assets.filter((asset) => asset.current_department_id === appUser.department_id);
-    }
     return data.assets.filter((asset) => asset.operational_status !== "DISPOSED");
-  }, [appUser, data.assets, role]);
+  }, [appUser, data.assets]);
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Daily Utilization Logs</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Shift-wise operating hours and case/scan counts.
+            Record operating hours or cases and scans for each shift.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {canLog ? (
             <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setLogOpen(true)}>
               Log shift utilization
@@ -101,9 +93,9 @@ export function UtilizationPage() {
       ) : null}
 
       <div className="kpi-strip">
-        <SummaryTile label="Logs" value={stats.total} hint="Visible to your role" />
+        <SummaryTile label="Logs" value={stats.total} hint="Recorded shifts" />
         <SummaryTile label="Logged today" value={stats.today} hint="Current date" />
-        <SummaryTile label="Operating hours" value={stats.hours.toFixed(1)} hint="Sum across visible logs" />
+        <SummaryTile label="Operating hours" value={Number(stats.hours.toFixed(2))} hint="Sum across visible logs" />
         <SummaryTile label="Cases / scans" value={stats.cases} hint="Aggregate count only" tone="neutral" />
       </div>
 
@@ -111,11 +103,10 @@ export function UtilizationPage() {
         <CardHeader
           title="Utilization register"
           description={
-            role === "DEPT_HOD" || role === "DEPT_USER" || role === "TECHNICIAN"
+            role === "DEPT_HOD" || role === "DEPT_USER"
               ? "Department-scoped shift logs for your machines."
               : "Hospital-wide shift-level utilisation."
           }
-          action={<Badge tone="clinical">{filtered.length} shown</Badge>}
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -132,11 +123,9 @@ export function UtilizationPage() {
                 aria-label="Search utilization logs"
               />
             </div>
-            <input
-              type="date"
+            <DatePicker
               value={dateFilter}
-              onChange={(event) => setDateFilter(event.target.value)}
-              className={`${inputClass} w-auto`}
+              onChange={(date) => setDateFilter(date)}
               aria-label="Filter by log date"
             />
             <select
@@ -172,10 +161,10 @@ export function UtilizationPage() {
               title={data.loading ? "Loading utilization logs…" : "No logs in this view"}
               description={
                 data.loading
-                  ? "Showing daily utilization logs with your role scope."
+                  ? "Loading shift records."
                   : canLog
                     ? "Log a shift to start tracking operating hours and throughput."
-                    : "Technicians and Biomedical Staff record shift utilisation."
+                    : "No shifts have been logged for these filters."
               }
               action={
                 canLog && data.logs.length === 0 ? (
@@ -221,10 +210,10 @@ export function UtilizationPage() {
                         {log.department?.dept_name ?? "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
-                        {log.operating_hours !== null ? `${log.operating_hours} h` : "Not set"}
+                        {(log.operating_hours ?? 0) > 0 ? `${log.operating_hours} h` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-xs font-semibold text-slate-800">
-                        {log.cases_or_scans_count}
+                        {log.cases_or_scans_count || "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-[11px] text-slate-600">
                         {log.logger?.full_name ?? "Not set"}

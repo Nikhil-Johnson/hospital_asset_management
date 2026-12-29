@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download, FileText } from "lucide-react";
-import { openDocument } from "@/lib/storage";
+import { getSignedDocumentUrl, MissingDocument } from "@/lib/storage";
 import { friendlyError } from "@/lib/errors";
 
 /**
@@ -16,6 +16,7 @@ export function DocumentLink({
   label?: string;
   className?: string;
 }) {
+  const [fallback, setFallback] = useState<{ path: string; url: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,11 +31,15 @@ export function DocumentLink({
         disabled={busy}
         onClick={async () => {
           setBusy(true);
+          setFallback(undefined);
           setError(null);
           try {
-            await openDocument(path);
+            const url = await getSignedDocumentUrl(path);
+            if (!window.open(url, "_blank", "noopener,noreferrer")) setFallback({ path, url });
           } catch (cause) {
-            setError(friendlyError(cause));
+            setError(cause instanceof MissingDocument
+              ? (/certificate/i.test(label) ? "Certificate file not uploaded yet." : "Document not uploaded yet.")
+              : friendlyError(cause));
           } finally {
             setBusy(false);
           }
@@ -42,8 +47,9 @@ export function DocumentLink({
         className={`inline-flex items-center gap-1 text-xs font-semibold text-clinical-700 underline-offset-2 hover:underline disabled:opacity-60 ${className}`}
       >
         {busy ? <FileText className="size-3.5 animate-pulse" aria-hidden="true" /> : <Download className="size-3.5" aria-hidden="true" />}
-        {busy ? "Signing…" : label}
+        {busy ? "Opening..." : label}
       </button>
+      {fallback?.path === path && <a className="text-xs underline" target="_blank" rel="noopener noreferrer" href={fallback.url}>Open PDF</a>}
       {error ? <span className="mt-0.5 text-[10px] text-rose-600">{error}</span> : null}
     </span>
   );

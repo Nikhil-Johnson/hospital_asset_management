@@ -1,5 +1,7 @@
+import { TextField } from "@/components/ui/TextField";
+import { useAuth } from "@/context/AuthContext";
 import { useMemo, useState, type FormEvent } from "react";
-import { Mail, Pencil, ShieldCheck, Users } from "lucide-react";
+import { Mail, Pencil, Users } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner } from "@/components/ui/Feedback";
@@ -90,10 +92,10 @@ function UserModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Full name" required htmlFor="user-name">
-            <input
+            <TextField rule="person"
               id="user-name"
               value={form.full_name}
-              onChange={(event) => setForm((prev) => ({ ...prev, full_name: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, full_name: draft }))}
               className={inputClass}
               required
             />
@@ -102,19 +104,19 @@ function UserModal({
             <input id="user-email" value={user.email} className={inputClass} disabled />
           </Field>
           <Field label="Designation" htmlFor="user-designation">
-            <input
+            <TextField rule="name"
               id="user-designation"
               value={form.designation}
-              onChange={(event) => setForm((prev) => ({ ...prev, designation: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, designation: draft }))}
               className={inputClass}
               placeholder="e.g. Senior Biomedical Engineer"
             />
           </Field>
           <Field label="Mobile" htmlFor="user-mobile">
-            <input
+            <TextField rule="phone"
               id="user-mobile"
               value={form.mobile}
-              onChange={(event) => setForm((prev) => ({ ...prev, mobile: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, mobile: draft }))}
               className={inputClass}
             />
           </Field>
@@ -182,6 +184,12 @@ function UserModal({
 }
 
 export function UsersTab({ data }: { data: SettingsData }) {
+  const { role } = useAuth();
+  if (role !== "SUPER_ADMIN" && role !== "HOSPITAL_ADMIN") return null;
+  return <UsersContent data={data} />;
+}
+
+function UsersContent({ data }: { data: SettingsData }) {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
 
@@ -220,7 +228,6 @@ export function UsersTab({ data }: { data: SettingsData }) {
         <CardHeader
           title="Application users"
           description="Roles, departments and account state. Each profile shows its linked login account."
-          action={<Badge tone="neutral">{data.users.length} users</Badge>}
         />
         <CardBody>
           <div className="overflow-x-auto rounded-lg border border-slate-100">
@@ -255,25 +262,22 @@ export function UsersTab({ data }: { data: SettingsData }) {
                           {user.email}
                         </span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5 text-[12.5px] font-medium text-stone-600">
                         {ROLE_LABELS[user.role]}
                       </td>
                       <td className="px-3 py-2.5 text-xs text-slate-600">
                         {department ? `${department.dept_code} · ${department.dept_name}` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={user.is_active ? "success" : "neutral"}>
+                        <Badge status tone={user.is_active ? "success" : "neutral"}>
                           {user.is_active ? "Active" : "Inactive"}
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5">
                         {user.auth_user_id ? (
-                          <Badge tone="clinical">
-                            <ShieldCheck className="size-3" aria-hidden="true" />
-                            Linked
-                          </Badge>
+                          <Badge status tone="success">Linked</Badge>
                         ) : (
-                          <Badge tone="warning">Pending</Badge>
+                          <Badge status tone="warning">Pending</Badge>
                         )}
                       </td>
                       <td className="px-3 py-2.5 text-[11px] text-slate-500">

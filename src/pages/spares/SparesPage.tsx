@@ -1,10 +1,10 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   Boxes,
-  PackagePlus,
   Plus,
-  RefreshCw,
   Search,
   Wallet,
 } from "lucide-react";
@@ -66,7 +66,7 @@ export function SparesPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Biomedical Spares Inventory</h1>
@@ -75,15 +75,7 @@ export function SparesPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {canManage ? (
             <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setAddOpen(true)}>
               Add spare
@@ -115,11 +107,11 @@ export function SparesPage() {
       </div>
 
       {stats.lowList.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-[#991B1B]">
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
           Low stock:
           {stats.lowList.map((spare) => (
-            <Badge key={spare.spare_id} tone={spare.current_stock === 0 ? "danger" : "warning"}>
+            <Badge status key={spare.spare_id} tone="danger">
               {spare.spare_code} · {spare.current_stock}/{spare.reorder_level}
             </Badge>
           ))}
@@ -134,7 +126,6 @@ export function SparesPage() {
               ? "Read-only reorder view for the purchase department."
               : "Rows at or below reorder level are highlighted; zero stock is shown in rose."
           }
-          action={<Badge tone="clinical">{filtered.length} shown</Badge>}
         />
         <CardBody className="space-y-3">
           <div className="relative max-w-md">
@@ -151,6 +142,7 @@ export function SparesPage() {
             />
           </div>
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {filtered.length === 1 ? "is" : "are"} {formatCount(filtered.length, "spare part")}.</p>
           {filtered.length === 0 ? (
             <EmptyState
               icon={Boxes}
@@ -205,7 +197,7 @@ export function SparesPage() {
                             : "Not set"}
                         </td>
                         <td className="px-3 py-2.5">
-                          <Badge tone={zero ? "danger" : low ? "warning" : "success"}>
+                          <Badge status tone={zero || low ? "danger" : "success"}>
                             {spare.current_stock} in stock
                           </Badge>
                         </td>
@@ -244,7 +236,7 @@ export function SparesPage() {
             </div>
           )}
 
-          <Banner tone="info" title="Stock is trigger-owned">
+          <Banner tone="info" title="How stock changes">
             The stock ledger records every receipt, issue and adjustment. It prevents negative stock and alerts the Biomedical Engineer when stock runs low.
           </Banner>
         </CardBody>
@@ -269,7 +261,6 @@ export function SparesPage() {
                   </option>
                 ))}
               </select>
-              <Badge tone="neutral">{ledger.length} rows</Badge>
             </div>
           }
         />
@@ -353,17 +344,13 @@ export function SparesPage() {
               tone: "success",
               message:
                 movement.mode === "IN"
-                  ? `Stock receipt recorded for ${movement.spare.spare_code}. The trigger updated current_stock.`
+                  ? `Stock receipt recorded for ${movement.spare.spare_code}.`
                   : `Adjustment recorded for ${movement.spare.spare_code}.`,
             });
           }}
         />
       ) : null}
 
-      <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] text-slate-500">
-        <PackagePlus className="size-4 shrink-0 text-clinical-600" aria-hidden="true" />
-        Purchasing can use this read-only view to see what needs reordering. Stock receipts are recorded by Biomedical Staff.
-      </div>
     </div>
   );
 }

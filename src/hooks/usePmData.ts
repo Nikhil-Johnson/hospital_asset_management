@@ -1,3 +1,4 @@
+import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -35,8 +36,8 @@ export type CompletePmInput = {
 /**
  * PM queue. Scope rules (AGENTS.md §11 / Stage 4):
  * - DEPT_HOD: schedules for assets in their own department
- * - BME_STAFF / TECHNICIAN: assigned to them OR unassigned
- * - BME_ENGINEER / SUPER_ADMIN / HOSPITAL_ADMIN: hospital-wide
+ * - BME_STAFF: assigned to them OR unassigned
+ * - BME_ENGINEER / SUPER_ADMIN / HOSPITAL_ADMIN / TECHNICIAN: hospital-wide
  */
 export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
   const [schedules, setSchedules] = useState<PmScheduleWithRefs[]>([]);
@@ -108,6 +109,7 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
 
       if (requestId !== requestRef.current) return;
 
+      const deptScoped = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const assetRows = assetResult.data ?? [];
       const catalogMap = new Map((catalogResult.data ?? []).map((row) => [row.catalog_id, row]));
       const departmentMap = new Map(
@@ -128,10 +130,10 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
       });
 
       const scoped = enriched.filter((schedule) => {
-        if (viewerRole === "DEPT_HOD") {
+        if (deptScoped) {
           return schedule.asset?.current_department_id === viewerDepartment;
         }
-        if (viewerRole === "BME_STAFF" || viewerRole === "TECHNICIAN") {
+        if (viewerRole === "BME_STAFF") {
           return schedule.assigned_to === null || schedule.assigned_to === viewerId;
         }
         return true;
@@ -139,12 +141,13 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
 
       setSchedules(scoped);
       setPmLogs(logResult.data ?? []);
-      setAssets(assetRows);
+      setAssets(deptScoped ? assetRows.filter(asset => asset.current_department_id === viewerDepartment) : assetRows);
       setUsers(userResult.data ?? []);
       setDepartments(departmentResult.data ?? []);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load the PM schedule.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

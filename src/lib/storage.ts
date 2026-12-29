@@ -98,32 +98,20 @@ export async function uploadHospitalDocument({
 export async function getSignedDocumentUrl(path: string, expiresInSeconds = 3600): Promise<string> {
   if (/^https?:\/\//i.test(path)) return path;
 
+  const parts = path.split("/").filter(Boolean);
+  while (parts[0] === DOCUMENT_BUCKET) parts.shift();
+  const key = parts.join("/");
   const { data, error } = await supabase.storage
     .from(DOCUMENT_BUCKET)
-    .createSignedUrl(path, expiresInSeconds);
+    .createSignedUrl(key, expiresInSeconds);
 
+  if (error && (Number(error.status) === 404 || /object not found|not_found|404/i.test(error.message))) {
+    throw new MissingDocument();
+  }
   if (error || !data?.signedUrl) {
     throw new Error(error?.message ?? "Could not create a signed URL for this document.");
   }
   return data.signedUrl;
 }
 
-/**
- * Opens a private document in a new tab. The window is opened synchronously so
- * popup blockers treat it as part of the click, then navigated after signing.
- */
-export async function openDocument(path: string): Promise<void> {
-  const win = window.open("about:blank", "_blank");
-  if (win) win.opener = null;
-  try {
-    const url = await getSignedDocumentUrl(path);
-    if (win) {
-      win.location.href = url;
-    } else {
-      window.location.assign(url);
-    }
-  } catch (cause) {
-    win?.close();
-    throw cause;
-  }
-}
+export class MissingDocument extends Error {}

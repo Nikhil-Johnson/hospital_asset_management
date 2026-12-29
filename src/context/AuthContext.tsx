@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { displayMessage } from "@/lib/display";
 import {
   createContext,
@@ -111,6 +112,7 @@ async function resolveProfile(email: string, authUserId: string): Promise<Profil
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [session, setSession] = useState<Session | null>(null);
   const [appUser, setProfile] = useState<UserRow | null>(null);
@@ -300,7 +302,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAppUser(null);
     setNotice(null);
     setStatus("unauthenticated");
-  }, [setAppUser]);
+    navigate("/login", { replace: true, state: null });
+  }, [navigate, setAppUser]);
 
   const authId = session?.user.id;
   const authEmail = session?.user.email;

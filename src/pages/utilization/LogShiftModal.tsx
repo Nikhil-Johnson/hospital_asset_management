@@ -1,7 +1,11 @@
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { Activity, Info } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
-import { Button, Field, FormGrid, inputClass, selectClass, textareaClass } from "@/components/ui/Form";
+import { Button, Field, FormGrid, selectClass, textareaClass } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { SHIFT_LABELS } from "@/lib/display";
 import { friendlyError } from "@/lib/errors";
@@ -25,8 +29,9 @@ export function LogShiftModal({
   const [assetId, setAssetId] = useState("");
   const [logDate, setLogDate] = useState(todayIso());
   const [shift, setShift] = useState<ShiftName>("MORNING");
-  const [operatingHours, setOperatingHours] = useState("");
-  const [casesOrScans, setCasesOrScans] = useState("0");
+  const [metric, setMetric] = useState("hours");
+  const [usage, setUsage] = useState("");
+  const isHours = metric === "hours";
   const [remarks, setRemarks] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,14 +49,9 @@ export function LogShiftModal({
       setError("Enter the log date.");
       return;
     }
-    const hours = operatingHours === "" ? null : Number(operatingHours);
-    if (hours !== null && (Number.isNaN(hours) || hours < 0 || hours > 24)) {
-      setError("Operating hours must be between 0 and 24.");
-      return;
-    }
-    const cases = Number(casesOrScans);
-    if (!Number.isInteger(cases) || cases < 0) {
-      setError("Cases / scans must be a whole number of zero or more.");
+    const value = Number(usage);
+    if (!Number.isFinite(value) || value <= 0 || (isHours ? value > 24 : !Number.isInteger(value))) {
+      setError(isHours ? "Enter 0.1 to 24 hours." : "Enter 1 to 1,000 cases or scans.");
       return;
     }
 
@@ -61,8 +61,8 @@ export function LogShiftModal({
         assetId,
         logDate,
         shift,
-        operatingHours: hours,
-        casesOrScans: cases,
+        operatingHours: isHours ? value : null,
+        casesOrScans: isHours ? 0 : value,
         remarks: remarks.trim() || null,
       });
       onClose();
@@ -117,13 +117,11 @@ export function LogShiftModal({
             </select>
           </Field>
           <Field label="Log date" required htmlFor="util-date">
-            <input
+            <DatePicker
               id="util-date"
-              type="date"
               value={logDate}
               max={todayIso()}
-              onChange={(event) => setLogDate(event.target.value)}
-              className={inputClass}
+              onChange={(date) => setLogDate(date)}
               required
             />
           </Field>
@@ -141,36 +139,36 @@ export function LogShiftModal({
               ))}
             </select>
           </Field>
-          <Field label="Operating hours" htmlFor="util-hours" hint="0–24 hours; leave blank if unknown.">
-            <input
-              id="util-hours"
-              type="number"
-              min={0}
-              max={24}
-              step="0.5"
-              value={operatingHours}
-              onChange={(event) => setOperatingHours(event.target.value)}
-              className={inputClass}
-              placeholder="e.g. 6.5"
-            />
+          <Field label="Usage metric" required htmlFor="util-metric">
+            <select
+              id="util-metric"
+              className={selectClass}
+              value={metric}
+              onChange={(event) => {
+                setMetric(event.target.value);
+                setUsage("");
+                setError(null);
+              }}
+            >
+              <option value="hours">Operating hours</option>
+              <option value="cases">Cases / scans</option>
+            </select>
           </Field>
-          <Field label="Cases / scans" required htmlFor="util-cases">
-            <input
-              id="util-cases"
-              type="number"
-              min={0}
-              step={1}
-              value={casesOrScans}
-              onChange={(event) => setCasesOrScans(event.target.value)}
-              className={inputClass}
+          <Field label={isHours ? "Operating hours" : "Cases / scans"} required htmlFor="util-usage">
+            <NumericInput
+              id="util-usage"
+              rule={isHours ? limits.hours : limits.cases}
+              value={usage}
+              onValueChange={setUsage}
+              placeholder={isHours ? "e.g. 6.5" : "e.g. 12"}
               required
             />
           </Field>
           <Field label="Remarks" htmlFor="util-remarks" className="sm:col-span-2">
-            <textarea
+            <TextField rule="note" multiline
               id="util-remarks"
               value={remarks}
-              onChange={(event) => setRemarks(event.target.value)}
+              onValueChange={(draft) => setRemarks(draft)}
               className={textareaClass}
               placeholder="Downtime reason, throughput observation, shift handover note…"
             />

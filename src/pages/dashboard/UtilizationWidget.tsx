@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/display";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -7,7 +8,7 @@ import { buildUtilizationModel, metrics, parseLocalDateKey, toLocalDateKey, type
 
 const periods = [7, 14, "all"] as const;
 const keys = Object.keys(metrics) as Metric[];
-const periodName = (period: Period) => period === "all" ? "All recent logs" : `Last ${period} days`;
+const periodName = (period: Period) => period === "all" ? "All recent logs" : `Last ${formatCount(period, "day")}`;
 const dateLabel = (key: string, full = false) =>
   parseLocalDateKey(key).toLocaleDateString("en-GB", full
     ? { day: "numeric", month: "long", year: "numeric" }
@@ -107,7 +108,7 @@ function MetricStrip({ model, metric, select }: { model: Model; metric: Metric; 
           className="flex min-w-0 flex-col justify-between gap-1 pb-3 text-left text-stone-500 transition-colors hover:text-stone-900 aria-pressed:text-[#115E59]">
           <span className="text-[11px] font-medium wrap-anywhere sm:text-xs">{metrics[key]}</span>
           <strong className="text-xl font-semibold tracking-tight text-stone-900 sm:text-2xl">
-            {key === "hours" ? model.totals.hours.toFixed(1) : model.totals[key]}
+            {key === "hours" ? Number(model.totals.hours.toFixed(2)) : model.totals[key]}
           </strong>
         </button>
       ))}
@@ -192,8 +193,8 @@ export function UtilizationWidget({
       </div>
       {loading ? <p role="status">Loading utilization...</p> : <>
         <MetricStrip model={model} metric={metric} select={selectMetric} />
-        {model.totals.logs === 0 ? (
-          <div className="grid h-52 place-items-center text-sm text-stone-500">No shift logs for this period.</div>
+        {model.totals[metric] === 0 ? (
+          <div className="grid h-52 place-items-center text-sm text-stone-500">{model.totals.logs ? "No " + metrics[metric].toLowerCase() + " recorded for this period." : "No shift logs for this period."}</div>
         ) : (
           <div className="mt-5 h-60 min-w-0">
             <ResponsiveContainer width="100%" height="100%" onResize={width => setNarrow(width < 400)}>

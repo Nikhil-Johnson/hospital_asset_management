@@ -1,3 +1,4 @@
+import { TextField } from "@/components/ui/TextField";
 import { useMemo, useState, type FormEvent } from "react";
 import { Info, Wrench } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -131,10 +132,10 @@ export function CreateServiceCallModal({
         </FormGrid>
 
         <Field label="Fault description" required htmlFor="ticket-fault">
-          <textarea
+          <TextField rule="description" multiline
             id="ticket-fault"
             value={faultDescription}
-            onChange={(event) => setFaultDescription(event.target.value)}
+            onValueChange={(draft) => setFaultDescription(draft)}
             className={textareaClass}
             placeholder="Describe the failure, error codes, when it started and patient-safety impact…"
             required

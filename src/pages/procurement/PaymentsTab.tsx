@@ -1,3 +1,8 @@
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { formatCount } from "@/lib/display";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { Banknote, Plus, Receipt, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -58,9 +63,6 @@ export function PaymentsTab({
           description="Per-milestone payment rows linked to a purchase order and, optionally, the registered asset."
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="neutral">{payments.length} milestones</Badge>
-              <Badge tone="success">{formatCurrency(totals.paid)} recorded</Badge>
-              <Badge tone="warning">{totals.pending} pending</Badge>
               <Button
                 size="sm"
                 icon={<Plus className="size-3.5" aria-hidden="true" />}
@@ -86,6 +88,7 @@ export function PaymentsTab({
             </Banner>
           ) : null}
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {payments.length === 1 ? "is" : "are"} {formatCount(payments.length, "payment")}.</p>
           {payments.length === 0 ? (
             <EmptyState
               icon={Receipt}
@@ -132,7 +135,7 @@ export function PaymentsTab({
                         <p className="font-mono text-[10px] text-slate-500">{payment.reference_no ?? "No reference"}</p>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={PAYMENT_TONES[payment.payment_status]}>
+                        <Badge status tone={PAYMENT_TONES[payment.payment_status]}>
                           {PAYMENT_LABELS[payment.payment_status]}
                         </Badge>
                         <p className="mt-1 text-[10px] text-slate-500">
@@ -170,7 +173,7 @@ export function PaymentsTab({
           onSubmit={async (input) => {
             await onRecord(input);
             setModalOpen(false);
-            setFeedback({ tone: "success", message: `${input.milestones.length} payment milestone(s) recorded.` });
+            setFeedback({ tone: "success", message: `${formatCount(input.milestones.length, "payment milestone")} recorded.` });
           }}
         />
       ) : null}
@@ -304,7 +307,7 @@ function PaymentModal({
             htmlFor="payment-asset"
             hint={
               selectedPo
-                ? `${poAssets.length} registered asset(s) linked to this PO.`
+                ? `${formatCount(poAssets.length, "registered asset")} linked to this PO.`
                 : "Registering assets against the PO enables per-asset tracking."
             }
           >
@@ -333,6 +336,10 @@ function PaymentModal({
             <span>This submission: <strong className="text-slate-800">{formatCurrency(draftTotal)}</strong></span>
           </div>
         ) : null}
+
+        {selectedPo && Math.round((alreadyPaid + draftTotal) * 100) > Math.round(selectedPo.total_amount * 100) && (
+          <Banner tone="warning">Recorded and proposed payments exceed the purchase order by {formatCurrency(alreadyPaid + draftTotal - selectedPo.total_amount)}.</Banner>
+        )}
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
@@ -369,35 +376,30 @@ function PaymentModal({
                 ) : null}
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
-                <Field label="Label" htmlFor={`milestone-label-${index}`}>
-                  <input
+                <Field label="Label" required htmlFor={`milestone-label-${index}`}>
+                  <TextField rule="person" required
                     id={`milestone-label-${index}`}
                     list="milestone-suggestions"
                     value={milestone.label}
-                    onChange={(event) => updateMilestone(index, { label: event.target.value })}
+                    onValueChange={(draft) => updateMilestone(index, { label: draft })}
                     className={inputClass}
                     placeholder="Advance / Delivery / Final settlement"
                   />
                 </Field>
                 <Field label="Amount (₹)" required htmlFor={`milestone-amount-${index}`}>
-                  <input
+                  <NumericInput
                     id={`milestone-amount-${index}`}
-                    type="number"
-                    min={0}
-                    step="0.01"
+                    rule={limits.amount}
                     value={milestone.amount}
-                    onChange={(event) => updateMilestone(index, { amount: event.target.value })}
-                    className={inputClass}
+                    onValueChange={value => updateMilestone(index, { amount: value })}
                     required
                   />
                 </Field>
                 <Field label="Payment date" required htmlFor={`milestone-date-${index}`}>
-                  <input
+                  <DatePicker
                     id={`milestone-date-${index}`}
-                    type="date"
                     value={milestone.date}
-                    onChange={(event) => updateMilestone(index, { date: event.target.value })}
-                    className={inputClass}
+                    onChange={(date) => updateMilestone(index, { date: date })}
                     required
                   />
                 </Field>
@@ -416,10 +418,10 @@ function PaymentModal({
                   </select>
                 </Field>
                 <Field label="Reference no." htmlFor={`milestone-ref-${index}`}>
-                  <input
+                  <TextField rule="identifier"
                     id={`milestone-ref-${index}`}
                     value={milestone.reference}
-                    onChange={(event) => updateMilestone(index, { reference: event.target.value })}
+                    onValueChange={(draft) => updateMilestone(index, { reference: draft })}
                     className={inputClass}
                     placeholder="UTR / cheque no."
                   />

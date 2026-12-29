@@ -1,3 +1,6 @@
+import { formatCount } from "@/lib/display";
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { useMemo, useState, type FormEvent } from "react";
 import { CalendarCheck, Info } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -124,13 +127,11 @@ export function CompletePmModal({
         <FormSection title="Visit details">
           <FormGrid>
             <Field label="Completion date" required htmlFor="pm-date">
-              <input
+              <DatePicker
                 id="pm-date"
-                type="date"
                 value={performedDate}
                 max={todayIso()}
-                onChange={(event) => setPerformedDate(event.target.value)}
-                className={inputClass}
+                onChange={(date) => setPerformedDate(date)}
                 required
               />
             </Field>
@@ -181,16 +182,16 @@ export function CompletePmModal({
             })}
           </div>
           {failedItems.length > 0 ? (
-            <p className="text-[11px] font-medium text-amber-700">{failedItems.length} item(s) marked as failed.</p>
+            <p className="text-[11px] font-medium text-amber-700">{formatCount(failedItems.length, "item")} marked as failed.</p>
           ) : null}
         </FormSection>
 
         <FormSection title="Notes & fault escalation">
           <Field label="PM remarks" htmlFor="pm-remarks">
-            <textarea
+            <TextField rule="note" multiline
               id="pm-remarks"
               value={remarks}
-              onChange={(event) => setRemarks(event.target.value)}
+              onValueChange={(draft) => setRemarks(draft)}
               className={textareaClass}
               placeholder="Observations, parts replaced, next-visit advice…"
             />
@@ -209,10 +210,10 @@ export function CompletePmModal({
           </label>
           {faultDetected ? (
             <Field label="Fault description" required htmlFor="pm-fault">
-              <textarea
+              <TextField rule="description" multiline
                 id="pm-fault"
                 value={faultDescription}
-                onChange={(event) => setFaultDescription(event.target.value)}
+                onValueChange={(draft) => setFaultDescription(draft)}
                 className={textareaClass}
                 placeholder="What failed, symptoms, immediate risk…"
                 required

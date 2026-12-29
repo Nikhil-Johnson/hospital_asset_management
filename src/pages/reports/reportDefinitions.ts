@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/display";
 import {
   Activity,
   ArrowLeftRight,
@@ -68,6 +69,7 @@ export type ReportResult = {
   columns: ReportColumn[];
   rows: Array<Record<string, string | number>>;
   note?: string;
+  pdfSections?: { title: string; rows: ReportResult["rows"] }[];
 };
 
 export type ReportDefinition = {
@@ -255,7 +257,7 @@ const assetRegister: ReportDefinition = {
         installed: asset.installation_date ? formatDate(asset.installation_date) : "Not set",
         verified: asset.is_verified ? "Yes" : "No",
       })),
-      note: "Permanent asset codes are immutable. Soft-deleted assets are excluded by RLS.",
+      note: "Permanent asset codes are immutable. Removed assets are excluded.",
     };
   },
 };
@@ -373,9 +375,9 @@ const indentPipeline: ReportDefinition = {
       kpis: [
         { label: "Indents raised", value: data.indents.length, hint: "All non-deleted indents", tone: "clinical" },
         {
-          label: "Awaiting approval",
+          label: "Awaiting review",
           value: pending,
-          hint: "Pending HOD Approval + Pending Principal Approval",
+          hint: "Pending HOD Review + Pending Principal Approval",
           tone: pending > 0 ? "warning" : "success",
         },
         {
@@ -422,7 +424,7 @@ const indentPipeline: ReportDefinition = {
         raised: formatDate(indent.created_at),
         age: daysSince(indent.created_at),
       })),
-      note: "Approval chain: Pending HOD Approval → Pending Principal Approval → Approved for Purchase → PO Uploaded → Fulfilled.",
+      note: "The HOD forwards the indent to the Principal for approval before purchasing.",
     };
   },
 };
@@ -456,7 +458,7 @@ const poSpend: ReportDefinition = {
         {
           label: "Outstanding",
           value: formatCurrency(outstanding),
-          hint: "PO value − paid",
+          hint: "PO value less payments",
           tone: outstanding > 0 ? "warning" : "success",
         },
       ],
@@ -666,7 +668,7 @@ const pmCompliance: ReportDefinition = {
 
     return {
       kpis: [
-        { label: "PM occurrences", value: data.pmSchedules.length, hint: "Trigger-generated schedules", tone: "clinical" },
+        { label: "PM occurrences", value: data.pmSchedules.length, hint: "All scheduled visits", tone: "clinical" },
         { label: "Completed", value: completed, hint: `${percent(completed, data.pmSchedules.length)}% of all rows`, tone: "success" },
         {
           label: "Overdue now",
@@ -710,7 +712,7 @@ const pmCompliance: ReportDefinition = {
         overdue: month.overdue,
         compliance: `${month.compliance}%`,
       })),
-      note: "Compliance = completed PM logs ÷ schedules in that month. Schedules are generated automatically.",
+      note: "Monthly compliance is the percentage of scheduled visits completed.",
     };
   },
 };
@@ -1030,7 +1032,7 @@ const transfersReport: ReportDefinition = {
         {
           label: "Condemned / disposed",
           value: disposed,
-          hint: `${data.decommissions.length} condemnation records`,
+          hint: `${formatCount(data.decommissions.length, "condemnation record")}`,
           tone: "neutral",
         },
       ],
@@ -1059,7 +1061,11 @@ const transfersReport: ReportDefinition = {
         { key: "end", label: "Closed / disposed", weight: 1.1 },
       ],
       rows: [...transferRows, ...decommissionRows],
-      note: "Transfers never change the permanent asset code. Condemnation ends at Disposed; no asset row is ever deleted.",
+      pdfSections: [
+        { title: "Transfers", rows: transferRows },
+        { title: "Condemnation and disposal", rows: decommissionRows },
+      ],
+      note: "Permanent asset codes stay the same after a transfer.",
     };
   },
 };
@@ -1074,15 +1080,14 @@ const utilizationReport: ReportDefinition = {
   icon: Activity,
   build: (data) => {
     const totalHours = data.utilization.reduce((sum, log) => sum + (log.operating_hours ?? 0), 0);
-    const totalCases = data.utilization.reduce((sum, log) => sum + log.cases_or_scans_count, 0);
-    const avgHours =
-      data.utilization.length === 0 ? 0 : totalHours / data.utilization.length;
+    const totalCases = data.utilization.reduce((sum, log) => sum + (log.cases_or_scans_count ?? 0), 0);
+    const hourLogs = data.utilization.filter(log => (log.operating_hours ?? 0) > 0).length;
 
     const byDepartment = new Map<string, { hours: number; cases: number }>();
     for (const log of data.utilization) {
       const entry = byDepartment.get(log.department_id) ?? { hours: 0, cases: 0 };
       entry.hours += log.operating_hours ?? 0;
-      entry.cases += log.cases_or_scans_count;
+      entry.cases += log.cases_or_scans_count ?? 0;
       byDepartment.set(log.department_id, entry);
     }
 
@@ -1091,15 +1096,15 @@ const utilizationReport: ReportDefinition = {
         { label: "Shift logs", value: data.utilization.length, hint: "One row per asset/date/shift", tone: "clinical" },
         {
           label: "Operating hours",
-          value: totalHours.toFixed(1),
+          value: Number(totalHours.toFixed(2)),
           hint: "Sum of operating hours",
           tone: "neutral",
         },
-        { label: "Cases / scans", value: totalCases, hint: "Aggregate count, no patient data", tone: "neutral" },
+        { label: "Cases / scans", value: totalCases, hint: "Total across shifts", tone: "neutral" },
         {
           label: "Average per shift",
-          value: `${avgHours.toFixed(1)} h`,
-          hint: "Operating hours ÷ logs",
+          value: hourLogs ? `${Number((totalHours / hourLogs).toFixed(2))} h` : "Not set",
+          hint: "Shifts with hours recorded",
           tone: "neutral",
         },
       ],
@@ -1109,7 +1114,7 @@ const utilizationReport: ReportDefinition = {
         data: Array.from(byDepartment.entries())
           .map(([departmentId, entry]) => ({
             name: departmentName(data, departmentId),
-            "Operating hours": Number(entry.hours.toFixed(1)),
+            "Operating hours": Number(entry.hours.toFixed(2)),
             "Cases / scans": entry.cases,
           }))
           .sort((a, b) => b["Operating hours"] - a["Operating hours"]),
@@ -1132,8 +1137,8 @@ const utilizationReport: ReportDefinition = {
         shift: SHIFT_LABELS[log.shift_name],
         asset: assetLabel(data, log.asset_id),
         department: departmentName(data, log.department_id),
-        hours: log.operating_hours === null ? "Not set" : log.operating_hours.toFixed(1),
-        cases: log.cases_or_scans_count,
+        hours: log.operating_hours || "Not set",
+        cases: log.cases_or_scans_count || "Not set",
         logged: data.maps.user.get(log.logged_by)?.full_name ?? "Not set",
       })),
       note: "Daily utilisation logs store aggregate hours and counts only.",
@@ -1219,7 +1224,7 @@ const gatePassReport: ReportDefinition = {
           daysOut: Math.max(0, Math.round((end - start) / 86_400_000)),
         };
       }),
-      note: "Gate passes move assets but do not change operational status on their own; the service-call flow updates it.",
+      note: "Service calls determine the operational status of assets sent out for repairs.",
     };
   },
 };
@@ -1253,7 +1258,7 @@ const auditReport: ReportDefinition = {
         {
           label: "Audit rows (sample)",
           value: data.auditLogs.length,
-          hint: "Newest 2,000 rows",
+          hint: "Visible events in the latest sample",
           tone: "clinical",
         },
         { label: "Entities tracked", value: entities.size, hint: "Distinct tables", tone: "neutral" },
@@ -1274,7 +1279,7 @@ const auditReport: ReportDefinition = {
         kind: "bar",
         xKey: "name",
         data: AUDIT_ACTIONS.map((action) => ({
-          name: action.replace(/_/g, " ").toLowerCase().replace(/^\w/, (char) => char.toUpperCase()),
+          name: labelOrHumanize(action),
           Events: actions.get(action) ?? 0,
         })),
         series: [{ key: "Events", label: "Events", color: COLORS.violet }],
@@ -1297,7 +1302,7 @@ const auditReport: ReportDefinition = {
         entityId: log.entity_id.slice(0, 8),
         changes: changedFieldCount(log.old_values, log.new_values),
       })),
-      note: "Audit events are recorded automatically. The full diff viewer lives in Settings → Audit Logs.",
+      note: "Audit events are recorded automatically. Authorized users can compare changes in Settings under Audit Logs.",
     };
   },
 };

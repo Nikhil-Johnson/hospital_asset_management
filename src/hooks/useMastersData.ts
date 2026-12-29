@@ -1,3 +1,4 @@
+import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -114,6 +115,7 @@ export function useMastersData(hospitalId: string | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load master data.");
+      return false;
     }
   }, [hospitalId]);
 
@@ -122,6 +124,7 @@ export function useMastersData(hospitalId: string | null) {
   const createCatalog = useCallback(
     async (input: CatalogInput) => {
       if (!hospitalId) throw new Error("No hospital context is available.");
+      if (input.expected_lifespan_years !== null) assertNumber(input.expected_lifespan_years, limits.lifespan);
       const { error: insertError } = await supabase
         .from("master_equipment_catalog")
         .insert({ ...input, hospital_id: hospitalId });
@@ -133,6 +136,7 @@ export function useMastersData(hospitalId: string | null) {
 
   const updateCatalog = useCallback(
     async (catalogId: string, input: CatalogInput) => {
+      if (input.expected_lifespan_years !== null) assertNumber(input.expected_lifespan_years, limits.lifespan);
       const { error: updateError } = await supabase
         .from("master_equipment_catalog")
         .update(input)

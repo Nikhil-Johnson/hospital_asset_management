@@ -1,3 +1,7 @@
+import { TextField } from "@/components/ui/TextField";
+import { formatCount } from "@/lib/display";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { Check, ClipboardList, FileUp, Plus, Search, X } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -8,8 +12,8 @@ import { ConfirmDialog, Modal } from "@/components/ui/Modal";
 import { DocumentLink } from "@/components/documents/DocumentLink";
 import { INDENT_LABELS, INDENT_TONES, FUNDING_LABELS, RISK_LABELS } from "@/lib/display";
 import { friendlyError } from "@/lib/errors";
-import { formatCurrency, formatDate, humanizeEnum } from "@/lib/format";
-import { uploadHospitalDocument } from "@/lib/storage";
+import { formatCurrency, formatDate, formatDateTime, humanizeEnum } from "@/lib/format";
+import { indentErrors, InvalidIndentPdf } from "@/lib/indentValidation";
 import type { IndentWithRefs, RaiseIndentInput } from "@/hooks/useProcurementData";
 import type { FundingCategory, MasterCatalogRow, UserRole, UserRow } from "@/types/bmamms";
 
@@ -82,7 +86,7 @@ export function IndentsTab({
         tone: "success",
         message:
           approveTarget.level === "HOD"
-            ? `${approveTarget.indent.indent_no} approved and sent to the Principal.`
+            ? `${approveTarget.indent.indent_no} forwarded to the Principal.`
             : `${approveTarget.indent.indent_no} approved for purchase.`,
       });
       setApproveTarget(null);
@@ -103,14 +107,10 @@ export function IndentsTab({
               ? `Showing indents raised by ${departmentLabel}.`
               : role === "PURCHASE_DEPT" || role === "ACCOUNTS_ADMIN"
                 ? "Showing approved and PO-uploaded indents ready for procurement."
-                : "Every indent in the hospital, with the HOD → Principal approval chain."
+                : "Every indent in the hospital, with the HOD review and Principal approval."
           }
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="neutral">{indents.length} total</Badge>
-              <Badge tone="warning">
-                {indents.filter((row) => row.status === "PENDING_HOD" || row.status === "PENDING_PRINCIPAL").length} awaiting
-              </Badge>
               {canRaise ? (
                 <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setRaiseOpen(true)}>
                   Raise new indent
@@ -152,16 +152,17 @@ export function IndentsTab({
             </select>
           </div>
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {filtered.length === 1 ? "is" : "are"} {formatCount(filtered.length, "indent")}.</p>
           {filtered.length === 0 ? (
             <EmptyState
               icon={ClipboardList}
               title={loading ? "Loading indents…" : "No indents match"}
               description={
                 loading
-                  ? "Showing indents with your role scope."
+                  ? "Loading purchase requests."
                   : canRaise
                     ? "Raise the first indent for your department to start the approval chain."
-                    : "No indents are visible for your role yet."
+                    : "No indents match the current filters."
               }
             />
           ) : (
@@ -206,7 +207,13 @@ export function IndentsTab({
                           <p className="font-semibold text-slate-800">{formatCurrency(row.approx_cost)}</p>
                         </td>
                         <td className="px-3 py-3">
-                          <Badge tone={INDENT_TONES[row.status]}>{INDENT_LABELS[row.status]}</Badge>
+                          <Badge status tone={INDENT_TONES[row.status]}>{INDENT_LABELS[row.status]}</Badge>
+                          {row.hod_approved_at && (
+                            <p className="mt-1 text-xs text-stone-500">Forwarded {formatDateTime(row.hod_approved_at)}</p>
+                          )}
+                          {row.status === "PENDING_PRINCIPAL" && (
+                            <p className="mt-1 text-xs text-stone-500">Pending Principal Approval</p>
+                          )}
                           {row.rejection_remarks ? (
                             <p className="mt-1 max-w-[180px] text-[10px] leading-snug text-rose-600">{row.rejection_remarks}</p>
                           ) : null}
@@ -227,7 +234,7 @@ export function IndentsTab({
                                   icon={<Check className="size-3.5" aria-hidden="true" />}
                                   onClick={() => setApproveTarget({ indent: row, level })}
                                 >
-                                  Approve
+                                  {level === "HOD" ? "Forward" : "Approve"}
                                 </Button>
                                 <Button
                                   size="sm"
@@ -270,7 +277,7 @@ export function IndentsTab({
 
       <ConfirmDialog
         open={Boolean(approveTarget)}
-        title={approveTarget?.level === "HOD" ? "Approve as HOD?" : "Approve as Principal?"}
+        title={approveTarget?.level === "HOD" ? "Forward to Principal?" : "Approve as Principal?"}
         message={
           approveTarget ? (
             <div className="space-y-2">
@@ -280,13 +287,13 @@ export function IndentsTab({
               </p>
               <p>
                 {approveTarget.level === "HOD"
-                  ? "Moves the indent from Pending HOD Approval to Pending Principal Approval."
+                  ? "Send this indent to the Principal for final approval."
                   : "Moves the indent from Pending Principal Approval to Approved for Purchase."}
               </p>
             </div>
           ) : null
         }
-        confirmLabel="Approve"
+        confirmLabel={approveTarget?.level === "HOD" ? "Forward" : "Approve"}
         tone="primary"
         busy={actionBusy}
         onCancel={() => setApproveTarget(null)}
@@ -325,7 +332,7 @@ function RaiseIndentModal({
 }) {
   const [form, setForm] = useState({
     catalog_id: "",
-    quantity: 1,
+    quantity: "1",
     funding_category: "PLAN_FUND" as FundingCategory,
     approx_cost: "",
     justification: "",
@@ -334,46 +341,32 @@ function RaiseIndentModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [attempted, setAttempted] = useState(false);
+  const [pdfError, setPdfError] = useState("");
+  const errors = indentErrors({ ...form, file });
   const selectedCatalog = catalogs.find((row) => row.catalog_id === form.catalog_id);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!form.catalog_id) {
-      setError("Select an item from the master catalogue.");
-      return;
-    }
+    setAttempted(true);
+    setError(null);
+    if (!file || pdfError || Object.values(errors).some(Boolean)) return;
     if (!appUser?.hospital_id) {
       setError("No hospital context is available.");
       return;
     }
-    if (form.quantity < 1) {
-      setError("Quantity must be at least 1.");
-      return;
-    }
     setSaving(true);
-    setError(null);
     try {
-      let supportingDocPath: string | null = null;
-      if (file) {
-        const upload = await uploadHospitalDocument({
-          hospitalId: appUser.hospital_id,
-          folder: "indents",
-          file,
-          nameHint: selectedCatalog?.equipment_name,
-        });
-        supportingDocPath = upload.path;
-      }
-
       await onSubmit({
-        catalog_id: form.catalog_id,
-        quantity: form.quantity,
-        funding_category: form.funding_category,
-        approx_cost: form.approx_cost ? Number(form.approx_cost) : null,
-        justification: form.justification.trim() || null,
-        supporting_doc_url: supportingDocPath,
+        ...form,
+        quantity: Number(form.quantity),
+        approx_cost: Number(form.approx_cost),
+        justification: form.justification.trim(),
+        file,
       });
     } catch (cause) {
-      setError(friendlyError(cause));
+      if (cause instanceof InvalidIndentPdf) setPdfError(cause.message);
+      else setError(friendlyError(cause));
     } finally {
       setSaving(false);
     }
@@ -397,10 +390,10 @@ function RaiseIndentModal({
         </>
       }
     >
-      <form id="raise-indent-form" onSubmit={handleSubmit} className="space-y-4">
+      <form id="raise-indent-form" onInvalidCapture={() => setAttempted(true)} onSubmit={handleSubmit} className="space-y-4">
         {error ? <Banner tone="danger">{error}</Banner> : null}
 
-        <Field label="Catalogue item" required htmlFor="indent-catalog">
+        <Field label="Catalogue item" required htmlFor="indent-catalog" error={attempted ? errors.catalog : null}>
           <select
             id="indent-catalog"
             value={form.catalog_id}
@@ -422,19 +415,17 @@ function RaiseIndentModal({
           <div className="flex flex-wrap gap-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
             <span>Manufacturer: {selectedCatalog.manufacturer ?? "Not set"}</span>
             <span>· Default risk: {RISK_LABELS[selectedCatalog.default_risk_level]}</span>
-            <span>· Lifespan: {selectedCatalog.expected_lifespan_years ?? "Not set"} yrs</span>
+            <span>· Lifespan: {selectedCatalog.expected_lifespan_years ? formatCount(selectedCatalog.expected_lifespan_years, "year") : "Not set"}</span>
           </div>
         ) : null}
 
         <FormGrid>
           <Field label="Quantity" required htmlFor="indent-quantity">
-            <input
+            <NumericInput
               id="indent-quantity"
-              type="number"
-              min={1}
+              rule={limits.indent}
               value={form.quantity}
-              onChange={(event) => setForm((prev) => ({ ...prev, quantity: Number(event.target.value) }))}
-              className={inputClass}
+              onValueChange={value => setForm(prev => ({ ...prev, quantity: value }))}
               required
             />
           </Field>
@@ -454,30 +445,31 @@ function RaiseIndentModal({
               ))}
             </select>
           </Field>
-          <Field label="Approximate cost (₹)" htmlFor="indent-cost" hint="Whole-indent estimate, not per unit.">
-            <input
+          <Field label="Approximate cost (₹)" required htmlFor="indent-cost" hint="Whole-indent estimate up to ₹100 crore.">
+            <NumericInput
               id="indent-cost"
-              type="number"
-              min={0}
-              step="0.01"
+              rule={limits.amount}
               value={form.approx_cost}
-              onChange={(event) => setForm((prev) => ({ ...prev, approx_cost: event.target.value }))}
-              className={inputClass}
+              onValueChange={value => setForm(prev => ({ ...prev, approx_cost: value }))}
+              required
               placeholder="e.g. 1250000"
             />
           </Field>
           <Field label="Approval route" hint="Set by your role. No manual status entry.">
-            <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              {role === "DEPT_HOD" ? "Pending Principal Approval (HOD-raised)" : "Pending HOD Approval (then Principal)"}
+            <div className="rounded-lg border border-stone-200/90 bg-stone-50 px-3 py-2 text-sm text-stone-600">
+              {role === "DEPT_HOD" ? "Forwarded to Principal" : "Pending HOD Review (then Principal)"}
             </div>
           </Field>
         </FormGrid>
 
-        <Field label="Justification" htmlFor="indent-justification">
-          <textarea
+        <Field label="Justification" required htmlFor="indent-justification"
+          error={attempted ? errors.justification : null}
+          hint={`At least 10 characters. ${form.justification.trim().length} / 1,000`}>
+          <TextField rule="justification" multiline
             id="indent-justification"
+            required
             value={form.justification}
-            onChange={(event) => setForm((prev) => ({ ...prev, justification: event.target.value }))}
+            onValueChange={(draft) => setForm((prev) => ({ ...prev, justification: draft }))}
             className={textareaClass}
             placeholder="Clinical need, replacement reason, expected utilisation…"
           />
@@ -486,14 +478,17 @@ function RaiseIndentModal({
         <Field
           label="Supporting PDF"
           htmlFor="indent-doc"
-          hint="Optional. Stored privately for your hospital."
+          required
+          error={pdfError || (attempted || file ? errors.file : null)}
+          hint="Required (PDF only, max 50 MB). Stored privately for your hospital."
         >
           <input
             id="indent-doc"
+            required
             type="file"
             accept="application/pdf,.pdf"
-            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-            className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-clinical-50 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-clinical-700"
+            onChange={(event) => { setPdfError(""); setFile(event.target.files?.[0] ?? null); }}
+            className={`${inputClass} h-[38px] py-1 text-xs file:mr-3 file:rounded-md file:border-0 file:bg-stone-100 file:px-2.5 file:py-1.5 file:font-medium file:text-stone-700`}
           />
           {file ? <p className="mt-1 text-[11px] text-slate-500">{file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</p> : null}
         </Field>
@@ -557,10 +552,10 @@ function RejectIndentModal({
           {formatCurrency(indent.approx_cost)}
         </p>
         <Field label="Rejection remarks" required htmlFor="reject-remarks">
-          <textarea
+          <TextField rule="description" multiline
             id="reject-remarks"
             value={remarks}
-            onChange={(event) => setRemarks(event.target.value)}
+            onValueChange={(draft) => setRemarks(draft)}
             className={textareaClass}
             placeholder="Why is this indent being rejected?"
             required

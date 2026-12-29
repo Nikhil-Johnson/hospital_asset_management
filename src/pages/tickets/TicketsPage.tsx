@@ -1,6 +1,8 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, Plus, RefreshCw, Search, Wrench } from "lucide-react";
+import { AlertTriangle, Plus, Search, Wrench } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTicketsData } from "@/hooks/useTicketsData";
 import { Badge } from "@/components/ui/Badge";
@@ -109,16 +111,8 @@ export function TicketsPage() {
     };
   }, [data.tickets]);
 
-  const selectableAssets = useMemo(() => {
-    if (!appUser) return [];
-    if (role === "DEPT_HOD" || role === "DEPT_USER" || role === "TECHNICIAN") {
-      return data.assets.filter((asset) => asset.current_department_id === appUser.department_id);
-    }
-    return data.assets;
-  }, [appUser, data.assets, role]);
-
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Breakdown Service Calls</h1>
@@ -128,15 +122,7 @@ export function TicketsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {canCreate ? (
             <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setCreateOpen(true)}>
               Create service call
@@ -167,11 +153,10 @@ export function TicketsPage() {
         <CardHeader
           title="Service call register"
           description={
-            role === "DEPT_HOD" || role === "DEPT_USER" || role === "TECHNICIAN"
-              ? "Calls for your department (technicians also see calls assigned to them)."
+            role === "DEPT_HOD" || role === "DEPT_USER"
+              ? "Calls for your department."
               : "Hospital-wide breakdown calls."
           }
-          action={<Badge tone="clinical">{filtered.length} shown</Badge>}
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -216,14 +201,15 @@ export function TicketsPage() {
             </select>
           </div>
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {filtered.length === 1 ? "is" : "are"} {formatCount(filtered.length, "service call")}.</p>
           {filtered.length === 0 ? (
             <EmptyState
               icon={Wrench}
               title={data.loading ? "Loading service calls…" : "No service calls match"}
               description={
                 data.loading
-                  ? "Showing breakdown service calls for your role scope."
-                  : "Raise a new service call or adjust the filters."
+                  ? "Loading the service call register."
+                  : "Try adjusting the filters."
               }
               action={
                 canCreate && data.tickets.length === 0 ? (
@@ -270,12 +256,12 @@ export function TicketsPage() {
                         <p className="text-[11px] text-slate-500">{ticket.department?.dept_name ?? "Not set"}</p>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={TICKET_PRIORITY_TONES[ticket.priority]}>
+                        <Badge status tone={TICKET_PRIORITY_TONES[ticket.priority]}>
                           {TICKET_PRIORITY_LABELS[ticket.priority]}
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={TICKET_STATUS_TONES[ticket.status]}>
+                        <Badge status tone={TICKET_STATUS_TONES[ticket.status]}>
                           {TICKET_STATUS_LABELS[ticket.status]}
                         </Badge>
                       </td>
@@ -297,18 +283,12 @@ export function TicketsPage() {
             </div>
           )}
 
-          {!canCreate ? (
-            <Banner tone="info" title="Read-only call creation">
-              Creating service calls is limited to Super Admin, Hospital Admin, Biomedical Engineer, Biomedical Staff, Department HOD and Department User. You can still work the calls
-              assigned to you.
-            </Banner>
-          ) : null}
         </CardBody>
       </Card>
 
       {canCreate && createOpen ? (
         <CreateServiceCallModal
-          assets={selectableAssets}
+          assets={data.assets}
           catalogs={data.catalogs}
           onClose={closeCreate}
           onSubmit={async (input) => {

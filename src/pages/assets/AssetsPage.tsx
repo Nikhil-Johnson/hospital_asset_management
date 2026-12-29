@@ -1,12 +1,11 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useMemo, useState } from "react";
 import {
-  BadgeCheck,
   Boxes,
   Download,
   Plus,
-  RefreshCw,
   Search,
-  ShieldAlert,
   Upload,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -83,7 +82,7 @@ export function AssetsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Central Asset Registry</h1>
@@ -92,15 +91,7 @@ export function AssetsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {canRegister ? (
             <>
               <Button
@@ -141,15 +132,9 @@ export function AssetsPage() {
         <CardHeader
           title="Asset register"
           description={
-            role === "DEPT_HOD" || role === "DEPT_USER" || role === "TECHNICIAN"
+            role === "DEPT_HOD" || role === "DEPT_USER"
               ? "Department-scoped view of your custodian assets."
               : "Hospital-wide register. Search by permanent code, equipment name or serial number."
-          }
-          action={
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="neutral">{filtered.length} shown</Badge>
-              <Badge tone="clinical">{data.assets.length} total</Badge>
-            </div>
           }
         />
         <CardBody className="space-y-3">
@@ -211,7 +196,7 @@ export function AssetsPage() {
               title={data.loading ? "Loading asset register…" : "No assets match"}
               description={
                 data.loading
-                  ? "Reading assets with your role scope."
+                  ? "Loading the asset register."
                   : canRegister
                     ? "Register a new asset or bulk-import legacy stock to populate the register."
                     : "Adjust the filters or ask Biomedical Staff to register the asset."
@@ -264,25 +249,15 @@ export function AssetsPage() {
                       </td>
                       <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">{asset.serial_number ?? "Not set"}</td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={RISK_TONES[asset.risk_level]}>{RISK_LABELS[asset.risk_level]}</Badge>
+                        <Badge status tone={RISK_TONES[asset.risk_level]}>{RISK_LABELS[asset.risk_level]}</Badge>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={STATUS_TONES[asset.operational_status]}>
+                        <Badge status tone={STATUS_TONES[asset.operational_status]}>
                           {OPERATIONAL_LABELS[asset.operational_status]}
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5">
-                        {asset.is_verified ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                            <BadgeCheck className="size-3.5" aria-hidden="true" />
-                            Verified
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700">
-                            <ShieldAlert className="size-3.5" aria-hidden="true" />
-                            Pending
-                          </span>
-                        )}
+                        <Badge status tone={asset.is_verified ? "success" : "warning"}>{asset.is_verified ? "Verified" : "Pending"}</Badge>
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <Button size="sm" variant="secondary" onClick={() => setSelected(asset)}>
@@ -310,13 +285,6 @@ export function AssetsPage() {
         </CardBody>
       </Card>
 
-      {!canRegister ? (
-        <Banner tone="info" title="Read-only register">
-          Registration and bulk import are limited to Biomedical Staff and Biomedical Engineer. Verification and soft-delete follow
-          the role gate described in the asset detail.
-        </Banner>
-      ) : null}
-
       {selected ? (
         <AssetDetailModal
           asset={selected}
@@ -337,7 +305,7 @@ export function AssetsPage() {
         />
       ) : null}
 
-      {registerOpen && appUser ? (
+      {canRegister && registerOpen && appUser ? (
         <RegisterAssetModal
           appUser={appUser}
           catalogs={data.catalogs}
@@ -352,13 +320,13 @@ export function AssetsPage() {
             setRegisterOpen(false);
             setFeedback({
               tone: "success",
-              message: `${asset.permanent_asset_code} registered. PM schedules were generated by the database trigger.`,
+              message: `${asset.permanent_asset_code} registered. Maintenance schedules were created automatically.`,
             });
           }}
         />
       ) : null}
 
-      {bulkOpen ? (
+      {canRegister && bulkOpen ? (
         <BulkImportModal
           catalogs={data.catalogs}
           departments={data.departments}
@@ -370,7 +338,7 @@ export function AssetsPage() {
             setBulkOpen(false);
             setFeedback({
               tone: "success",
-              message: `${rows.length} asset(s) imported. Each received an immutable permanent code and PM schedules.`,
+              message: `${formatCount(rows.length, "asset")} imported. Each received an immutable permanent code and PM schedules.`,
             });
           }}
         />

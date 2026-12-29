@@ -85,6 +85,10 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
     setError(null);
 
     try {
+      if (viewerRole === "DEPT_HOD" && !viewerDepartment) {
+        setData(null);
+        throw new Error("A department assignment is required.");
+      }
       const [
         hospitalResult,
         assetResult,
@@ -313,6 +317,14 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
         : (decommissionResult.data ?? []);
 
       const assetMap = new Map(scopedAssets.map((asset) => [asset.asset_id, asset]));
+      const auditRows = auditResult.data ?? [];
+      const visibleEntities: Record<string, Set<string>> = {
+        assets: scopedAssetIds,
+        equipment_indents: scopedIndentIds,
+        breakdown_tickets: new Set(scopedTickets.map(ticket => ticket.ticket_id)),
+        asset_transfers: new Set(scopedTransfers.map(transfer => transfer.transfer_id)),
+        decommissioning_records: new Set(scopedDecommissions.map(record => record.decommission_id)),
+      };
       const departmentMap = new Map(departmentRows.map((row) => [row.department_id, row]));
 
       setData({
@@ -336,7 +348,9 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
         transfers: scopedTransfers,
         decommissions: scopedDecommissions,
         utilization: scopedUtilization,
-        auditLogs: auditResult.data ?? [],
+        auditLogs: departmentId
+          ? auditRows.filter(log => visibleEntities[log.entity_table]?.has(log.entity_id))
+          : auditRows,
         maps: {
           catalog: new Map(catalogRows.map((row) => [row.catalog_id, row])),
           department: departmentMap,
@@ -354,6 +368,7 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load the reporting dataset.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

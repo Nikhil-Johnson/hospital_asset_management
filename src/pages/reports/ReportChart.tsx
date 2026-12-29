@@ -1,3 +1,4 @@
+import { usePieHover } from "@/components/ui/ChartTooltip";
 import {
   Area,
   AreaChart,
@@ -39,6 +40,10 @@ const tooltipLabelStyle = { fontSize: 11, color: "#78716C" } as const;
 const legendStyle = { fontSize: 11, paddingTop: 8, color: "#57534E" } as const;
 
 export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
+  const hover = usePieHover(chart.kind === "pie" ? chart.data.map((row, i) => ({
+    label: String(row[chart.xKey]), value: Number(row[chart.series[0]?.key ?? "value"]),
+    color: PIE_COLORS[i % PIE_COLORS.length]!,
+  })) : [], chart.series[0]?.label === "Certificates" ? "certificate" : "asset");
   if (chart.data.length === 0) {
     return (
       <div className="grid h-[280px] place-items-center text-sm text-stone-500">
@@ -49,35 +54,37 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
 
   if (chart.kind === "pie") {
     return (
-      <ResponsiveContainer width="100%" height={300}>
-        <PieChart>
-          <Pie
-            data={chart.data}
-            dataKey={chart.series[0]?.key ?? "value"}
-            nameKey={chart.xKey}
-            cx="50%"
-            cy="50%"
-            innerRadius={62}
-            outerRadius={102}
-            paddingAngle={1}
-            stroke="#FAFAF8"
-            strokeWidth={2}
-          >
-            {chart.data.map((entry, index) => (
-              <Cell key={`${String(entry[chart.xKey])}-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-            ))}
-          </Pie>
-          <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} formatter={(value) => [String(value), "Count"]} />
-          <Legend wrapperStyle={legendStyle} />
-        </PieChart>
-      </ResponsiveContainer>
+      <>
+        {hover.tooltip}
+        <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+          <PieChart>
+            <Pie {...hover.events} isAnimationActive={false}
+              data={chart.data}
+              dataKey={chart.series[0]?.key ?? "value"}
+              nameKey={chart.xKey}
+              cx="50%"
+              cy="50%"
+              innerRadius={62}
+              outerRadius={102}
+              paddingAngle={1}
+              stroke="#FAFAF8"
+              strokeWidth={2}
+            >
+              {chart.data.map((entry, index) => (
+                <Cell style={hover.style(index)} key={`${String(entry[chart.xKey])}-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+              ))}
+            </Pie>
+            <Legend wrapperStyle={legendStyle} />
+          </PieChart>
+        </ResponsiveContainer>
+      </>
     );
   }
 
   if (chart.kind === "line" || chart.kind === "area") {
     const ChartComponent = chart.kind === "line" ? LineChart : AreaChart;
     return (
-      <ResponsiveContainer width="100%" height={300}>
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <ChartComponent data={chart.data} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey={chart.xKey} tick={axisTick} tickLine={false} axisLine={axisLine} dy={4} />
@@ -116,8 +123,8 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
 
   const stacked = chart.kind === "stackedBar";
   return (
-    <ResponsiveContainer width="100%" height={300}>
-      <BarChart data={chart.data} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
+    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+      <BarChart data={chart.data} barCategoryGap="18%" margin={{ top: 16, right: 20, left: 0, bottom: 6 }}>
         <CartesianGrid {...gridProps} />
         <XAxis dataKey={chart.xKey} tick={axisTick} tickLine={false} axisLine={axisLine} dy={4} />
         <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
@@ -134,7 +141,7 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
             name={series.label}
             fill={series.color}
             stackId={stacked ? "stack" : undefined}
-            maxBarSize={40}
+            maxBarSize={72}
           />
         ))}
       </BarChart>

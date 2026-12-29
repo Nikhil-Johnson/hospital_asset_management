@@ -1,3 +1,6 @@
+import { formatCount } from "@/lib/display";
+import { validateText } from "@/lib/validation";
+import { limits } from "@/lib/numbers";
 import { RISK_LABELS } from "@/lib/display";
 import { useState, type FormEvent } from "react";
 import * as XLSX from "xlsx";
@@ -111,7 +114,7 @@ export function BulkImportModal({
 
     try {
       const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
+      const workbook = XLSX.read(buffer, { type: "array", raw: true });
       const sheetName = workbook.SheetNames[0];
       if (!sheetName) throw new Error("The workbook has no sheets.");
       const sheet = workbook.Sheets[sheetName];
@@ -148,6 +151,8 @@ export function BulkImportModal({
 
         const serial = asText(row.serialnumber) || null;
         if (serial) {
+          const error = validateText(serial, "identifier");
+          if (error) messages.push("Serial number: " + error);
           const key = serial.toLowerCase();
           if (seenSerials.has(key)) messages.push(`Serial number "${serial}" appears more than once in this file.`);
           seenSerials.add(key);
@@ -159,17 +164,15 @@ export function BulkImportModal({
         }
 
         const cost = parseMoney(row.purchasecost);
-        if (row.purchasecost !== "" && cost === null) {
-          messages.push("Purchase Cost must be a number.");
-        } else if (cost !== null && cost < 0) {
-          messages.push("Purchase Cost cannot be negative.");
+        if (asText(row.purchasecost) && cost === null) {
+          messages.push("Purchase Cost must be between ₹0 and ₹50,00,00,000 with at most two decimals.");
         }
 
         const catalogMatches = matchCatalog(catalogQuery, catalogs);
         if (catalogQuery && catalogMatches.length === 0) {
           messages.push(`Catalog "${catalogQuery}" was not found.`);
         } else if (catalogMatches.length > 1) {
-          messages.push(`Catalog "${catalogQuery}" matches ${catalogMatches.length} models. Use the catalog name or UUID.`);
+          messages.push(`Catalog "${catalogQuery}" matches ${formatCount(catalogMatches.length, "model")}. Use the catalog name or UUID.`);
         }
 
         const department = departments.find((entry) => entry.dept_code.toUpperCase() === departmentCode);
@@ -264,7 +267,7 @@ export function BulkImportModal({
             disabled={validRows.length === 0}
             icon={<Upload className="size-4" aria-hidden="true" />}
           >
-            Import {validRows.length > 0 ? `${validRows.length} valid asset(s)` : "valid assets"}
+            Import {validRows.length > 0 ? `${formatCount(validRows.length, "valid asset")}` : "valid assets"}
           </Button>
         </>
       }
@@ -439,12 +442,10 @@ function locationLabel(location: BuildingLocationRow): string {
 }
 
 function parseMoney(value: unknown): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  if (typeof value === "number") return Number.isFinite(value) ? value : null;
-  const cleaned = String(value).replace(/[^0-9.-]/g, "");
-  if (!cleaned) return null;
-  const parsed = Number(cleaned);
-  return Number.isFinite(parsed) ? parsed : null;
+  const text = asText(value).replace(/^(?:₹|INR)\s*/i, "");
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,2})?$/.test(text)) return null;
+  const cost = Number(text.replaceAll(",", ""));
+  return Number.isFinite(cost) && cost <= limits.purchase.max ? cost : null;
 }
 
 function parseDate(value: unknown): string | null {
@@ -453,7 +454,7 @@ function parseDate(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) {
     const epoch = Date.UTC(1899, 11, 30);
     const date = new Date(epoch + value * 86_400_000);
-    return Number.isNaN(date.getTime()) ? null : date.toISOString().slice(0, 10);
+    return Number.isNaN(date.getTime()) ? null : toIso(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
   }
 
   const raw = String(value).trim();

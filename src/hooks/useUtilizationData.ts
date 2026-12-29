@@ -1,3 +1,5 @@
+import { assertNumber, limits } from "@/lib/numbers";
+import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -84,17 +86,13 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
 
       if (requestId !== requestRef.current) return;
 
+      const deptScoped = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const assetRows = assetResult.data ?? [];
       const departmentRows = departmentResult.data ?? [];
       const assetMap = new Map(assetRows.map((row) => [row.asset_id, row]));
       const catalogMap = new Map((catalogResult.data ?? []).map((row) => [row.catalog_id, row]));
       const departmentMap = new Map(departmentRows.map((row) => [row.department_id, row]));
       const userMap = new Map((userResult.data ?? []).map((row) => [row.user_id, row]));
-
-      const deptScoped =
-        viewerRole === "DEPT_HOD" ||
-        viewerRole === "DEPT_USER" ||
-        viewerRole === "TECHNICIAN";
 
       const enriched = (logResult.data ?? [])
         .map((log) => {
@@ -113,12 +111,13 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
         });
 
       setLogs(enriched);
-      setAssets(assetRows);
+      setAssets(deptScoped ? assetRows.filter(asset => asset.current_department_id === viewerDepartment) : assetRows);
       setCatalogs(catalogResult.data ?? []);
       setDepartments(departmentRows);
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load utilization logs.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
@@ -130,14 +129,11 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
       const asset = assets.find((row) => row.asset_id === input.assetId);
       if (!asset) throw new Error("Select the machine being logged.");
       if (!input.logDate) throw new Error("Enter the log date.");
-      if (!Number.isInteger(input.casesOrScans) || input.casesOrScans < 0) {
-        throw new Error("Cases / scans must be a whole number of zero or more.");
-      }
-      if (
-        input.operatingHours !== null &&
-        (!Number.isFinite(input.operatingHours) || input.operatingHours < 0 || input.operatingHours > 24)
-      ) {
-        throw new Error("Operating hours must be between 0 and 24.");
+      if (input.operatingHours === null) {
+        assertNumber(input.casesOrScans, limits.cases);
+      } else {
+        assertNumber(input.operatingHours, limits.hours);
+        if (input.casesOrScans !== 0) throw new Error("Choose one usage metric per shift.");
       }
 
       const { error: insertError } = await supabase.from("daily_utilization_logs").insert({

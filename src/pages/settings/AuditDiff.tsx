@@ -49,7 +49,7 @@ export function AuditLogDetail({
   onClose,
 }: {
   log: AuditLogRow;
-  actor: UserRow | null;
+  actor: Pick<UserRow, "full_name"> | null;
   onClose: () => void;
 }) {
   const fields = diffJson(log.old_values, log.new_values);

@@ -1,3 +1,5 @@
+import { TextField } from "@/components/ui/TextField";
+import { useAuth } from "@/context/AuthContext";
 import { useMemo, useState, type FormEvent } from "react";
 import { ListChecks, Pencil, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -93,23 +95,21 @@ function FieldModal({
             htmlFor="field-key"
             hint="Lowercase letters and underscores"
           >
-            <input
+            <TextField rule="key"
               id="field-key"
               value={form.field_key}
-              onChange={(event) => setForm((prev) => ({ ...prev, field_key: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, field_key: draft }))}
               className={inputClass}
               disabled={Boolean(field)}
-              maxLength={40}
               required
             />
           </Field>
           <Field label="Display label" required htmlFor="field-label">
-            <input
+            <TextField rule="person"
               id="field-label"
               value={form.field_label}
-              onChange={(event) => setForm((prev) => ({ ...prev, field_label: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, field_label: draft }))}
               className={inputClass}
-              maxLength={80}
               required
             />
           </Field>
@@ -152,10 +152,10 @@ function FieldModal({
               hint="Comma separated, e.g. Adult, Paediatric, Neonatal"
               className="sm:col-span-2"
             >
-              <input
+              <TextField rule="text"
                 id="field-options"
                 value={form.options}
-                onChange={(event) => setForm((prev) => ({ ...prev, options: event.target.value }))}
+                onValueChange={(draft) => setForm((prev) => ({ ...prev, options: draft }))}
                 className={inputClass}
                 required
               />
@@ -181,6 +181,12 @@ function FieldModal({
 }
 
 export function CustomFieldsTab({ data }: { data: SettingsData }) {
+  const { role } = useAuth();
+  if (role !== "SUPER_ADMIN" && role !== "HOSPITAL_ADMIN") return null;
+  return <CustomFieldsContent data={data} canEdit={role === "SUPER_ADMIN"} />;
+}
+
+function CustomFieldsContent({ data, canEdit }: { data: SettingsData; canEdit: boolean }) {
   const [modal, setModal] = useState<{ field: CustomFieldDefinitionRow | null } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CustomFieldDefinitionRow | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -232,14 +238,15 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
           description="Hospital-specific attributes rendered on the asset form. Supported types: text, number, date, dropdown and boolean."
           action={
             <div className="flex items-center gap-2">
-              <Badge tone="neutral">{data.customFields.length}</Badge>
-              <Button
-                size="sm"
-                icon={<Plus className="size-3.5" aria-hidden="true" />}
-                onClick={() => setModal({ field: null })}
-              >
-                Add field
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  icon={<Plus className="size-3.5" aria-hidden="true" />}
+                  onClick={() => setModal({ field: null })}
+                >
+                  Add field
+                </Button>
+              )}
             </div>
           }
         />
@@ -262,7 +269,7 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
                     <th className="px-3 py-2.5">Options</th>
                     <th className="px-3 py-2.5 text-right">Assets with value</th>
                     <th className="px-3 py-2.5">Updated</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    {canEdit && <th className="px-3 py-2.5 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -289,26 +296,28 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
                         <td className="px-3 py-2.5 text-[11px] text-slate-500">
                           {formatDateTime(field.updated_at)}
                         </td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              icon={<Pencil className="size-3" aria-hidden="true" />}
-                              onClick={() => setModal({ field })}
-                            >
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
-                              onClick={() => setDeleteTarget(field)}
-                            >
-                              Delete
-                            </Button>
-                          </div>
-                        </td>
+                        {canEdit && (
+                          <td className="px-3 py-2.5">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={<Pencil className="size-3" aria-hidden="true" />}
+                                onClick={() => setModal({ field })}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
+                                onClick={() => setDeleteTarget(field)}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -319,7 +328,7 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
         </CardBody>
       </Card>
 
-      {modal ? (
+      {canEdit && modal ? (
         <FieldModal
           field={modal.field}
           onClose={() => setModal(null)}
@@ -341,7 +350,7 @@ export function CustomFieldsTab({ data }: { data: SettingsData }) {
       ) : null}
 
       <ConfirmDialog
-        open={deleteTarget !== null}
+        open={canEdit && deleteTarget !== null}
         title="Soft-delete this custom field?"
         message={
           <div className="space-y-2">

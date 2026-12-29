@@ -142,6 +142,7 @@ export function useSettingsData(hospitalId: string | null) {
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load settings.");
+      return false;
     }
   }, [hospitalId]);
 

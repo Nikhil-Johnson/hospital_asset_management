@@ -1,3 +1,6 @@
+import { formatCount } from "@/lib/display";
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Gauge, Info } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -135,7 +138,7 @@ export function RecordCalibrationModal({
                 <option key={asset.asset_id} value={asset.asset_id}>
                   {asset.permanent_asset_code} · {catalogMap.get(asset.catalog_id)?.equipment_name ?? "Equipment"}
                   {asset.calibration_required
-                    ? ` · every ${asset.calibration_cycle_months ?? 12} months`
+                    ? ` · every ${formatCount(asset.calibration_cycle_months ?? 12, "month")}`
                     : " · calibration not flagged"}
                 </option>
               ))}
@@ -157,28 +160,26 @@ export function RecordCalibrationModal({
             </select>
           </Field>
           <Field label="Calibrated date" required htmlFor="cal-date">
-            <input
+            <DatePicker
               id="cal-date"
-              type="date"
               value={calibratedDate}
               max={todayIso()}
-              onChange={(event) => setCalibratedDate(event.target.value)}
-              className={inputClass}
+              onChange={(date) => setCalibratedDate(date)}
               required
             />
           </Field>
           <Field
             label="Next due date"
             htmlFor="cal-next"
-            hint={`Auto-calculated: calibrated date + ${cycleMonths} months.`}
+            hint={`Auto-calculated: calibrated date + ${formatCount(cycleMonths, "month")}.`}
           >
             <input id="cal-next" value={nextDueDate || "Not set"} className={inputClass} readOnly disabled />
           </Field>
           <Field label="Certificate number" htmlFor="cal-cert-no">
-            <input
+            <TextField rule="identifier"
               id="cal-cert-no"
               value={certificateNo}
-              onChange={(event) => setCertificateNo(event.target.value)}
+              onValueChange={(draft) => setCertificateNo(draft)}
               className={inputClass}
               placeholder="e.g. CAL-GMCH-2026-0915"
             />

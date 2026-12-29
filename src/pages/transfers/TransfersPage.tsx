@@ -1,3 +1,5 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { friendlyError } from "@/lib/errors";
 import { useMemo, useState } from "react";
 import {
@@ -5,7 +7,6 @@ import {
   CheckCircle2,
   Plus,
   Recycle,
-  RefreshCw,
   ShieldAlert,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -112,7 +113,7 @@ export function TransfersPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Transfers & Condemnation</h1>
@@ -121,15 +122,7 @@ export function TransfersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {tab === "transfers" && canInitiateTransfer ? (
             <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setTransferOpen(true)}>
               Initiate transfer
@@ -186,14 +179,10 @@ export function TransfersPage() {
               {
                 key: "transfers",
                 label: "Asset transfers",
-                icon: <ArrowLeftRight className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{data.transfers.length}</Badge>,
               },
               {
                 key: "decommission",
                 label: "Decommissioning & disposal",
-                icon: <Recycle className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{data.decommissions.length}</Badge>,
               },
             ]}
           />
@@ -209,9 +198,9 @@ export function TransfersPage() {
                 ? "Transfers leaving or entering your department. Acknowledge outgoing handovers and confirm incoming receipts."
                 : "Pending Handover → Pending Receipt → Completed. Completion updates the asset's custodian department and location."
             }
-            action={<Badge tone="clinical">{data.transfers.length} records</Badge>}
           />
           <CardBody>
+            <p className="text-[13px] text-stone-500 tabular-nums">There {data.transfers.length === 1 ? "is" : "are"} {formatCount(data.transfers.length, "transfer")}.</p>
             {data.transfers.length === 0 ? (
               <EmptyState
                 icon={ArrowLeftRight}
@@ -273,7 +262,7 @@ export function TransfersPage() {
                           {formatDate(transfer.effective_from)}
                         </td>
                         <td className="px-3 py-2.5">
-                          <Badge tone={TRANSFER_TONES[transfer.transfer_status]}>
+                          <Badge status tone={TRANSFER_TONES[transfer.transfer_status]}>
                             {TRANSFER_LABELS[transfer.transfer_status]}
                           </Badge>
                         </td>
@@ -319,9 +308,9 @@ export function TransfersPage() {
           <CardHeader
             title="Decommissioning & disposal"
             description="Pending Approval → Condemned → Disposed. Approval and disposal update the asset's operational status."
-            action={<Badge tone="clinical">{data.decommissions.length} records</Badge>}
           />
           <CardBody>
+            <p className="text-[13px] text-stone-500 tabular-nums">There {data.decommissions.length === 1 ? "is" : "are"} {formatCount(data.decommissions.length, "decommissioning record")}.</p>
             {data.decommissions.length === 0 ? (
               <EmptyState
                 icon={Recycle}
@@ -372,7 +361,7 @@ export function TransfersPage() {
                           </p>
                         </td>
                         <td className="px-3 py-2.5">
-                          <Badge tone={DECOMMISSION_TONES[record.status]}>
+                          <Badge status tone={DECOMMISSION_TONES[record.status]}>
                             {DECOMMISSION_LABELS[record.status]}
                           </Badge>
                         </td>

@@ -1,27 +1,24 @@
-import { useRef, useState } from "react";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
   BarChart3,
   Download,
   FileSpreadsheet,
   FileText,
-  RefreshCw,
-  ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useReportsData } from "@/hooks/useReportsData";
-import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Form";
 import { SummaryTile } from "@/components/ui/SummaryTile";
-import { exportReportCsv, exportReportPdf, exportReportXlsx } from "@/lib/exports";
+import { exportReportCsv, exportReportPdf, exportReportXlsx, reportCell } from "@/lib/exports";
 import { friendlyError } from "@/lib/errors";
 import { todayIso } from "@/lib/format";
 import { ReportChartView } from "@/pages/reports/ReportChart";
 import {
   REPORT_CATEGORIES,
-  REPORT_CATEGORY_TONES,
   REPORT_DEFINITIONS,
 } from "@/pages/reports/reportDefinitions";
 
@@ -30,6 +27,7 @@ type ExportKind = "csv" | "xlsx" | "pdf";
 function slugify(value: string): string {
   return value
     .toLowerCase()
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
@@ -38,7 +36,6 @@ export function ReportsPage() {
   const { appUser, hospitalId } = useAuth();
   const { data, loading, error, refresh } = useReportsData(hospitalId, appUser);
   const [params, setParams] = useSearchParams();
-  const chartRef = useRef<HTMLDivElement>(null);
   const [busyExport, setBusyExport] = useState<ExportKind | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -54,64 +51,31 @@ export function ReportsPage() {
   }
 
   function fileBase(): string {
-    return `${definition.code}_${slugify(definition.title)}_${todayIso()}`;
+    return `${slugify(definition.title)}-${todayIso()}`;
   }
 
   function baseMeta() {
     return {
       fileBase: fileBase(),
-      code: definition.code,
+      pdfSections: result?.pdfSections,
       title: definition.title,
       hospital: data?.hospital?.name ?? "Govt. Medical College Hospital",
-      subtitle: data ? `Scope: ${data.scope.label}` : undefined,
+      subtitle: data ? `Scope: ${data.scope.mode === "hospital" ? "Hospital-wide" : data.scope.label}` : undefined,
       note: result?.note,
       columns: result?.columns ?? [],
       rows: result?.rows ?? [],
       kpis: result?.kpis ?? [],
-      chartData: result?.chart?.data,
+      chartData: result?.chart?.data.map(row => {
+        const chart = result.chart!;
+        return Object.fromEntries([
+          ["Category", reportCell(row[chart.xKey])],
+          ...chart.series.map(series => [series.label, reportCell(row[series.key])]),
+        ]);
+      }),
     };
   }
 
-  async function captureChartImage(): Promise<string | null> {
-    const host = chartRef.current;
-    if (!host) return null;
-    const svg = host.querySelector("svg");
-    if (!svg) return null;
-
-    const rect = svg.getBoundingClientRect();
-    if (rect.width < 10 || rect.height < 10) return null;
-
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    clone.setAttribute("width", String(rect.width));
-    clone.setAttribute("height", String(rect.height));
-    clone.setAttribute("viewBox", `0 0 ${rect.width} ${rect.height}`);
-    clone.style.fontFamily = '"Segoe UI", Arial, sans-serif';
-    clone.style.background = "#ffffff";
-
-    const xml = new XMLSerializer().serializeToString(clone);
-    const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(xml)}`;
-    const image = new Image();
-
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error("The chart could not be rasterised for the PDF."));
-      image.src = url;
-    });
-
-    const scale = 2;
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(rect.width * scale));
-    canvas.height = Math.max(1, Math.round(rect.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/png");
-  }
-
-  async function handleExport(kind: ExportKind) {
+  function handleExport(kind: ExportKind) {
     if (!result) return;
     setBusyExport(kind);
     setExportError(null);
@@ -121,8 +85,7 @@ export function ReportsPage() {
       } else if (kind === "xlsx") {
         exportReportXlsx(baseMeta());
       } else {
-        const chartImage = await captureChartImage().catch(() => null);
-        exportReportPdf({ ...baseMeta(), chartImage });
+        exportReportPdf(baseMeta());
       }
     } catch (cause) {
       setExportError(friendlyError(cause));
@@ -132,31 +95,15 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Reports &amp; Analytics</h1>
-            <Badge tone="clinical">
-              <ShieldCheck className="size-3" aria-hidden="true" />
-              Read-only
-            </Badge>
-            {data ? (
-              <Badge tone={data.scope.mode === "department" ? "info" : "success"}>
-                {data.scope.mode === "department" ? `Scoped · ${data.scope.label}` : "Hospital-wide"}
-              </Badge>
-            ) : null}
+            {data && <span className="text-sm text-stone-500">{data.scope.label}</span>}
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => void refresh()}
-          disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          Refresh data
-        </button>
+        <RefreshButton onRefresh={refresh} disabled={loading} label="Refresh data" />
       </header>
 
       {error ? (
@@ -170,13 +117,10 @@ export function ReportsPage() {
         </Banner>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[290px_1fr]">
-        <aside className="space-y-3 self-start lg:sticky lg:top-16">
+      <div className="grid gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
+        <aside className="space-y-3 self-start lg:sticky lg:top-4">
           <Card>
-            <CardHeader
-              title="Report library"
-              action={<Badge tone="neutral">{REPORT_DEFINITIONS.length}</Badge>}
-            />
+            <CardHeader title="Report library" />
             <CardBody className="space-y-4">
               {REPORT_CATEGORIES.map((category) => {
                 const entries = REPORT_DEFINITIONS.filter((entry) => entry.category === category);
@@ -227,14 +171,13 @@ export function ReportsPage() {
               description={definition.description}
               action={
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge tone={REPORT_CATEGORY_TONES[definition.category]}>{definition.category}</Badge>
                   <Button
                     size="sm"
                     variant="secondary"
                     loading={busyExport === "csv"}
                     disabled={!result || busyExport !== null}
                     icon={<Download className="size-3.5" aria-hidden="true" />}
-                    onClick={() => void handleExport("csv")}
+                    onClick={() => handleExport("csv")}
                   >
                     CSV
                   </Button>
@@ -244,7 +187,7 @@ export function ReportsPage() {
                     loading={busyExport === "xlsx"}
                     disabled={!result || busyExport !== null}
                     icon={<FileSpreadsheet className="size-3.5" aria-hidden="true" />}
-                    onClick={() => void handleExport("xlsx")}
+                    onClick={() => handleExport("xlsx")}
                   >
                     Excel
                   </Button>
@@ -253,7 +196,7 @@ export function ReportsPage() {
                     loading={busyExport === "pdf"}
                     disabled={!result || busyExport !== null}
                     icon={<FileText className="size-3.5" aria-hidden="true" />}
-                    onClick={() => void handleExport("pdf")}
+                    onClick={() => handleExport("pdf")}
                   >
                     PDF
                   </Button>
@@ -271,7 +214,7 @@ export function ReportsPage() {
                   description={
                     loading
                       ? "Reading the 21 operational tables once and sharing them across all reports."
-                      : "Your role has no rows in this hospital scope yet."
+                      : "No records are available for this report."
                   }
                 />
               </CardBody>
@@ -294,11 +237,10 @@ export function ReportsPage() {
                 <Card>
                   <CardHeader
                     title="Visual summary"
-                    description="Rendered with Recharts; the PDF export rasterises this chart."
-                    action={<Badge tone="neutral">{result.chart.data.length} categories</Badge>}
+                    description="Interactive view of the report data."
                   />
                   <CardBody>
-                    <div ref={chartRef} className="rounded-lg bg-white">
+                    <div className="h-[300px] w-full min-w-0">
                       <ReportChartView chart={result.chart} />
                     </div>
                   </CardBody>
@@ -306,13 +248,7 @@ export function ReportsPage() {
               ) : null}
 
               <Card>
-                <CardHeader
-                  title="Detail"
-                  description={
-                    result.note ?? "Rows are the same dataset used by the CSV, Excel and PDF exports."
-                  }
-                  action={<Badge tone="clinical">{result.rows.length} rows</Badge>}
-                />
+                <CardHeader title="Detail" />
                 <CardBody>
                   {result.rows.length === 0 ? (
                     <EmptyState
@@ -350,7 +286,7 @@ export function ReportsPage() {
                                     column.align === "right" ? "text-right tabular-nums" : ""
                                   }`}
                                 >
-                                  {row[column.key] ?? "Not set"}
+                                  {reportCell(row[column.key])}
                                 </td>
                               ))}
                             </tr>

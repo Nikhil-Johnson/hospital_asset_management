@@ -4,6 +4,8 @@ import { useInitialLoad } from "./useInitialLoad";
 import { supabase } from "@/lib/supabase";
 import type { AuditAction, AuditLogRow } from "@/types/bmamms";
 
+export type AuditEntry = AuditLogRow & { actor: { full_name: string } | null };
+
 export type AuditLogFilters = {
   entityTable: string;
   action: AuditAction | "";
@@ -25,7 +27,7 @@ export function useAuditLogs(
   page: number,
   pageSize: number,
 ) {
-  const [logs, setLogs] = useState<AuditLogRow[]>([]);
+  const [logs, setLogs] = useState<AuditEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -45,7 +47,7 @@ export function useAuditLogs(
     try {
       let query = supabase
         .from("audit_logs")
-        .select("*", { count: "exact" })
+        .select("*, actor:users!audit_logs_actor_user_id_fkey(full_name)", { count: "exact" })
         .eq("hospital_id", hospitalId);
 
       if (entityTable) query = query.eq("entity_table", entityTable);
@@ -66,6 +68,7 @@ export function useAuditLogs(
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not read the audit trail.");
+      return false;
     }
   }, [action, entityTable, from, hospitalId, page, pageSize, to]);
 

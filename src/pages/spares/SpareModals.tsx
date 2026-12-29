@@ -1,3 +1,6 @@
+import { TextField } from "@/components/ui/TextField";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useState, type FormEvent } from "react";
 import { Boxes, PackagePlus } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -19,6 +22,7 @@ export function AddSpareModal({
 }) {
   const [spareCode, setSpareCode] = useState("");
   const [spareName, setSpareName] = useState("");
+  const [catalogTouched, setCatalogTouched] = useState(false);
   const [catalogId, setCatalogId] = useState("");
   const [reorderLevel, setReorderLevel] = useState("5");
   const [unitCost, setUnitCost] = useState("");
@@ -36,8 +40,8 @@ export function AddSpareModal({
       setError("Reorder level must be zero or more.");
       return;
     }
-    if (unitCost && Number(unitCost) < 0) {
-      setError("Unit cost cannot be negative.");
+    if (!catalogId || Number(unitCost) <= 0) {
+      setError("Select a catalogue item and enter a positive unit cost.");
       return;
     }
 
@@ -46,9 +50,9 @@ export function AddSpareModal({
       await onSubmit({
         spareCode,
         spareName,
-        compatibleCatalogId: catalogId || null,
+        compatibleCatalogId: catalogId,
         reorderLevel: Number(reorderLevel),
-        unitCost: unitCost ? Number(unitCost) : null,
+        unitCost: Number(unitCost),
       });
       onClose();
     } catch (cause) {
@@ -84,33 +88,37 @@ export function AddSpareModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Spare code" required htmlFor="spare-code" hint="Unique, e.g. SP-ECG-LEAD-3.">
-            <input
+            <TextField rule="spareCode"
               id="spare-code"
               value={spareCode}
-              onChange={(event) => setSpareCode(event.target.value)}
+              onValueChange={(draft) => setSpareCode(draft)}
               className={inputClass}
               placeholder="SP-…"
               required
             />
           </Field>
           <Field label="Spare name" required htmlFor="spare-name">
-            <input
+            <TextField rule="name"
               id="spare-name"
               value={spareName}
-              onChange={(event) => setSpareName(event.target.value)}
+              onValueChange={(draft) => setSpareName(draft)}
               className={inputClass}
               placeholder="e.g. ECG lead set (3-lead)"
               required
             />
           </Field>
-          <Field label="Compatible catalogue item" htmlFor="spare-catalog" className="sm:col-span-2">
+          <Field label="Compatible catalogue item" required htmlFor="spare-catalog"
+            error={catalogTouched && !catalogId ? "Select a compatible catalogue item." : null} className="sm:col-span-2">
             <select
+              required
               id="spare-catalog"
+              onInvalid={() => setCatalogTouched(true)}
+              onBlur={() => setCatalogTouched(true)}
               value={catalogId}
               onChange={(event) => setCatalogId(event.target.value)}
               className={inputClass}
             >
-              <option value="">Not linked</option>
+              <option value="">Select a catalogue item</option>
               {catalogs.map((catalog) => (
                 <option key={catalog.catalog_id} value={catalog.catalog_id}>
                   {catalog.equipment_name}
@@ -119,27 +127,25 @@ export function AddSpareModal({
               ))}
             </select>
           </Field>
+          <Field label="Unit of measure" required htmlFor="spare-unit">
+            <input id="spare-unit" value="Piece" required readOnly className={inputClass} />
+          </Field>
           <Field label="Reorder level" required htmlFor="spare-reorder" hint="Alert when stock reaches this level.">
-            <input
+            <NumericInput
               id="spare-reorder"
-              type="number"
-              min={0}
-              step={1}
+              rule={limits.reorder}
               value={reorderLevel}
-              onChange={(event) => setReorderLevel(event.target.value)}
-              className={inputClass}
+              onValueChange={setReorderLevel}
               required
             />
           </Field>
-          <Field label="Unit cost (₹)" htmlFor="spare-cost">
-            <input
+          <Field label="Unit cost (₹)" required htmlFor="spare-cost">
+            <NumericInput
+              required
               id="spare-cost"
-              type="number"
-              min={0}
-              step="0.01"
+              rule={limits.unitCost}
               value={unitCost}
-              onChange={(event) => setUnitCost(event.target.value)}
-              className={inputClass}
+              onValueChange={setUnitCost}
               placeholder="e.g. 1200"
             />
           </Field>
@@ -184,6 +190,10 @@ export function StockMovementModal({
     }
     if (isAdjustment && !remarks.trim()) {
       setError("An adjustment needs a reason in remarks.");
+      return;
+    }
+    if (spare.current_stock + value > 2_147_483_647) {
+      setError("The resulting stock would exceed the inventory limit.");
       return;
     }
     if (isAdjustment && spare.current_stock + value < 0) {
@@ -238,13 +248,11 @@ export function StockMovementModal({
               : `Stock after receipt: ${spare.current_stock + (Number(quantity) || 0)}`
           }
         >
-          <input
+          <NumericInput
             id="stock-quantity"
-            type="number"
-            step={1}
+            rule={isAdjustment ? limits.adjustment : limits.stock}
             value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-            className={inputClass}
+            onValueChange={setQuantity}
             placeholder={isAdjustment ? "e.g. -2" : "e.g. 20"}
             required
           />
@@ -255,10 +263,10 @@ export function StockMovementModal({
           htmlFor="stock-remarks"
           hint={isAdjustment ? "Reason for the adjustment (audit trail)." : "Optional supplier / invoice reference."}
         >
-          <input
+          <TextField rule="note" required={isAdjustment}
             id="stock-remarks"
             value={remarks}
-            onChange={(event) => setRemarks(event.target.value)}
+            onValueChange={(draft) => setRemarks(draft)}
             className={inputClass}
             placeholder={isAdjustment ? "e.g. Damaged in storage" : "e.g. PO-2026-0001 receipt"}
           />

@@ -1,6 +1,7 @@
+import { TextField } from "@/components/ui/TextField";
+import { useAuth } from "@/context/AuthContext";
 import { useMemo, useState, type FormEvent } from "react";
 import { Building2, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
 import { Button, Field, FormGrid, inputClass, selectClass } from "@/components/ui/Form";
@@ -29,7 +30,7 @@ function HospitalProfileCard({
   onSave,
 }: {
   hospital: HospitalRow;
-  onSave: (input: HospitalInput) => Promise<void>;
+  onSave?: (input: HospitalInput) => Promise<void>;
 }) {
   const [form, setForm] = useState({
     name: hospital.name,
@@ -42,6 +43,7 @@ function HospitalProfileCard({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (!onSave) return;
     if (!form.name.trim()) {
       setFeedback({ tone: "danger", message: "Hospital name cannot be empty." });
       return;
@@ -67,63 +69,64 @@ function HospitalProfileCard({
     <Card>
       <CardHeader
         title="Hospital profile"
-        description="Tenant identity used by every RLS policy. The hospital code is immutable."
-        action={<Badge tone="clinical">{hospital.code}</Badge>}
+        description="The hospital code cannot be changed."
       />
       <CardBody>
-        <form onSubmit={submit} className="space-y-4">
-          {feedback ? (
-            <Banner tone={feedback.tone} onDismiss={() => setFeedback(null)}>
-              {feedback.message}
-            </Banner>
-          ) : null}
-          <FormGrid>
-            <Field label="Hospital name" required htmlFor="hospital-name">
-              <input
-                id="hospital-name"
-                value={form.name}
-                onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
-                className={inputClass}
-              />
-            </Field>
-            <Field
-              label="Hospital code"
-              htmlFor="hospital-code"
-              hint="Identifies the current hospital and cannot be edited."
-            >
-              <input id="hospital-code" value={hospital.code} disabled className={inputClass} />
-            </Field>
-            <Field label="Address" htmlFor="hospital-address">
-              <input
-                id="hospital-address"
-                value={form.address}
-                onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value }))}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="City" htmlFor="hospital-city">
-              <input
-                id="hospital-city"
-                value={form.city}
-                onChange={(event) => setForm((prev) => ({ ...prev, city: event.target.value }))}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="State" htmlFor="hospital-state">
-              <input
-                id="hospital-state"
-                value={form.state}
-                onChange={(event) => setForm((prev) => ({ ...prev, state: event.target.value }))}
-                className={inputClass}
-              />
-            </Field>
-          </FormGrid>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[10px] text-slate-400">Hospital ID: {hospital.hospital_id}</p>
-            <Button type="submit" size="sm" loading={saving}>
-              Save profile
-            </Button>
-          </div>
+        <form onSubmit={submit}>
+          <fieldset disabled={!onSave} className="space-y-4">
+            {feedback ? (
+              <Banner tone={feedback.tone} onDismiss={() => setFeedback(null)}>
+                {feedback.message}
+              </Banner>
+            ) : null}
+            <FormGrid>
+              <Field label="Hospital name" required htmlFor="hospital-name">
+                <TextField rule="title" required
+                  id="hospital-name"
+                  value={form.name}
+                  onValueChange={(draft) => setForm((prev) => ({ ...prev, name: draft }))}
+                  className={inputClass}
+                />
+              </Field>
+              <Field
+                label="Hospital code"
+                htmlFor="hospital-code"
+                hint="Identifies the current hospital and cannot be edited."
+              >
+                <input id="hospital-code" value={hospital.code} disabled className={inputClass} />
+              </Field>
+              <Field label="Address" htmlFor="hospital-address">
+                <TextField rule="address"
+                  id="hospital-address"
+                  value={form.address}
+                  onValueChange={(draft) => setForm((prev) => ({ ...prev, address: draft }))}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="City" htmlFor="hospital-city">
+                <TextField rule="name"
+                  id="hospital-city"
+                  value={form.city}
+                  onValueChange={(draft) => setForm((prev) => ({ ...prev, city: draft }))}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="State" htmlFor="hospital-state">
+                <TextField rule="name"
+                  id="hospital-state"
+                  value={form.state}
+                  onValueChange={(draft) => setForm((prev) => ({ ...prev, state: draft }))}
+                  className={inputClass}
+                />
+              </Field>
+            </FormGrid>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-mono text-[10px] text-slate-400">Hospital ID: {hospital.hospital_id}</p>
+              {onSave && <Button type="submit" size="sm" loading={saving}>
+                Save profile
+              </Button>}
+            </div>
+          </fieldset>
         </form>
       </CardBody>
     </Card>
@@ -188,20 +191,19 @@ function DepartmentModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Department code" required htmlFor="dept-code" hint="e.g. CAR, NEU, RAD, BME">
-            <input
+            <TextField rule="department"
               id="dept-code"
               value={form.dept_code}
-              onChange={(event) => setForm((prev) => ({ ...prev, dept_code: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, dept_code: draft }))}
               className={inputClass}
-              maxLength={10}
               required
             />
           </Field>
           <Field label="Department name" required htmlFor="dept-name">
-            <input
+            <TextField rule="title"
               id="dept-name"
               value={form.dept_name}
-              onChange={(event) => setForm((prev) => ({ ...prev, dept_name: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, dept_name: draft }))}
               className={inputClass}
               required
             />
@@ -286,28 +288,28 @@ function LocationModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Building" required htmlFor="location-building">
-            <input
+            <TextField rule="name"
               id="location-building"
               value={form.building_name}
-              onChange={(event) => setForm((prev) => ({ ...prev, building_name: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, building_name: draft }))}
               className={inputClass}
               required
             />
           </Field>
           <Field label="Floor" htmlFor="location-floor">
-            <input
+            <TextField rule="floor"
               id="location-floor"
               value={form.floor}
-              onChange={(event) => setForm((prev) => ({ ...prev, floor: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, floor: draft }))}
               className={inputClass}
               placeholder="e.g. 2nd floor"
             />
           </Field>
           <Field label="Room / ward" htmlFor="location-room" className="sm:col-span-2">
-            <input
+            <TextField rule="name"
               id="location-room"
               value={form.room_ward_name}
-              onChange={(event) => setForm((prev) => ({ ...prev, room_ward_name: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, room_ward_name: draft }))}
               className={inputClass}
               placeholder="e.g. CCU, CT suite, BME workshop"
             />
@@ -319,6 +321,12 @@ function LocationModal({
 }
 
 export function StructureTab({ data }: { data: SettingsData }) {
+  const { role } = useAuth();
+  if (role !== "SUPER_ADMIN" && role !== "HOSPITAL_ADMIN") return null;
+  return <StructureContent data={data} canEdit={role === "SUPER_ADMIN"} />;
+}
+
+function StructureContent({ data, canEdit }: { data: SettingsData; canEdit: boolean }) {
   const [departmentModal, setDepartmentModal] = useState<{ department: DepartmentRow | null } | null>(null);
   const [locationModal, setLocationModal] = useState<{ location: BuildingLocationRow | null } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
@@ -375,7 +383,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
         <HospitalProfileCard
           key={data.hospital.updated_at}
           hospital={data.hospital}
-          onSave={data.updateHospital}
+          onSave={canEdit ? data.updateHospital : undefined}
         />
       ) : null}
 
@@ -385,14 +393,15 @@ export function StructureTab({ data }: { data: SettingsData }) {
           description="Custodian departments, asset-code prefixes and HOD assignment."
           action={
             <div className="flex items-center gap-2">
-              <Badge tone="neutral">{data.departments.length}</Badge>
-              <Button
-                size="sm"
-                icon={<Plus className="size-3.5" aria-hidden="true" />}
-                onClick={() => setDepartmentModal({ department: null })}
-              >
-                Add department
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  icon={<Plus className="size-3.5" aria-hidden="true" />}
+                  onClick={() => setDepartmentModal({ department: null })}
+                >
+                  Add department
+                </Button>
+              )}
             </div>
           }
         />
@@ -413,7 +422,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
                     <th className="px-3 py-2.5">HOD</th>
                     <th className="px-3 py-2.5 text-right">Assets</th>
                     <th className="px-3 py-2.5">Updated</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    {canEdit && <th className="px-3 py-2.5 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -433,28 +442,30 @@ export function StructureTab({ data }: { data: SettingsData }) {
                         <td className="px-3 py-2.5 text-[11px] text-slate-500">
                           {formatDateTime(department.updated_at)}
                         </td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              icon={<Pencil className="size-3" aria-hidden="true" />}
-                              onClick={() => setDepartmentModal({ department })}
-                            >
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
-                              disabled={count > 0}
-                              title={count > 0 ? "Transfer or re-home this department's assets first." : undefined}
-                              onClick={() => setDeleteTarget({ kind: "department", row: department })}
-                            >
-                              Delete
-                            </Button>
-                          </div>
-                        </td>
+                        {canEdit && (
+                          <td className="px-3 py-2.5">
+                            <div className="flex justify-end gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                icon={<Pencil className="size-3" aria-hidden="true" />}
+                                onClick={() => setDepartmentModal({ department })}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
+                                disabled={count > 0}
+                                title={count > 0 ? "Transfer or re-home this department's assets first." : undefined}
+                                onClick={() => setDeleteTarget({ kind: "department", row: department })}
+                              >
+                                Delete
+                              </Button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}
@@ -471,14 +482,15 @@ export function StructureTab({ data }: { data: SettingsData }) {
           description="Rooms and wards used for asset custody and transfer handovers."
           action={
             <div className="flex items-center gap-2">
-              <Badge tone="neutral">{data.locations.length}</Badge>
-              <Button
-                size="sm"
-                icon={<Plus className="size-3.5" aria-hidden="true" />}
-                onClick={() => setLocationModal({ location: null })}
-              >
-                Add location
-              </Button>
+              {canEdit && (
+                <Button
+                  size="sm"
+                  icon={<Plus className="size-3.5" aria-hidden="true" />}
+                  onClick={() => setLocationModal({ location: null })}
+                >
+                  Add location
+                </Button>
+              )}
             </div>
           }
         />
@@ -498,7 +510,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
                     <th className="px-3 py-2.5">Floor</th>
                     <th className="px-3 py-2.5">Room / ward</th>
                     <th className="px-3 py-2.5">Updated</th>
-                    <th className="px-3 py-2.5 text-right">Actions</th>
+                    {canEdit && <th className="px-3 py-2.5 text-right">Actions</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -510,26 +522,28 @@ export function StructureTab({ data }: { data: SettingsData }) {
                       <td className="px-3 py-2.5 text-[11px] text-slate-500">
                         {formatDateTime(location.updated_at)}
                       </td>
-                      <td className="px-3 py-2.5">
-                        <div className="flex justify-end gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            icon={<Pencil className="size-3" aria-hidden="true" />}
-                            onClick={() => setLocationModal({ location })}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
-                            onClick={() => setDeleteTarget({ kind: "location", row: location })}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
+                      {canEdit && (
+                        <td className="px-3 py-2.5">
+                          <div className="flex justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              icon={<Pencil className="size-3" aria-hidden="true" />}
+                              onClick={() => setLocationModal({ location })}
+                            >
+                              Edit
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              icon={<Trash2 className="size-3 text-rose-600" aria-hidden="true" />}
+                              onClick={() => setDeleteTarget({ kind: "location", row: location })}
+                            >
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -539,7 +553,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
         </CardBody>
       </Card>
 
-      {departmentModal ? (
+      {canEdit && departmentModal ? (
         <DepartmentModal
           department={departmentModal.department}
           users={data.users}
@@ -556,7 +570,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
         />
       ) : null}
 
-      {locationModal ? (
+      {canEdit && locationModal ? (
         <LocationModal
           location={locationModal.location}
           onClose={() => setLocationModal(null)}
@@ -573,7 +587,7 @@ export function StructureTab({ data }: { data: SettingsData }) {
       ) : null}
 
       <ConfirmDialog
-        open={deleteTarget !== null}
+        open={canEdit && deleteTarget !== null}
         title={deleteTarget?.kind === "department" ? "Soft-delete this department?" : "Soft-delete this location?"}
         message={
           <div className="space-y-2">

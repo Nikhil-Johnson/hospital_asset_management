@@ -1,12 +1,9 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { friendlyError } from "@/lib/errors";
 import { useMemo, useState } from "react";
 import {
-  AlertTriangle,
   CalendarCheck,
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  RefreshCw,
   Search,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -40,15 +37,15 @@ function scheduleBucket(schedule: PmScheduleWithRefs): PmBucket {
 function bucketBadge(bucket: PmBucket) {
   switch (bucket) {
     case "OVERDUE":
-      return <Badge tone="danger">Overdue</Badge>;
+      return <Badge status tone="danger">Overdue</Badge>;
     case "DUE":
-      return <Badge tone="warning">Due</Badge>;
+      return <Badge status tone="warning">Due</Badge>;
     case "UPCOMING":
-      return <Badge tone="info">Upcoming</Badge>;
+      return <Badge status tone="info">Upcoming</Badge>;
     case "COMPLETED":
-      return <Badge tone="success">Completed</Badge>;
+      return <Badge status tone="success">Completed</Badge>;
     case "ESCALATED_TO_BREAKDOWN":
-      return <Badge tone="warning">Escalated to Breakdown</Badge>;
+      return <Badge status tone="warning">Escalated to Breakdown</Badge>;
   }
 }
 
@@ -65,7 +62,7 @@ export function PmPage() {
 
   const canAssign = role === "BME_ENGINEER" || role === "HOSPITAL_ADMIN" || role === "SUPER_ADMIN";
   const canComplete = role === "BME_STAFF" || role === "BME_ENGINEER";
-  const wideScope = !["DEPT_HOD", "BME_STAFF", "TECHNICIAN"].includes(role ?? "");
+  const wideScope = !["DEPT_HOD", "BME_STAFF"].includes(role ?? "");
 
   const staff = useMemo(
     () =>
@@ -134,7 +131,7 @@ export function PmPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Preventive Maintenance</h1>
@@ -143,15 +140,7 @@ export function PmPage() {
             or escalate detected faults to a breakdown call.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void data.refresh()}
-          disabled={data.loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-        >
-          <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          Refresh
-        </button>
+        <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
       </header>
 
       {data.error ? (
@@ -187,32 +176,23 @@ export function PmPage() {
               {
                 key: "OPEN",
                 label: "All open",
-                icon: <Clock className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{buckets.OPEN}</Badge>,
               },
-              { key: "DUE", label: "Due", badge: <Badge tone="warning">{buckets.DUE}</Badge> },
+              { key: "DUE", label: "Due" },
               {
                 key: "UPCOMING",
                 label: "Upcoming",
-                icon: <CalendarClock className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{buckets.UPCOMING}</Badge>,
               },
               {
                 key: "OVERDUE",
                 label: "Overdue",
-                icon: <AlertTriangle className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="danger">{buckets.OVERDUE}</Badge>,
               },
               {
                 key: "COMPLETED",
                 label: "Completed",
-                icon: <CheckCircle2 className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="success">{buckets.COMPLETED}</Badge>,
               },
               {
                 key: "ESCALATED",
                 label: "Escalated to Breakdown",
-                badge: <Badge tone="warning">{buckets.ESCALATED}</Badge>,
               },
             ]}
           />
@@ -224,12 +204,11 @@ export function PmPage() {
           title="PM schedule"
           description={
             wideScope
-              ? "Hospital-wide queue. Assign visits to Biomedical Staff or technicians."
+              ? "Scheduled visits across all departments."
               : role === "DEPT_HOD"
                 ? "Schedules for assets in your department."
                 : "Schedules assigned to you plus unassigned visits."
           }
-          action={<Badge tone="clinical">{filtered.length} shown</Badge>}
         />
         <CardBody className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -277,6 +256,7 @@ export function PmPage() {
             </select>
           </div>
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {filtered.length === 1 ? "is" : "are"} {formatCount(filtered.length, { OPEN: "open schedule", DUE: "due schedule", UPCOMING: "upcoming schedule", OVERDUE: "overdue schedule", COMPLETED: "completed visit", ESCALATED: "escalated schedule" }[tab])}.</p>
           {filtered.length === 0 ? (
             <EmptyState
               icon={CalendarCheck}
@@ -328,7 +308,7 @@ export function PmPage() {
                         <td className="px-3 py-2.5">{bucketBadge(bucket)}</td>
                         <td className="px-3 py-2.5">
                           {schedule.asset ? (
-                            <Badge tone={RISK_TONES[schedule.asset.risk_level]}>
+                            <Badge status tone={RISK_TONES[schedule.asset.risk_level]}>
                               {RISK_LABELS[schedule.asset.risk_level]}
                             </Badge>
                           ) : (
@@ -360,7 +340,7 @@ export function PmPage() {
                               Complete PM
                             </Button>
                           ) : (
-                            <Badge tone={PM_SCHEDULE_TONES[schedule.status]}>
+                            <Badge status tone={PM_SCHEDULE_TONES[schedule.status]}>
                               {bucket === "ESCALATED_TO_BREAKDOWN" ? "Escalated to Breakdown" : "Recorded"}
                             </Badge>
                           )}
@@ -373,12 +353,6 @@ export function PmPage() {
             </div>
           )}
 
-          {!canComplete ? (
-            <Banner tone="info" title="Read-only PM queue">
-              Completing a PM visit is limited to Biomedical Staff and Biomedical Engineer. Assigning visits is limited to
-              Biomedical Engineer, Hospital Admin, and Super Admin.
-            </Banner>
-          ) : null}
         </CardBody>
       </Card>
 

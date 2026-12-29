@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-type Loader = () => Promise<void>;
+type Loader = () => Promise<unknown>;
 
 /**
  * The memoized loader changes only when the query scope changes. Calling the

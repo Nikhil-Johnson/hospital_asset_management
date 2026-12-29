@@ -1,18 +1,22 @@
-import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Eye, Filter, RefreshCw, ShieldCheck } from "lucide-react";
+import { formatCount } from "@/lib/display";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { RefreshButton } from "@/components/ui/RefreshButton";
+import { useState } from "react";
+import { ChevronLeft, ChevronRight, Eye, Filter } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/Card";
 import { Banner, EmptyState } from "@/components/ui/Feedback";
-import { Button, Field, FormGrid, inputClass, selectClass } from "@/components/ui/Form";
+import { Button, Field, FormGrid, selectClass } from "@/components/ui/Form";
 import {
   EMPTY_AUDIT_FILTERS,
   useAuditLogs,
+  type AuditEntry,
   type AuditLogFilters,
 } from "@/hooks/useAuditLogs";
 import { changedFieldCount } from "@/lib/audit";
 import { formatDateTime } from "@/lib/format";
 import { AuditLogDetail } from "@/pages/settings/AuditDiff";
-import type { AuditAction, AuditLogRow, UserRow } from "@/types/bmamms";
+import type { AuditAction } from "@/types/bmamms";
 
 const PAGE_SIZE = 25;
 
@@ -53,17 +57,14 @@ function label(value: string): string {
 
 export function AuditLogsTab({
   hospitalId,
-  users,
 }: {
   hospitalId: string | null;
-  users: UserRow[];
 }) {
   const [filters, setFilters] = useState<AuditLogFilters>({ ...EMPTY_AUDIT_FILTERS });
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<AuditLogRow | null>(null);
+  const [selected, setSelected] = useState<AuditEntry | null>(null);
   const { logs, total, loading, error, refresh } = useAuditLogs(hospitalId, filters, page, PAGE_SIZE);
 
-  const userMap = useMemo(() => new Map(users.map((user) => [user.user_id, user])), [users]);
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const activeFilters = Boolean(filters.entityTable || filters.action || filters.from || filters.to);
 
@@ -73,14 +74,13 @@ export function AuditLogsTab({
   }
 
   return (
-    <div className="space-y-4">
+    <div data-refresh-scope className="space-y-4">
       <Card>
         <CardHeader
           title="Filter the audit trail"
           description="The audit_logs table records changes automatically. Entries cannot be edited or deleted."
           action={
             <div className="flex items-center gap-2">
-              <Badge tone="neutral">{total.toLocaleString()} events</Badge>
               {activeFilters ? (
                 <Button
                   size="sm"
@@ -93,15 +93,7 @@ export function AuditLogsTab({
                   Clear filters
                 </Button>
               ) : null}
-              <Button
-                size="sm"
-                variant="secondary"
-                loading={loading}
-                icon={<RefreshCw className="size-3.5" aria-hidden="true" />}
-                onClick={() => void refresh()}
-              >
-                Refresh
-              </Button>
+              <RefreshButton onRefresh={refresh} disabled={loading} />
             </div>
           }
         />
@@ -139,21 +131,17 @@ export function AuditLogsTab({
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="From" htmlFor="audit-from">
-                <input
+                <DatePicker
                   id="audit-from"
-                  type="date"
                   value={filters.from}
-                  onChange={(event) => patchFilters({ from: event.target.value })}
-                  className={inputClass}
+                  onChange={(date) => patchFilters({ from: date })}
                 />
               </Field>
               <Field label="To" htmlFor="audit-to">
-                <input
+                <DatePicker
                   id="audit-to"
-                  type="date"
                   value={filters.to}
-                  onChange={(event) => patchFilters({ to: event.target.value })}
-                  className={inputClass}
+                  onChange={(date) => patchFilters({ to: date })}
                 />
               </Field>
             </div>
@@ -166,13 +154,7 @@ export function AuditLogsTab({
       <Card>
         <CardHeader
           title="Audit events"
-          description={`Newest first · page ${page} of ${pageCount} · ${PAGE_SIZE} rows per page`}
-          action={
-            <Badge tone="clinical">
-              <ShieldCheck className="size-3" aria-hidden="true" />
-              Append-only
-            </Badge>
-          }
+          description={`Newest first · page ${page} of ${pageCount} · ${formatCount(PAGE_SIZE, "row")} per page`}
         />
         <CardBody>
           {logs.length === 0 ? (
@@ -200,7 +182,7 @@ export function AuditLogsTab({
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {logs.map((log) => {
-                    const actor = log.actor_user_id ? userMap.get(log.actor_user_id) : null;
+                    const actor = log.actor;
                     const changed = changedFieldCount(log.old_values, log.new_values);
                     return (
                       <tr key={log.audit_id} className="hover:bg-slate-50/70">
@@ -240,8 +222,7 @@ export function AuditLogsTab({
 
           <div className="mt-3 flex items-center justify-between gap-2">
             <p className="text-[11px] text-slate-500">
-              Showing {logs.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–
-              {(page - 1) * PAGE_SIZE + logs.length} of {total.toLocaleString()}
+              Showing {logs.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1} to {(page - 1) * PAGE_SIZE + logs.length} of {total.toLocaleString()}
             </p>
             <div className="flex items-center gap-1.5">
               <Button
@@ -270,7 +251,7 @@ export function AuditLogsTab({
       {selected ? (
         <AuditLogDetail
           log={selected}
-          actor={selected.actor_user_id ? (userMap.get(selected.actor_user_id) ?? null) : null}
+          actor={selected.actor}
           onClose={() => setSelected(null)}
         />
       ) : null}

@@ -89,18 +89,21 @@ export function formatCurrency(value: number | null | undefined): string {
   }).format(value);
 }
 
+function localDate(date: Date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+}
+
 export function todayIso(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  return new Date(now.getTime() - offset * 60_000).toISOString().slice(0, 10);
+  return localDate(new Date());
 }
 
 export function addMonthsIso(iso: string, months: number): string {
   const date = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
-  date.setMonth(date.getMonth() + months);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60_000).toISOString().slice(0, 10);
+  const day = date.getDate();
+  date.setMonth(date.getMonth() + months, 1);
+  date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
+  return localDate(date);
 }
 
 export type ExpiryState = "none" | "valid" | "soon" | "expired";

@@ -1,5 +1,7 @@
+import { TextField } from "@/components/ui/TextField";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useEffect, useState, type FormEvent } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import {
   BadgeCheck,
   CalendarCheck2,
@@ -54,8 +56,6 @@ const ambientGrid: React.CSSProperties = {
 
 export function Login() {
   const { status, signInWithPassword, signUpWithPassword, signInAsDemoRole, demoLoginEnabled } = useAuth();
-  const location = useLocation();
-  const redirectTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -77,7 +77,7 @@ export function Login() {
   }, [carouselPaused, status]);
 
   if (status === "loading") return <FullPageLoader label="Connecting to Supabase…" />;
-  if (status === "authenticated") return <Navigate to={redirectTo} replace />;
+  if (status === "authenticated") return <Navigate to="/dashboard" replace />;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -186,27 +186,8 @@ export function Login() {
           {/* Layer 3 — brand header, headline and frosted info card */}
           <div className="login-showcase relative z-20 flex h-full flex-col justify-between px-6 py-8 sm:px-9 sm:py-10 lg:px-11 lg:py-12">
             <div className="flex items-center gap-3">
-              <span className="grid size-11 shrink-0 place-items-center rounded-2xl border border-white/15 bg-white/10 text-white backdrop-blur">
-                <svg viewBox="0 0 32 32" className="size-7" fill="none" aria-hidden="true">
-                  <rect
-                    x="1.75"
-                    y="1.75"
-                    width="28.5"
-                    height="28.5"
-                    rx="7"
-                    stroke="currentColor"
-                    strokeOpacity="0.55"
-                    strokeWidth="1.5"
-                  />
-                  <path d="M16 9v14M9 16h14" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-                  <circle cx="7.5" cy="7.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
-                  <circle cx="24.5" cy="7.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
-                  <circle cx="7.5" cy="24.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
-                  <circle cx="24.5" cy="24.5" r="1.4" fill="currentColor" fillOpacity="0.7" />
-                </svg>
-              </span>
               <div className="min-w-0">
-                <p className="text-lg font-bold tracking-[0.18em] text-white">BMAMMS</p>
+                <BrandLogo tone="light" />
                 <p className="text-[11px] font-medium leading-snug text-slate-400">
                   Biomedical Asset &amp; Maintenance Management System
                 </p>
@@ -221,7 +202,7 @@ export function Login() {
                 Biomedical Asset & Maintenance Management System
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
-                BMAMMS is a single hospital management dashboard for the asset management system at {HOSPITAL_NAME}s.
+                BMAMMS is a single hospital management dashboard for the asset management system at {HOSPITAL_NAME}.
                 
               </p>
             </div>
@@ -315,11 +296,11 @@ export function Login() {
                     <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-slate-600">
                       Full name
                     </label>
-                    <input
+                    <TextField rule="person"
                       id="fullName"
                       name="fullName"
                       value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
+                      onValueChange={(draft) => setFullName(draft)}
                       placeholder="Dr. Meera Joseph"
                       autoComplete="name"
                       className={inputClass}
@@ -332,13 +313,13 @@ export function Login() {
                   <label htmlFor="email" className="mb-1 block text-xs font-medium text-slate-600">
                     Hospital email
                   </label>
-                  <input
+                  <TextField rule="email"
                     id="email"
                     name="email"
                     type="email"
                     required
                     value={email}
-                    onChange={(event) => setEmail(event.target.value)}
+                    onValueChange={setEmail}
                     placeholder="name@gmch.example.org"
                     autoComplete="email"
                     className={inputClass}

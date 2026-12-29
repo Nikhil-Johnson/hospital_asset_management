@@ -1,3 +1,4 @@
+import { TextField } from "@/components/ui/TextField";
 import { useMemo, useState, type FormEvent } from "react";
 import { Mail, Pencil, Phone, Search, Trash2, Truck } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -52,10 +53,6 @@ export function VendorsTab({
     });
   }, [search, type, vendors]);
 
-  const counts = VENDOR_TYPES.map((vendorType) => ({
-    type: vendorType,
-    count: vendors.filter((row) => row.vendor_type === vendorType).length,
-  }));
 
   return (
     <>
@@ -65,11 +62,6 @@ export function VendorsTab({
           description="Manufacturers, suppliers, AMC service agencies and calibration labs used by procurement and maintenance."
           action={
             <div className="flex flex-wrap items-center gap-2">
-              {counts.map((entry) => (
-                <Badge key={entry.type} tone={TYPE_TONES[entry.type]}>
-                  {VENDOR_TYPE_LABELS[entry.type]}: {entry.count}
-                </Badge>
-              ))}
               {canEdit ? (
                 <Button size="sm" onClick={() => setFormTarget("new")}>
                   + Add vendor
@@ -255,10 +247,6 @@ function VendorFormModal({
       setError("Vendor name is required.");
       return;
     }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
-      setError("Enter a valid email address, or leave it blank.");
-      return;
-    }
     setSaving(true);
     setError(null);
     try {
@@ -298,10 +286,10 @@ function VendorFormModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Vendor / agency name" required htmlFor="vendor-name">
-            <input
+            <TextField rule="title"
               id="vendor-name"
               value={form.vendor_name}
-              onChange={(event) => setForm((prev) => ({ ...prev, vendor_name: event.target.value }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, vendor_name: draft }))}
               className={inputClass}
               placeholder="e.g. GE HealthCare"
               required
@@ -309,6 +297,7 @@ function VendorFormModal({
           </Field>
           <Field label="Vendor type" required htmlFor="vendor-type">
             <select
+              required
               id="vendor-type"
               value={form.vendor_type}
               onChange={(event) => setForm((prev) => ({ ...prev, vendor_type: event.target.value as VendorType }))}
@@ -321,40 +310,40 @@ function VendorFormModal({
               ))}
             </select>
           </Field>
-          <Field label="Contact person" htmlFor="vendor-contact">
-            <input
+          <Field label="Contact person" required htmlFor="vendor-contact">
+            <TextField rule="person" required
               id="vendor-contact"
               value={form.contact_person ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, contact_person: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, contact_person: draft || null }))}
               className={inputClass}
               placeholder="Full name"
             />
           </Field>
-          <Field label="Phone" htmlFor="vendor-phone">
-            <input
+          <Field label="Phone" required htmlFor="vendor-phone">
+            <TextField rule="phone" required
               id="vendor-phone"
               value={form.phone ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, phone: draft || null }))}
               className={inputClass}
               placeholder="+91 …"
             />
           </Field>
-          <Field label="Email" htmlFor="vendor-email" className="sm:col-span-2">
-            <input
+          <Field label="Email" required htmlFor="vendor-email" className="sm:col-span-2">
+            <TextField rule="email" required
               id="vendor-email"
               type="email"
               value={form.email ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, email: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, email: draft || null }))}
               className={inputClass}
               placeholder="service@vendor.example"
             />
           </Field>
         </FormGrid>
-        <Field label="Address" htmlFor="vendor-address">
-          <textarea
+        <Field label="Address" required htmlFor="vendor-address">
+          <TextField rule="address" multiline required
             id="vendor-address"
             value={form.address ?? ""}
-            onChange={(event) => setForm((prev) => ({ ...prev, address: event.target.value || null }))}
+            onValueChange={(draft) => setForm((prev) => ({ ...prev, address: draft || null }))}
             className={textareaClass}
             placeholder="Street, city, state, PIN"
           />

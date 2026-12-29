@@ -1,3 +1,7 @@
+import { TextField } from "@/components/ui/TextField";
+import { DatePicker } from "@/components/ui/DatePicker";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { Recycle, ShieldAlert } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
@@ -120,10 +124,10 @@ export function InitiateDecommissionModal({
               : "Stored in the reason column prefixed with the asset code."
           }
         >
-          <textarea
+          <TextField rule="description" multiline
             id="condemn-reason"
             value={remarks}
-            onChange={(event) => setRemarks(event.target.value)}
+            onValueChange={(draft) => setRemarks(draft)}
             className={textareaClass}
             placeholder="Beyond economical repair, obsolete, spare parts unavailable…"
             required
@@ -221,35 +225,30 @@ export function DisposeModal({
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <FormGrid>
           <Field label="Disposal method" required htmlFor="dispose-method" className="sm:col-span-2">
-            <input
+            <TextField rule="name"
               id="dispose-method"
               value={method}
-              onChange={(event) => setMethod(event.target.value)}
+              onValueChange={(draft) => setMethod(draft)}
               className={inputClass}
               placeholder="e.g. E-waste auction / scrap dealer / donated to training"
               required
             />
           </Field>
           <Field label="Disposal date" required htmlFor="dispose-date">
-            <input
+            <DatePicker
               id="dispose-date"
-              type="date"
               value={date}
               max={todayIso()}
-              onChange={(event) => setDate(event.target.value)}
-              className={inputClass}
+              onChange={(date) => setDate(date)}
               required
             />
           </Field>
           <Field label="Salvage value realised (₹)" htmlFor="dispose-value">
-            <input
+            <NumericInput
               id="dispose-value"
-              type="number"
-              min={0}
-              step="0.01"
+              rule={limits.salvage}
               value={scrapValue}
-              onChange={(event) => setScrapValue(event.target.value)}
-              className={inputClass}
+              onValueChange={setScrapValue}
               placeholder="e.g. 5000"
             />
           </Field>

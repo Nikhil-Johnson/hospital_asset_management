@@ -1,8 +1,7 @@
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useState } from "react";
-import { ClipboardList, Receipt, RefreshCw, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useProcurementData } from "@/hooks/useProcurementData";
-import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Banner } from "@/components/ui/Feedback";
 import { Tabs } from "@/components/ui/Tabs";
@@ -25,23 +24,15 @@ export function ProcurementPage() {
     data.departments.find((row) => row.department_id === appUser?.department_id)?.dept_name ?? "your department";
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Indents & Procurement</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
-            Department indent → HOD approval → Principal approval → purchase order upload → milestone payments.
+            Department indent → HOD review → Principal approval → purchase order upload → milestone payments.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void data.refresh()}
-          disabled={data.loading}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-        >
-          <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-          Refresh
-        </button>
+        <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
       </header>
 
       {data.error ? (
@@ -60,22 +51,16 @@ export function ProcurementPage() {
               {
                 key: "indents",
                 label: "Equipment indents",
-                icon: <ClipboardList className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{data.indents.length}</Badge>,
               },
               {
                 key: "orders",
                 label: "Purchase orders",
-                icon: <ShoppingCart className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="neutral">{data.purchaseOrders.length}</Badge>,
               },
               ...(canViewPayments
                 ? [
                     {
                       key: "payments" as const,
                       label: "Payment milestones",
-                      icon: <Receipt className="size-4" aria-hidden="true" />,
-                      badge: <Badge tone="neutral">{data.payments.length}</Badge>,
                     },
                   ]
                 : []),
@@ -116,12 +101,6 @@ export function ProcurementPage() {
         />
       )}
 
-      {role === "BME_ENGINEER" ? (
-        <Banner tone="info" title="Read-only procurement access">
-          The Biomedical Engineer can review indents, POs and payment records for planning and vendor follow-up. Raising and
-          approving indents stays with Department HODs, the Principal and the purchase team.
-        </Banner>
-      ) : null}
     </div>
   );
 }

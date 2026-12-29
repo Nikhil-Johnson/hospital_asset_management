@@ -1,5 +1,7 @@
+import { formatCount } from "@/lib/display";
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useMemo, useState } from "react";
-import { Gauge, Plus, RefreshCw, Search } from "lucide-react";
+import { Gauge, Plus, Search } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useCalibrationData, type CalibrationWithRefs } from "@/hooks/useCalibrationData";
 import { Badge } from "@/components/ui/Badge";
@@ -27,9 +29,9 @@ function bucketFor(record: CalibrationWithRefs): Exclude<CalibrationBucket, "COM
 }
 
 function bucketBadge(bucket: Exclude<CalibrationBucket, "COMPLETED">) {
-  if (bucket === "OVERDUE") return <Badge tone="danger">Overdue</Badge>;
-  if (bucket === "DUE") return <Badge tone="warning">Due</Badge>;
-  return <Badge tone="success">Scheduled</Badge>;
+  if (bucket === "OVERDUE") return <Badge status tone="danger">Overdue</Badge>;
+  if (bucket === "DUE") return <Badge status tone="warning">Due</Badge>;
+  return <Badge status tone="success">Scheduled</Badge>;
 }
 
 export function CalibrationPage() {
@@ -68,7 +70,7 @@ export function CalibrationPage() {
   }, [data.records, search, tab]);
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Calibration Tracking</h1>
@@ -78,15 +80,7 @@ export function CalibrationPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void data.refresh()}
-            disabled={data.loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:border-clinical-300 hover:text-clinical-700 disabled:opacity-60"
-          >
-            <RefreshCw className={`size-3.5 ${data.loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={data.refresh} disabled={data.loading} />
           {canRecord ? (
             <Button size="sm" icon={<Plus className="size-3.5" aria-hidden="true" />} onClick={() => setRecordOpen(true)}>
               Record calibration
@@ -123,16 +117,13 @@ export function CalibrationPage() {
               {
                 key: "COMPLETED",
                 label: "Completed",
-                icon: <Gauge className="size-4" aria-hidden="true" />,
-                badge: <Badge tone="success">{counts.COMPLETED}</Badge>,
               },
               {
                 key: "SCHEDULED",
                 label: "Scheduled",
-                badge: <Badge tone="success">{counts.SCHEDULED}</Badge>,
               },
-              { key: "DUE", label: "Due", badge: <Badge tone="warning">{counts.DUE}</Badge> },
-              { key: "OVERDUE", label: "Overdue", badge: <Badge tone="danger">{counts.OVERDUE}</Badge> },
+              { key: "DUE", label: "Due" },
+              { key: "OVERDUE", label: "Overdue" },
             ]}
           />
         </CardBody>
@@ -142,7 +133,6 @@ export function CalibrationPage() {
         <CardHeader
           title="Calibration register"
           description="Completed shows the full certificate history. Scheduled / Due / Overdue describe the next calibration action."
-          action={<Badge tone="clinical">{filtered.length} shown</Badge>}
         />
         <CardBody className="space-y-3">
           <div className="relative max-w-md">
@@ -159,13 +149,14 @@ export function CalibrationPage() {
             />
           </div>
 
+          <p className="text-[13px] text-stone-500 tabular-nums">There {filtered.length === 1 ? "is" : "are"} {formatCount(filtered.length, { COMPLETED: "completed calibration", SCHEDULED: "scheduled calibration", DUE: "due calibration", OVERDUE: "overdue calibration" }[tab])}.</p>
           {filtered.length === 0 ? (
             <EmptyState
               icon={Gauge}
               title={data.loading ? "Loading calibration records…" : "No calibration records in this bucket"}
               description={
                 data.loading
-                  ? "Showing calibration records for your role scope."
+                  ? "Loading certificates and due dates."
                   : canRecord
                     ? "Record a calibration certificate to start the next-due clock."
                     : "Biomedical Staff record calibration certificates."
@@ -227,11 +218,6 @@ export function CalibrationPage() {
             </div>
           )}
 
-          {!canRecord ? (
-            <Banner tone="info" title="Read-only calibration register">
-              Recording calibration certificates is limited to Biomedical Staff and Biomedical Engineer. The Technician, Hospital Admin and Super Admin roles have read-only access.
-            </Banner>
-          ) : null}
         </CardBody>
       </Card>
 

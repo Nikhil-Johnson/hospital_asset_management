@@ -1,14 +1,17 @@
+import { formatCount } from "@/lib/display";
+import { HOSPITAL_NAME } from "@/lib/constants";
+import { stickerPdf } from "@/lib/exports";
 import { useRef, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
-import { BadgeCheck, Printer, ShieldCheck, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/Badge";
+import { QRCodeCanvas } from "qrcode.react";
+import { Printer, ShieldCheck, Trash2 } from "lucide-react";
 import { Banner } from "@/components/ui/Feedback";
 import { Button } from "@/components/ui/Form";
 import { ConfirmDialog, Modal } from "@/components/ui/Modal";
-import { AMC_LABELS, OPERATIONAL_LABELS, RISK_LABELS, RISK_TONES, STATUS_TONES } from "@/lib/display";
+import { Badge } from "@/components/ui/Badge";
+import { RISK_TONES, STATUS_TONES, AMC_LABELS, OPERATIONAL_LABELS, RISK_LABELS } from "@/lib/display";
 import { friendlyError } from "@/lib/errors";
 import { expiryState, formatCurrency, formatDate, formatDateTime, humanizeEnum } from "@/lib/format";
-import { qrValueForAsset } from "@/lib/assetCodes";
+import { buildQrPayload } from "@/lib/assetCodes";
 import type { AssetWithRefs } from "@/hooks/useAssetsData";
 import type { CustomFieldDefinitionRow, Json } from "@/types/bmamms";
 
@@ -29,58 +32,34 @@ export function AssetDetailModal({
   onDelete: (assetId: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const stickerRef = useRef<HTMLDivElement>(null);
+  const stickerRef = useRef<HTMLCanvasElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const qrValue = qrValueForAsset(asset.permanent_asset_code, asset.qr_code_payload);
+  const qrValue = buildQrPayload(asset.permanent_asset_code);
 
   const customAttributes = normalizeAttributes(asset.custom_attributes);
   const customKeys = Array.from(
     new Set([...customFields.map((field) => field.field_key), ...Object.keys(customAttributes)]),
   );
 
+  const [download, setDownload] = useState("");
   function printSticker() {
-    const svg = stickerRef.current?.querySelector("svg");
-    if (!svg) {
-      setError("The QR code is still rendering. Try again in a moment.");
-      return;
+    if (!stickerRef.current) return;
+    try {
+      const blob = stickerPdf(stickerRef.current.toDataURL("image/png"), HOSPITAL_NAME,
+        asset.permanent_asset_code, asset.catalog?.equipment_name ?? "Biomedical asset",
+        asset.department?.dept_name ?? "Department not set", asset.serial_number);
+      const url = URL.createObjectURL(blob);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(url);
+        setDownload(current => current === url ? "" : current);
+      }, 60_000);
+      if (!window.open(url, "_blank", "noopener,noreferrer")) setDownload(url);
+    } catch (cause) {
+      setError(friendlyError(cause));
     }
-
-    const win = window.open("", "_blank", "width=440,height=640");
-    if (!win) {
-      setError("Your browser blocked the print window. Allow pop-ups for this site and retry.");
-      return;
-    }
-
-    const html = `<!doctype html>
-<html><head><meta charset="utf-8" /><title>${escapeHtml(asset.permanent_asset_code)} · QR sticker</title>
-<style>
-  @page { margin: 10mm; }
-  body { font-family: "Segoe UI", Arial, sans-serif; margin: 0; color: #0f172a; }
-  .sticker { width: 70mm; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5mm; text-align: center; }
-  .hospital { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: #0f766e; font-weight: 700; }
-  .name { font-size: 12px; font-weight: 700; margin: 2mm 0 1mm; }
-  .dept { font-size: 9px; color: #475569; }
-  .qr { margin: 3mm auto; }
-  .code { font-family: Consolas, monospace; font-size: 14px; font-weight: 700; letter-spacing: .06em; }
-  .meta { font-size: 8px; color: #64748b; margin-top: 1.5mm; }
-</style></head>
-<body><div class="sticker">
-  <div class="hospital">Govt. Medical College Hospital · BMAMMS</div>
-  <div class="name">${escapeHtml(asset.catalog?.equipment_name ?? "Biomedical asset")}</div>
-  <div class="dept">${escapeHtml(asset.department?.dept_name ?? "Department")} · ${escapeHtml(asset.department?.dept_code ?? "")}</div>
-  <div class="qr">${svg.outerHTML}</div>
-  <div class="code">${escapeHtml(asset.permanent_asset_code)}</div>
-  <div class="meta">S/N ${escapeHtml(asset.serial_number ?? "Not set")} · Risk ${escapeHtml(RISK_LABELS[asset.risk_level])}</div>
-</div>
-<script>window.onload = function () { window.focus(); window.print(); };</script>
-</body></html>`;
-
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
   }
 
   return (
@@ -133,22 +112,19 @@ export function AssetDetailModal({
         <div className="space-y-4">
           {error ? <Banner tone="danger">{error}</Banner> : null}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={RISK_TONES[asset.risk_level]}>{RISK_LABELS[asset.risk_level]} risk</Badge>
-            <Badge tone={STATUS_TONES[asset.operational_status]}>{OPERATIONAL_LABELS[asset.operational_status]}</Badge>
-            <Badge tone={asset.is_verified ? "success" : "warning"}>
-              {asset.is_verified ? `Verified${asset.verifier ? ` · ${asset.verifier.full_name}` : ""}` : "Unverified"}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-stone-200 pb-3 text-[12.5px] font-medium leading-none text-stone-600">
+            <Badge status tone={STATUS_TONES[asset.operational_status]}>{OPERATIONAL_LABELS[asset.operational_status]}</Badge>
+            <span className="text-[12.5px] font-medium leading-none text-stone-600">{humanizeEnum(asset.asset_category)}</span>
+            <Badge status tone={RISK_TONES[asset.risk_level]}>{RISK_LABELS[asset.risk_level]} risk</Badge>
+            <Badge status tone={asset.is_verified ? "success" : "warning"}>
+              {asset.is_verified ? asset.verifier ? "Verified by " + asset.verifier.full_name : "Verified" : "Unverified"}
             </Badge>
-            <Badge tone={asset.calibration_required ? "info" : "neutral"}>
-              {asset.calibration_required ? `Calibration every ${asset.calibration_cycle_months ?? "Not set"} mo` : "No calibration"}
-            </Badge>
-            <Badge tone="neutral">{humanizeEnum(asset.asset_category)}</Badge>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
             <div className="space-y-4">
               <section>
-                <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Specifications</h3>
+                <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Specifications</h3>
                 <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs sm:grid-cols-2">
                   <Spec label="Serial number" value={asset.serial_number ?? "Not set"} mono />
                   <Spec label="Manufacturer" value={asset.catalog?.manufacturer ?? "Not set"} />
@@ -168,31 +144,30 @@ export function AssetDetailModal({
                   <Spec label="Purchase cost" value={formatCurrency(asset.purchase_cost)} />
                   <Spec label="Installed" value={formatDate(asset.installation_date)} />
                   <Spec label="PM frequency" value={`${asset.pm_frequency_per_month ?? derivedPm(asset.risk_level)}/month`} />
-                  <Spec label="AMC / CMC" value={AMC_LABELS[asset.amc_cmc_type]} />
+                  <Spec label="Calibration" value={!asset.calibration_required ? "Not required" :
+                    asset.calibration_cycle_months ? "Every " + formatCount(asset.calibration_cycle_months, "month") : "Required"} />
                   <Spec label="PO" value={asset.po_id ? "Linked" : "Not set"} />
                   <Spec label="Created" value={formatDateTime(asset.created_at)} />
                 </dl>
               </section>
 
               <section>
-                <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Coverage & expiry</h3>
-                <div className="flex flex-wrap gap-2">
-                  <ExpiryBadge label="Warranty" date={asset.warranty_end_date} />
-                  <ExpiryBadge label={asset.amc_cmc_type === "NONE" ? "AMC / CMC" : AMC_LABELS[asset.amc_cmc_type]} date={asset.amc_cmc_end_date} />
-                  <ExpiryBadge label="Insurance" date={asset.insurance_expiry_date} />
-                </div>
+                <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Coverage & expiry</h3>
+                <dl className="grid gap-3 text-xs tabular-nums sm:grid-cols-3">
+                  <Expiry label="Warranty" date={asset.warranty_end_date ?? (asset.amc_cmc_type === "WARRANTY" ? asset.amc_cmc_end_date : null)} />
+                  {asset.amc_cmc_type === "AMC" || asset.amc_cmc_type === "CMC" ? (
+                    <Expiry label={AMC_LABELS[asset.amc_cmc_type]} date={asset.amc_cmc_end_date} />
+                  ) : null}
+                  <Expiry label="Insurance" date={asset.insurance_expiry_date} />
+                </dl>
                 {asset.insurance_policy_no ? (
                   <p className="mt-2 text-[11px] text-slate-500">Policy no: {asset.insurance_policy_no}</p>
                 ) : null}
               </section>
 
-              <section>
-                <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Custom attributes</h3>
-                {customKeys.length === 0 ? (
-                  <p className="rounded-lg border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500">
-                    No custom field definitions exist yet. Add them under System Settings → Custom fields.
-                  </p>
-                ) : (
+              {customKeys.length > 0 && (
+                <section>
+                  <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Custom attributes</h3>
                   <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 p-3 text-xs sm:grid-cols-2">
                     {customKeys.map((key) => {
                       const definition = customFields.find((field) => field.field_key === key);
@@ -206,27 +181,19 @@ export function AssetDetailModal({
                       );
                     })}
                   </dl>
-                )}
-              </section>
+                </section>
+              )}
             </div>
 
             <aside className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-              <div ref={stickerRef} className="rounded-lg bg-white p-2">
-                <QRCodeSVG value={qrValue} size={148} level="M" marginSize={2} />
+              <div className="rounded-lg bg-white p-2">
+                <QRCodeCanvas ref={stickerRef} value={qrValue} size={740} style={{ width: 148, height: 148 }}
+                  level="M" marginSize={4} minVersion={3} boostLevel={false} />
               </div>
-              <p className="font-mono text-sm font-bold tracking-wide text-slate-900">{asset.permanent_asset_code}</p>
-              <p className="text-center text-[10px] leading-snug text-slate-500">
-                QR encodes the asset code, hospital, equipment, department and serial number.
-              </p>
               <Button size="sm" variant="secondary" icon={<Printer className="size-3.5" aria-hidden="true" />} onClick={printSticker}>
-                Print QR sticker
+                Open QR sticker
               </Button>
-              {asset.is_verified ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700">
-                  <BadgeCheck className="size-3" aria-hidden="true" />
-                  Verification recorded
-                </span>
-              ) : null}
+              {download && <a href={download} download={asset.permanent_asset_code + ".pdf"} className="text-xs underline">Download sticker PDF</a>}
             </aside>
           </div>
         </div>
@@ -277,14 +244,10 @@ function Spec({ label, value, mono = false }: { label: string; value: string; mo
   );
 }
 
-function ExpiryBadge({ label, date }: { label: string; date: string | null }) {
+function Expiry({ label, date }: { label: string; date: string | null }) {
   const state = expiryState(date);
-  const tone = state === "expired" ? "danger" : state === "soon" ? "warning" : state === "valid" ? "success" : "neutral";
-  return (
-    <Badge tone={tone}>
-      {label}: {date ? `${formatDate(date)}${state === "expired" ? " (expired)" : state === "soon" ? " (due soon)" : ""}` : "not set"}
-    </Badge>
-  );
+  const suffix = state === "expired" ? " (expired)" : state === "soon" ? " (due soon)" : "";
+  return <Spec label={label} value={formatDate(date) + suffix} />;
 }
 
 function derivedPm(risk: AssetWithRefs["risk_level"]): number {
@@ -314,13 +277,4 @@ function formatAttribute(
     }
   }
   return String(raw);
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }

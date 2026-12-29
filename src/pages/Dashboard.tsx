@@ -1,6 +1,7 @@
+import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Plus, RefreshCw } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useDashboardStats } from "@/hooks/useDashboardStats";
 import { useDashboardOverview } from "@/hooks/useDashboardOverview";
@@ -74,9 +75,9 @@ export function Dashboard() {
     ? selectedTab
     : (visibleTabs[0]?.key ?? "priorities");
 
-  const refreshAll = () => {
-    void refresh();
-    void overview.refresh();
+  const refreshAll = async () => {
+    const results = await Promise.all([refresh(), overview.refresh()]);
+    return !results.includes(false);
   };
 
   const metrics: Array<DashboardKpiMetric & { visible: boolean }> = [
@@ -101,7 +102,7 @@ export function Dashboard() {
       key: "procurement",
       label: "Pending indents",
       value: stats.pendingIndents,
-      hint: "HOD and Principal approval",
+      hint: "HOD review and Principal approval",
       visible: showProcurement,
       onClick: () => setSelectedTab("procurement"),
     },
@@ -127,11 +128,12 @@ export function Dashboard() {
   const name = firstName(appUser?.full_name);
 
   return (
-    <div className="space-y-5">
+    <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold tracking-[0.08em] text-[#115E59] uppercase">
-            {hospitalName} / Biomedical Wing
+            {hospitalName}
+            <span className="mt-1 block text-xs font-medium normal-case tracking-normal text-[#115E59]">Biomedical Department</span>
           </p>
           <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
             {greeting()}
@@ -141,15 +143,7 @@ export function Dashboard() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={refreshAll}
-            disabled={busy}
-            aria-label="Refresh dashboard"
-            className="grid size-10 place-items-center rounded-lg border border-stone-200 text-stone-600 motion-safe:transition-colors hover:border-stone-300 hover:text-stone-900 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${busy ? "animate-spin" : ""}`} aria-hidden="true" />
-          </button>
+          <RefreshButton onRefresh={refreshAll} disabled={busy} iconOnly label="Refresh dashboard" />
           {canCreateCall ? (
             <Link
               to="/tickets?new=1"
@@ -166,7 +160,7 @@ export function Dashboard() {
 
       {liveError ? (
         <Banner tone="danger" title="Live data could not be loaded">
-          {liveError}. If this persists, re-run the session or check RLS in Supabase.
+          {liveError}. If this persists, sign in again or contact your administrator.
         </Banner>
       ) : null}
 

@@ -1,3 +1,5 @@
+import { assertNumber, limits } from "@/lib/numbers";
+import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -156,6 +158,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
 
       if (requestId !== requestRef.current) return;
 
+      const deptScoped = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const assetRows = assetResult.data ?? [];
       const departmentRows = departmentResult.data ?? [];
       const userRows = userResult.data ?? [];
@@ -190,14 +193,8 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           };
         })
         .filter((ticket) => {
-          if (viewerRole === "DEPT_HOD" || viewerRole === "DEPT_USER") {
+          if (deptScoped) {
             return ticket.department_id === viewerDepartment;
-          }
-          if (viewerRole === "TECHNICIAN") {
-            return (
-              ticket.department_id === viewerDepartment ||
-              ticket.assigned_to === viewerId
-            );
           }
           return true;
         });
@@ -206,7 +203,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
 
       const enrichedGatePasses = gatePassRows
         .filter((pass) => {
-          if (viewerRole === "DEPT_HOD" || viewerRole === "DEPT_USER" || viewerRole === "TECHNICIAN") {
+          if (deptScoped) {
             if (pass.ticket_id) return visibleTicketIds.has(pass.ticket_id);
             const asset = assetMap.get(pass.asset_id);
             return asset?.current_department_id === viewerDepartment;
@@ -230,7 +227,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           actor: userMap.get(txn.transacted_by) ?? null,
         })),
       );
-      setAssets(assetRows);
+      setAssets(deptScoped ? assetRows.filter(asset => asset.current_department_id === viewerDepartment) : assetRows);
       setCatalogs(catalogResult.data ?? []);
       setDepartments(departmentRows);
       setVendors(vendorRows);
@@ -238,6 +235,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load service calls.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 
@@ -297,9 +295,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
     async (ticket: BreakdownTicketRow, resolutionNotes: string, downtimeHours: number) => {
       const notes = resolutionNotes.trim();
       if (notes.length < 5) throw new Error("Enter resolution notes with at least 5 characters.");
-      if (!Number.isFinite(downtimeHours) || downtimeHours < 0) {
-        throw new Error("Downtime hours must be zero or more.");
-      }
+      assertNumber(downtimeHours, limits.downtime);
 
       const { error: updateError } = await supabase
         .from("breakdown_tickets")
@@ -356,9 +352,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
   const issueSpare = useCallback(
     async (ticket: BreakdownTicketRow, spareId: string, quantity: number, remarks: string | null) => {
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
-      if (!Number.isInteger(quantity) || quantity <= 0) {
-        throw new Error("Issue quantity must be a whole number above zero.");
-      }
+      assertNumber(quantity, limits.stock);
 
       const { error: insertError } = await supabase.from("spare_transactions").insert({
         hospital_id: hospitalId,

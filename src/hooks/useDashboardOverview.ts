@@ -76,7 +76,7 @@ const PROCUREMENT_VISIBLE_STATUSES = ["APPROVED_FOR_PURCHASE", "PO_UPLOADED", "F
  * Read-only snapshot data for the dashboard module overviews. Only the tables
  * behind modules the signed-in role can open are fetched, using the same
  * department scoping as each module page (DEPARTMENT_SCOPED_ROLES plus the
- * technician ticket rule and the purchase/accounts indent rule).
+ * purchase/accounts indent rule).
  */
 export function useDashboardOverview(hospitalId: string | null, appUser: UserRow | null) {
   const [data, setData] = useState<DashboardOverviewData>(EMPTY);
@@ -96,8 +96,12 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
 
     try {
       const wants = (key: NavKey) => canAccessNav(viewerRole, key);
-      const isDeptRole = (DEPARTMENT_SCOPED_ROLES as readonly string[]).includes(viewerRole);
+      const isDeptRole = DEPARTMENT_SCOPED_ROLES.includes(viewerRole);
       const deptId = isDeptRole ? viewerDepartment : null;
+      if (isDeptRole && !deptId) {
+        setData(EMPTY);
+        throw new Error("A department assignment is required.");
+      }
       const restrictedProcurement =
         viewerRole === "PURCHASE_DEPT" || viewerRole === "ACCOUNTS_ADMIN";
 
@@ -181,19 +185,12 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
         wants("tickets")
           ? loadRows(
               deptId
-                ? viewerRole === "TECHNICIAN"
-                  ? supabase
-                      .from("breakdown_tickets")
-                      .select("*")
-                      .eq("hospital_id", hospitalId)
-                      .eq("is_deleted", false)
-                      .or(`department_id.eq.${deptId},assigned_to.eq.${viewerId}`)
-                  : supabase
-                      .from("breakdown_tickets")
-                      .select("*")
-                      .eq("hospital_id", hospitalId)
-                      .eq("is_deleted", false)
-                      .eq("department_id", deptId)
+                ? supabase
+                    .from("breakdown_tickets")
+                    .select("*")
+                    .eq("hospital_id", hospitalId)
+                    .eq("is_deleted", false)
+                    .eq("department_id", deptId)
                 : supabase
                     .from("breakdown_tickets")
                     .select("*")
@@ -313,6 +310,7 @@ export function useDashboardOverview(hospitalId: string | null, appUser: UserRow
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load dashboard overviews.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment]);
 

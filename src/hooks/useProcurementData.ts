@@ -1,3 +1,6 @@
+import { assertNumber, limits } from "@/lib/numbers";
+import { indentErrors, InvalidIndentPdf } from "@/lib/indentValidation";
+import { uploadHospitalDocument } from "@/lib/storage";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -48,9 +51,9 @@ export type RaiseIndentInput = {
   catalog_id: string;
   quantity: number;
   funding_category: FundingCategory;
-  approx_cost: number | null;
-  justification: string | null;
-  supporting_doc_url: string | null;
+  approx_cost: number;
+  justification: string;
+  file: File;
 };
 
 export type PurchaseOrderInput = {
@@ -265,6 +268,7 @@ export function useProcurementData({
     } catch (cause) {
       if (requestId !== requestRef.current) return;
       setError(cause instanceof Error ? friendlyError(cause) : "Could not load procurement data.");
+      return false;
     }
   }, [hospitalId, viewerId, viewerRole, viewerDepartment, canViewPayments]);
 
@@ -277,6 +281,17 @@ export function useProcurementData({
       if (appUser.role !== "DEPT_HOD" && appUser.role !== "DEPT_USER") {
         throw new Error("Only Department Users and HODs can raise an indent.");
       }
+
+      const invalid = Object.values(indentErrors(input)).find(Boolean);
+      if (invalid) throw new Error(invalid);
+      if (await input.file.slice(0, 5).text() !== "%PDF-") {
+        throw new InvalidIndentPdf("The selected file does not have a valid PDF header.");
+      }
+      const upload = await uploadHospitalDocument({
+        hospitalId,
+        folder: "indents",
+        file: input.file,
+      });
 
       const status: IndentStatus = appUser.role === "DEPT_HOD" ? "PENDING_PRINCIPAL" : "PENDING_HOD";
       let lastError: Error | null = null;
@@ -292,8 +307,8 @@ export function useProcurementData({
           quantity: input.quantity,
           funding_category: input.funding_category,
           approx_cost: input.approx_cost,
-          justification: input.justification,
-          supporting_doc_url: input.supporting_doc_url,
+          justification: input.justification.trim(),
+          supporting_doc_url: upload.path,
           status,
           hod_approved_by: appUser.role === "DEPT_HOD" ? appUser.user_id : null,
           hod_approved_at: appUser.role === "DEPT_HOD" ? new Date().toISOString() : null,
@@ -363,6 +378,7 @@ export function useProcurementData({
     async (input: PurchaseOrderInput) => {
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
 
+      assertNumber(input.total_amount, limits.amount);
       const { error: insertError } = await supabase.from("purchase_orders").insert({
         hospital_id: hospitalId,
         indent_id: input.indent_id,
@@ -396,6 +412,7 @@ export function useProcurementData({
       if (!hospitalId || !appUser) throw new Error("No signed-in user context is available.");
       if (milestones.length === 0) throw new Error("Add at least one payment milestone.");
 
+      for (const milestone of milestones) assertNumber(milestone.amount_paid, limits.amount);
       const rows = milestones.map((milestone) => ({
         hospital_id: hospitalId,
         po_id,

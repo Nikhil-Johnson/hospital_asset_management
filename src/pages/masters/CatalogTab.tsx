@@ -1,3 +1,7 @@
+import { formatCount } from "@/lib/display";
+import { TextField } from "@/components/ui/TextField";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { limits } from "@/lib/numbers";
 import { useMemo, useState, type FormEvent } from "react";
 import { Pencil, Search, Stethoscope, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
@@ -49,8 +53,6 @@ export function CatalogTab({
     });
   }, [catalogs, category, risk, search]);
 
-  const totalAssets = catalogs.reduce((sum, row) => sum + row.registered_assets, 0);
-  const totalBreakdowns = catalogs.reduce((sum, row) => sum + row.breakdown_count, 0);
 
   return (
     <>
@@ -60,9 +62,6 @@ export function CatalogTab({
           description="One row per model. Breakdown counts are historical tickets across every registered asset of the model."
           action={
             <div className="flex flex-wrap items-center gap-2">
-              <Badge tone="neutral">{catalogs.length} models</Badge>
-              <Badge tone="clinical">{totalAssets} assets</Badge>
-              <Badge tone={totalBreakdowns > 0 ? "warning" : "success"}>{totalBreakdowns} breakdowns</Badge>
               {canEdit ? (
                 <Button size="sm" onClick={() => setFormTarget("new")}>
                   + Add catalogue item
@@ -150,17 +149,15 @@ export function CatalogTab({
                         </Badge>
                       </td>
                       <td className="px-3 py-2.5">
-                        <Badge tone={RISK_TONES[row.default_risk_level]}>{RISK_LABELS[row.default_risk_level]}</Badge>
+                        <Badge status tone={RISK_TONES[row.default_risk_level]}>{RISK_LABELS[row.default_risk_level]}</Badge>
                       </td>
                       <td className="px-3 py-2.5 text-right text-slate-600">
-                        {row.expected_lifespan_years ? `${row.expected_lifespan_years} yrs` : "Not set"}
+                        {row.expected_lifespan_years ? `${formatCount(row.expected_lifespan_years, "year")}` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-right font-semibold text-slate-700">{row.registered_assets}</td>
                       <td className="px-3 py-2.5 text-right">
                         <span
-                          className={`inline-flex min-w-7 justify-center rounded-full px-2 py-0.5 text-xs font-semibold ${
-                            row.breakdown_count > 0 ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-700"
-                          }`}
+                          className="text-xs font-medium tabular-nums text-stone-600"
                           title="Historical breakdown tickets for registered assets of this model"
                         >
                           {row.breakdown_count}
@@ -198,12 +195,6 @@ export function CatalogTab({
             </div>
           )}
 
-          {!canEdit ? (
-            <Banner tone="info">
-              This catalogue is read-only for your role. Editing is limited to Super Admin, Hospital Admin and
-              Biomedical Engineer.
-            </Banner>
-          ) : null}
         </CardBody>
       </Card>
 
@@ -233,7 +224,7 @@ export function CatalogTab({
             </p>
             {deleteTarget && deleteTarget.registered_assets > 0 ? (
               <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                {deleteTarget.registered_assets} registered asset(s) reference this model. Consider keeping the model
+                {formatCount(deleteTarget.registered_assets, "registered asset")} {deleteTarget.registered_assets === 1 ? "references" : "reference"} this model. Consider keeping the model
                 visible for historical reliability reporting.
               </p>
             ) : null}
@@ -270,14 +261,14 @@ function CatalogFormModal({
   onClose: () => void;
   onSubmit: (input: CatalogInput) => Promise<void>;
 }) {
-  const [form, setForm] = useState<CatalogInput>({
+  const [lifespan, setLifespan] = useState(String(catalog?.expected_lifespan_years ?? ""));
+  const [form, setForm] = useState<Omit<CatalogInput, "expected_lifespan_years">>({
     equipment_name: catalog?.equipment_name ?? "",
     generic_name: catalog?.generic_name ?? null,
     model_no: catalog?.model_no ?? null,
     manufacturer: catalog?.manufacturer ?? null,
     asset_category: catalog?.asset_category ?? "EQUIPMENT",
     default_risk_level: catalog?.default_risk_level ?? "MEDIUM",
-    expected_lifespan_years: catalog?.expected_lifespan_years ?? null,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -293,6 +284,7 @@ function CatalogFormModal({
     try {
       await onSubmit({
         ...form,
+        expected_lifespan_years: Number(lifespan),
         equipment_name: form.equipment_name.trim(),
         generic_name: form.generic_name?.trim() || null,
         model_no: form.model_no?.trim() || null,
@@ -325,62 +317,56 @@ function CatalogFormModal({
       <form id="catalog-form" onSubmit={handleSubmit} className="space-y-4">
         {error ? <Banner tone="danger">{error}</Banner> : null}
         <Field label="Equipment name" required htmlFor="catalog-name">
-          <input
+          <TextField rule="title"
             id="catalog-name"
             value={form.equipment_name}
-            onChange={(event) => setForm((prev) => ({ ...prev, equipment_name: event.target.value }))}
+            onValueChange={(draft) => setForm((prev) => ({ ...prev, equipment_name: draft }))}
             className={inputClass}
             placeholder="e.g. Voluson S8 ultrasound"
             required
           />
         </Field>
         <FormGrid>
-          <Field label="Generic name" htmlFor="catalog-generic">
-            <input
+          <Field label="Generic name" required htmlFor="catalog-generic">
+            <TextField rule="name" required
               id="catalog-generic"
               value={form.generic_name ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, generic_name: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, generic_name: draft || null }))}
               className={inputClass}
               placeholder="e.g. Ultrasound scanner"
             />
           </Field>
-          <Field label="Model number" htmlFor="catalog-model">
-            <input
+          <Field label="Model number" required htmlFor="catalog-model">
+            <TextField rule="identifier" required
               id="catalog-model"
               value={form.model_no ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, model_no: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, model_no: draft || null }))}
               className={inputClass}
               placeholder="e.g. S8"
             />
           </Field>
-          <Field label="Manufacturer" htmlFor="catalog-manufacturer">
-            <input
+          <Field label="Manufacturer" required htmlFor="catalog-manufacturer">
+            <TextField rule="name" required
               id="catalog-manufacturer"
               value={form.manufacturer ?? ""}
-              onChange={(event) => setForm((prev) => ({ ...prev, manufacturer: event.target.value || null }))}
+              onValueChange={(draft) => setForm((prev) => ({ ...prev, manufacturer: draft || null }))}
               className={inputClass}
               placeholder="e.g. GE HealthCare"
             />
           </Field>
-          <Field label="Expected lifespan (years)" htmlFor="catalog-life">
-            <input
+          <Field label="Expected lifespan (years)" required htmlFor="catalog-life">
+            <NumericInput
+              required
               id="catalog-life"
-              type="number"
-              min={0}
-              max={50}
-              value={form.expected_lifespan_years ?? ""}
-              onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  expected_lifespan_years: event.target.value ? Number(event.target.value) : null,
-                }))
-              }
-              className={inputClass}
+              rule={limits.lifespan}
+              value={lifespan}
+              onValueChange={setLifespan}
               placeholder="e.g. 10"
             />
           </Field>
           <Field label="Category" required htmlFor="catalog-category">
             <select
+              required
               id="catalog-category"
               value={form.asset_category}
               onChange={(event) =>
@@ -402,6 +388,7 @@ function CatalogFormModal({
             hint="Drives the default PM rate when an asset is registered."
           >
             <select
+              required
               id="catalog-risk"
               value={form.default_risk_level}
               onChange={(event) =>
