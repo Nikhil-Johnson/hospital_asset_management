@@ -11,7 +11,7 @@ This file is the contract between the database (done) and the React frontend (St
 | Schema state | 23 tables, 21 enums, 52 triggers, 66 policies, 1 private bucket |
 | Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql`, `005_custom_field_boolean.sql` |
 | Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004), `20261210213234` (005) |
-| Frontend | Stage 5 complete — the Stage 3 masters/procurement/asset registry, Stage 4 maintenance modules, and the Stage 5 reports + settings/governance layer. All twelve navigation routes are live. See §10–§13. |
+| Frontend | Stage 5 complete + post-Stage-5 UI/reliability updates — the Stage 3 masters/procurement/asset registry, Stage 4 maintenance modules, and the Stage 5 reports + settings/governance layer. All twelve navigation routes are live. See §10–§14. |
 
 ---
 
@@ -253,10 +253,10 @@ notifications_alerts      notification_id, hospital_id, recipient_user_id,
 - `spare_transactions`: SELECT / INSERT only (ledger).
 - `hospitals`: 3 policies; `hospital_id = app_current_hospital_id()`.
 
-**`public.app_current_hospital_id()`** — `STABLE SECURITY DEFINER`, returns `hospitals.hospital_id` where `code = 'GMCH-01'`. This is the Stage-2 swap point:
+**`public.app_current_hospital_id()`** — `STABLE SECURITY DEFINER`, still returns `hospitals.hospital_id` where `code = 'GMCH-01'` (defined in `001_initial_schema.sql`; migrations 002–005 do not replace it — 003 only comments on it). **It is still hardcoded to `GMCH-01`.** Swapping the body to a user-scoped `auth.uid()` lookup is a **Phase 2 prerequisite** (it has not been applied):
 
 ```sql
--- Stage 2: replace the function body only; all 66 policies follow automatically.
+-- Phase 2 prerequisite: replace the function body only; all 66 policies follow automatically.
 CREATE OR REPLACE FUNCTION public.app_current_hospital_id()
 RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = public, pg_temp AS $$
@@ -264,7 +264,7 @@ SET search_path = public, pg_temp AS $$
 $$;
 ```
 
-To use the user-scoped version from the frontend, `public.users.auth_user_id` must be populated — it now is for all 9 seeded accounts plus any self-signup the auth context links. Stage 2 deliberately keeps the code-based body so the login-time auto-link can still read/update the unlinked `users` row; swapping first would deadlock (no `auth.uid()` → no hospital → no SELECT/UPDATE policy). Swap in Stage 3 once provisioning is admin-only.
+To use the user-scoped version from the frontend, `public.users.auth_user_id` must be populated — it now is for all 9 seeded accounts plus any self-signup the auth context links. Phase 1 deliberately keeps the code-based body so the login-time auto-link can still read/update the unlinked `users` row; swapping first would deadlock (no `auth.uid()` → no hospital → no SELECT/UPDATE policy). Swap only in Phase 2 once provisioning is admin-only.
 
 ---
 
@@ -330,6 +330,8 @@ Private bucket ⇒ use signed URLs (`createSignedUrl`) for PDFs/certificates.
 
 **51 PM schedules** exist from the insert trigger; both seeded PM logs mark their first schedule `COMPLETED`.
 
+> **Snapshot note:** the rows and counts above describe the initial `002_seed_data.sql` seed only; live database counts will differ once demo/test records are created through the app.
+
 ---
 
 ## 8. Stage 2 notes (React frontend)
@@ -389,7 +391,7 @@ select spare_code, spare_name, current_stock, reorder_level
 Add a new file, never edit an applied migration:
 
 ```
-supabase/migrations/003_<change>.sql
+supabase/migrations/006_<change>.sql
 ```
 
 Apply with the Supabase MCP `apply_migration` tool, then update this file and the seed reference. Use `execute_sql` for read-only queries; `apply_migration` for DDL.
@@ -405,7 +407,7 @@ Apply with the Supabase MCP `apply_migration` tool, then update this file and th
 | Stack | React 19.3 · Vite 8.4 · TypeScript 5.9 (strict) · Tailwind CSS v4 (`@tailwindcss/vite`, no `tailwind.config.js`) |
 | Router | `react-router-dom` 7 (declarative `<Routes>`) |
 | Supabase | `@supabase/supabase-js` 2.120 — publishable key only, **no service-role key in the browser** |
-| Installed | `qrcode.react`, `xlsx`, `recharts` and `jspdf` — all four are used (asset QR/import, charts and PDF export) |
+| Installed | `qrcode.react`, `xlsx`, `recharts`, `jspdf` and `lucide-react` — all five are used (asset QR/import, charts, PDF export and icons) |
 | Scripts | `npm run dev` · `npm run build` (`tsc -b && vite build`) · `npm run typecheck` · `npm run preview` · `npm run types` |
 
 ### 10.1 Folder structure
@@ -416,25 +418,27 @@ D:\Hosptal_Asset_Management_System
 ├── package.json
 ├── vite.config.ts                 # react + tailwind plugins, alias "@" → ./src
 ├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
+├── opencode.json                  # Supabase MCP config
 ├── .env                           # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 ├── .env.example                   # adds VITE_ENABLE_DEMO_LOGIN
+├── public/images/{slide-pm,slide-registry,slide-spares}.jpg  # login carousel images
 ├── supabase/migrations/           # 001 … 005
 └── src/
     ├── main.tsx                   # StrictMode → BrowserRouter → AuthProvider → App
     ├── App.tsx                    # every route + guards
-    ├── index.css                  # Tailwind v4 @theme tokens (clinical palette)
+    ├── index.css                  # Tailwind v4 @theme tokens, nav-glass / overview / Recharts focus CSS
     ├── vite-env.d.ts
-    ├── config/navigation.ts       # SINGLE SOURCE OF TRUTH: routes + role matrix + labels
+    ├── config/navigation.ts       # SINGLE SOURCE OF TRUTH: routes + NAV_SECTIONS + role matrix + labels
     ├── context/AuthContext.tsx    # session, public.users profile, link-on-login, demo login
     ├── components/
     │   ├── auth/ProtectedRoute.tsx    # ProtectedRoute + RequireModule
     │   ├── documents/DocumentLink.tsx # signed-URL opener for private bucket paths
-    │   ├── layout/AppShell.tsx        # sticky top nav + editorial canvas + Outlet + footer
-    │   ├── layout/Topbar.tsx          # RBAC-filtered top nav menus, search, alerts, profile
-    │   ├── layout/NotificationBell.tsx
-    │   └── ui/{Card,Badge,StatCard,Feedback,Form,Modal,Tabs}.tsx
+    │   ├── layout/{AppShell,Topbar,NotificationBell}.tsx  # shell, frosted nav dropdowns, alerts
+    │   └── ui/{Badge,Card,Feedback,Form,Modal,StatCard,SummaryTile,Tabs}.tsx
     ├── hooks/
-    │   ├── useDashboardStats.ts   # phase-1 KPI counts, dept scoping
+    │   ├── useInitialLoad.ts      # initial-load flag; keeps data mounted during refreshes
+    │   ├── useDashboardStats.ts   # KPI counts, dept scoping, local-date 30-day window
+    │   ├── useDashboardOverview.ts # two-wave read-only snapshot for the dashboard tabs
     │   ├── useNotifications.ts    # alerts by user OR role, mark-all-read
     │   ├── useMastersData.ts      # catalogue + vendor CRUD, breakdown stats
     │   ├── useProcurementData.ts  # role-scoped indents, POs, payments
@@ -448,7 +452,7 @@ D:\Hosptal_Asset_Management_System
     │   ├── env.ts                 # fails fast on missing VITE_ vars
     │   ├── constants.ts           # hospital name/code, demo password, dept-scoped roles
     │   ├── demoAccounts.ts        # 9 seeded accounts for the login panel
-    │   ├── display.ts             # enum → label + badge tone (incl. custom field types)
+    │   ├── display.ts             # canonical enum label/tone glossary + displayMessage
     │   ├── errors.ts              # PostgREST/Postgres → user-facing copy
     │   ├── storage.ts             # upload + signed URL helpers (bmamms-documents)
     │   ├── assetCodes.ts          # permanent code / indent no / QR payload
@@ -456,18 +460,33 @@ D:\Hosptal_Asset_Management_System
     │   ├── tickets.ts             # createBreakdownTicket shared flow
     │   ├── exports.ts             # CSV / XLSX / PDF report exports + chart capture
     │   ├── audit.ts               # audit old/new JSON normalisation + diff
-    │   └── format.ts              # dates, currency, expiry state, initials
+    │   └── format.ts              # dates, currency, expiry state, initials, local-date helpers
     ├── pages/
-    │   ├── Login.tsx              # email/password + sign-up + one-click role tester
-    │   ├── Dashboard.tsx          # live KPI cards
-    │   ├── masters/               # MastersPage + CatalogTab + VendorsTab
-    │   ├── procurement/           # ProcurementPage + Indents/POs/Payments tabs
-    │   ├── assets/                # AssetsPage + register, bulk import, detail/QR
-    │   ├── pm/ tickets/ calibration/ spares/ transfers/ utilization/   # Stage 4
-    │   ├── reports/               # ReportsPage, ReportChart, reportDefinitions
-    │   ├── settings/              # SettingsPage + Structure/CustomFields/Users/Audit tabs
+    │   ├── Login.tsx              # split login/sign-up + photo carousel + demo role tester
+    │   ├── Dashboard.tsx          # tabbed KPI overview; "New service call" header action
     │   ├── NotAuthorized.tsx      # UI 403 for role-gated routes
-    │   └── NotFound.tsx
+    │   ├── NotFound.tsx
+    │   ├── dashboard/
+    │   │   ├── DashboardKpiStrip.tsx   # role-filtered clickable KPI strip
+    │   │   ├── DashboardTabs.tsx       # six role-filtered tabs with keyboard roving
+    │   │   ├── dashboardModel.ts       # pure model builders, local-date helpers, chart palette
+    │   │   ├── DashboardWidgets.tsx    # tickets, procurement, spares, transfers widgets
+    │   │   ├── EquipmentWidgets.tsx    # assets/PM/calibration widgets + asset readiness strip
+    │   │   ├── MaintenanceDonut.tsx    # Priorities tab maintenance donut card
+    │   │   ├── NeedsAttention.tsx      # open calls + pending indents queue + modal
+    │   │   ├── PrioritiesTab.tsx       # Needs attention + Maintenance two-column tab
+    │   │   └── UtilizationWidget.tsx   # stacked daily utilization chart + period picker
+    │   ├── masters/{MastersPage,CatalogTab,VendorsTab}.tsx
+    │   ├── procurement/{ProcurementPage,IndentsTab,PurchaseOrdersTab,PaymentsTab}.tsx
+    │   ├── assets/{AssetsPage,RegisterAssetModal,BulkImportModal,AssetDetailModal}.tsx
+    │   ├── pm/{PmPage,CompletePmModal}.tsx
+    │   ├── tickets/{TicketsPage,CreateServiceCallModal,TicketDetailModal}.tsx
+    │   ├── calibration/{CalibrationPage,RecordCalibrationModal}.tsx
+    │   ├── spares/{SparesPage,SpareModals}.tsx
+    │   ├── transfers/{TransfersPage,InitiateTransferModal,DecommissionModals}.tsx
+    │   ├── utilization/{UtilizationPage,LogShiftModal}.tsx
+    │   ├── reports/{ReportsPage,ReportChart}.tsx + reportDefinitions.ts
+    │   └── settings/{SettingsPage,StructureTab,CustomFieldsTab,UsersTab,AuditLogsTab,AuditDiff}.tsx
     └── types/
         ├── database.ts            # generated, do not hand-edit
         └── bmamms.ts              # Row/Insert aliases for all 23 tables + all 21 enums
@@ -493,7 +512,7 @@ D:\Hosptal_Asset_Management_System
 | `/settings` | `SettingsPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN |
 | `*` | `NotFound` | public |
 
-`+ Create Service Call` (topbar, links to `/tickets?new=1`) is shown to every role except PURCHASE_DEPT and ACCOUNTS_ADMIN. A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
+**New service call location & gate:** the `New service call` button (Plus icon + label, links to `/tickets?new=1`) lives in the **`Dashboard` page header**, not the `Topbar`. It is rendered only when `role` is in `CREATE_SERVICE_CALL_ROLES` (`src/config/navigation.ts`) = `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. The same constant gates the create modal on `/tickets`; `TECHNICIAN` and other roles can still work calls assigned/visible to them. Topbar search is a disabled placeholder ("Global search arrives in a later release"). A disallowed path renders `NotAuthorized` (a visible 403), not a silent redirect.
 
 ### 10.3 `useAuth()` contract
 
@@ -532,6 +551,7 @@ Behaviour:
    - no row → `status = "profile_missing"` screen.
 3. Sign-up creates the auth user only. If no `public.users` row exists, the user sees "no profile — contact an admin" and is signed out. Email confirmation may be enabled in the project; seeded accounts are pre-confirmed so the role tester never hits it.
 4. Demo login = `signOut({ scope: "local" })` → `signInWithPassword(email, DEMO_PASSWORD)`.
+5. On sign-in replay (`SIGNED_IN` / `TOKEN_REFRESHED` / `INITIAL_SESSION` — including Supabase's visibility-recovery replay when returning to a tab), `applySession` reuses the cached `public.users` profile when `auth_user_id` and email match and accepts refreshed session tokens without re-querying or re-linking the profile. No dashboard data is re-fetched by a focus/visibility listener.
 
 ### 10.4 Seeded login accounts (Quick Role Login panel)
 
@@ -553,26 +573,29 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 
 ### 10.5 Dashboard data & scoping
 
-`useDashboardStats(appUser)` issues `count: "exact", head: true` queries:
+`useDashboardStats(appUser)` issues `count: "exact", head: true` queries that feed the clickable KPI strip (`DashboardKpiStrip`):
 
-| Card | Table | Filter |
+| KPI label | Table | Filter |
 |---|---|---|
-| Assets tracked | `assets` | `operational_status = ACTIVE`, plus `UNDER_MAINTENANCE`/`EXTERNAL_SERVICE` and total |
-| Open service calls | `breakdown_tickets` | `status NOT IN (RESOLVED, CLOSED)`, `priority = CRITICAL` |
-| Indents awaiting approval | `equipment_indents` | `status IN (PENDING_HOD, PENDING_PRINCIPAL)` |
-| PM due in 30 days | `pm_schedules` | `status = SCHEDULED` and `scheduled_date <= today+30`; `OVERDUE` count |
+| Active assets | `assets` | `operational_status = ACTIVE`, plus `UNDER_MAINTENANCE`/`EXTERNAL_SERVICE` and total |
+| Open calls | `breakdown_tickets` | `status NOT IN (RESOLVED, CLOSED)`, `priority = CRITICAL` |
+| Pending indents | `equipment_indents` | `status IN (PENDING_HOD, PENDING_PRINCIPAL)` |
+| Maintenance due | `pm_schedules` | `status = SCHEDULED` and `scheduled_date <= today+30` (local date via `localIsoInDays`); `OVERDUE` count |
 | Low-stock spares | `spares_inventory` | `current_stock <= reorder_level` (**column compare done client-side** — PostgREST cannot compare two columns) |
 
+- Each KPI metric is shown only when the role's `ROLE_MATRIX` can open the related module; clicking a KPI switches to the matching dashboard tab.
 - Department-scoped for `DEPT_HOD`, `DEPT_USER`, `TECHNICIAN`; hospital-wide for the other six.
 - `pm_schedules` and `spares_inventory` have no `department_id` → the hook first resolves the department's `asset_id[]` and filters with `IN (...)`. An empty asset list short-circuits to 0.
 - `TECHNICIAN` is also matched via `assigned_to = user_id` on tickets (the seeded technician is in BME, which owns no assets — department-only scoping would show zeros).
-- `notifications_alerts` is queried as `recipient_user_id = uid OR recipient_role = role`, which is what surfaces the seeded `SP-VENT-FILTER` low-stock alert to `BME_ENGINEER` and the admins.
+- `notifications_alerts` is queried by `useNotifications` as `recipient_user_id = uid OR recipient_role = role`, which is what surfaces the seeded `SP-VENT-FILTER` low-stock alert to `BME_ENGINEER` and the admins.
+
+`useDashboardOverview(hospitalId, appUser)` supplies the tabbed Overview Dashboard widgets with a read-only snapshot: wave 1 loads departments, catalogue and assets (with location join); wave 2 loads only the module tables for modules the role can open (`pm_schedules`, `calibration_records`, `breakdown_tickets`, `equipment_indents`, `purchase_orders`, `spares_inventory`, `asset_transfers`, `decommissioning_records`, `daily_utilization_logs`). It applies the same `DEPARTMENT_SCOPED_ROLES` scoping, the technician `department_id OR assigned_to` ticket rule and the purchase/accounts indent-status restriction; POs are filtered to visible indent IDs. It performs no writes.
 
 ### 10.6 Auth/RLS notes that matter for Stage 3
 
 - **Migration 003** created 9 confirmed `auth.users` + `auth.identities` rows (bcrypt via `extensions.crypt`) and linked `public.users.auth_user_id`. Idempotent; only touches unlinked users. `confirmed_at` is a **generated column** — insert `email_confirmed_at` only.
 - **Migration 004** granted `SELECT/INSERT/UPDATE` to `authenticated` on all 23 tables (Stage 1 had revoked `DELETE` but never granted the rest, so every REST call returned `42501 permission denied`). It also revoked `TRUNCATE/REFERENCES/TRIGGER` from `anon`/`authenticated` and left `anon` with no table privileges.
-- `app_current_hospital_id()` is still the **code-based GMCH-01** body, so RLS is hospital-scoped: a DEPT_HOD can still read other departments via direct API calls. Role gating is UI-level until the Stage 3 function swap (see §5).
+- `app_current_hospital_id()` is still the **hardcoded code-based `GMCH-01`** body (checked across migrations 001–005; 003 only adds a comment). RLS is therefore hospital-scoped, not user-scoped: a DEPT_HOD can still read other departments via direct API calls, and role gating is UI-level. Swapping the function body to the `auth.uid()` lookup is a **Phase 2 prerequisite** and has not been applied (see §5).
 - `audit_logs` and `spare_transactions` remain read-only from the client by policy; the client never writes audit rows.
 - Types are generated, not hand-written: `npx supabase gen types typescript --project-id kyqhxivgcewsnzsklexi > src/types/database.ts` (needs a Supabase access token) or MCP `generate_typescript_types`.
 
@@ -706,7 +729,7 @@ The transaction was rolled back and verified empty afterwards (`ZZZ0099999`, `IN
 
 ## 12. Stage 4 Modules Built
 
-**Status:** complete. Like Stage 3 this is a pure frontend layer — **no migration was written**. Every module maps onto the Stage-1 tables, the existing triggers (`trg_spare_transactions_apply`, `trg_assets_generate_pm`, audit triggers) and the `bmamms-documents` bucket. `/reports` and `/settings` remain Stage-5 stubs.
+**Status:** complete. Like Stage 3 this is a pure frontend layer — **no migration was written**. Every module maps onto the Stage-1 tables, the existing triggers (`trg_spare_transactions_apply`, `trg_assets_generate_pm`, audit triggers) and the `bmamms-documents` bucket. `/reports` and `/settings` are no longer stubs — they were subsequently built in Stage 5 (§13).
 
 ### 12.1 Routes, role access and navigation changes
 
@@ -722,7 +745,7 @@ The transaction was rolled back and verified empty afterwards (`ZZZ0099999`, `IN
 `ROLE_MATRIX` changes:
 
 - `BME_STAFF` gained `transfers` and `utilization` (now: dashboard, assets, transfers, pm, tickets, calibration, spares, utilization).
-- `CREATE_SERVICE_CALL_ROLES` was narrowed to `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. `TECHNICIAN` no longer sees the topbar "Create Service Call" link (the topbar and `/tickets` both read this constant) but still works the calls assigned to them.
+- `CREATE_SERVICE_CALL_ROLES` is `SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, BME_STAFF, DEPT_HOD, DEPT_USER`. `TECHNICIAN` does not see the `New service call` button (currently rendered in the `Dashboard` page header, not the `Topbar`) or the `/tickets` create action — both read this constant — but still works the calls assigned to them.
 
 Write permissions inside the pages (UI gates on top of hospital-wide RLS):
 
@@ -844,7 +867,7 @@ npm run build       # tsc -b && vite build - clean, dist/ emitted
 
 Build note: `xlsx`, Supabase and every Stage-4 page were in the single main chunk (~1.3 MB raw / ~380 kB gzip) after Stage 4, so Vite warned about the 500 kB threshold. It is a size warning, not an error; Stage 5 grew the chunk further — see §13.7 for the current figure and the suggested `React.lazy` split.
 
-What must not be rebuilt: these six pages, their hooks and `createBreakdownTicket`. Reporting queries the same tables read-only. If the Stage-2 `app_current_hospital_id()` swap is applied later, every policy here follows automatically - only the function body changes.
+What must not be rebuilt: these six pages, their hooks and `createBreakdownTicket`. Reporting queries the same tables read-only. If the Phase 2 `app_current_hospital_id()` swap is applied later (a Phase 2 prerequisite, not yet applied), every policy here follows automatically — only the function body changes.
 
 ---
 
@@ -941,3 +964,54 @@ npm run build       # tsc -b && vite build - clean, dist/ emitted
 Build note: the single main chunk is now ~2.3 MB raw / ~670 kB gzip (Recharts, jsPDF, SheetJS and every page), so Vite still warns about the 500 kB threshold. It is a size warning, not an error. The obvious next optimisation is `React.lazy` code-splitting for `/reports`, `/settings` and `BulkImportModal`.
 
 Live-data safety: Stage 5 introduced no write path into reporting tables. If you extend Settings, keep the same guards — soft-delete only, never touch `assets.permanent_asset_code`, `spares_inventory.current_stock` or `audit_logs`, and reuse `uploadHospitalDocument` for any future file field.
+
+---
+
+## 14. Post-Stage-5 UI & Reliability Updates
+
+**Status:** implemented on disk (commits after Stage 5); UI/reliability polish only — no database migration, no new tables, no changes to routes or RLS.
+
+### 14.1 Frosted-glass top-nav dropdowns
+
+- `Topbar.tsx` renders `NAV_SECTIONS` from `src/config/navigation.ts`: `Overview` is a direct link to `/dashboard`; `Assets`, `Maintenance`, `Procurement`, `Inventory` and `Reports` are dropdown sections whose items are filtered with `canAccessNav(role, key)`; a section with no accessible item is hidden entirely.
+- Dropdown panel, search popover, account menu and `NotificationBell` popover share `.nav-glass` (`src/index.css`): translucent `#FAFAF8/72`, `backdrop-blur-xl`, `backdrop-saturate-150`, white ring and soft shadow. The sliding panel uses `.nav-glide` (animated transform/width/height with reduced-motion fallback) and is measured with `ResizeObserver`; the sticky `header` and panel ancestors intentionally carry no backdrop filter so the glass blur applies only to the floating panels.
+- Supports hover-open with 140 ms close delay, click/Enter toggle, ArrowDown into first item, Escape closes and restores focus to the trigger, outside-pointer dismissal, route-change dismissal and a separate mobile menu. An animated underline indicator follows the active/hovered section.
+- Dashboard popovers use the related `.overview-glass` / `.overview-card` / `.overview-link` utilities; `dashboard-panel-enter` fades/slides tab content in (disabled under `prefers-reduced-motion`).
+- Topbar global search is a disabled placeholder ("Global search arrives in a later release").
+
+### 14.2 Tabbed Overview Dashboard
+
+- `src/pages/Dashboard.tsx` replaces the old single-scroll dashboard with a header, role-filtered clickable `DashboardKpiStrip`, `DashboardTabs`, and a single active tab panel. The six tabs (in order) are: **`Priorities`**, **`Asset health`**, **`Utilization`**, **`Service & PM`**, **`Procurement`**, **`Stock & transfers`**.
+- Tab visibility comes from `canAccess(navKey)` (e.g. `Priorities` needs tickets or procurement or PM; `Asset health` needs assets; etc.); hidden tabs are removed from the tablist and the component falls back to the first visible tab. `DashboardTabs.tsx` implements `role="tablist"` with roving `tabIndex`, ArrowLeft/Right/Home/End keyboard navigation and ARIA controls.
+- Header actions: refresh button (refreshes both stats and overview) and the `New service call` link (`/tickets?new=1`), gated by `CREATE_SERVICE_CALL_ROLES` (see §10.2).
+- Data is read-only via `useDashboardStats` (KPI counts) and `useDashboardOverview` (two-wave module snapshot, see §10.5); no client writes occur on the dashboard.
+- Tab contents: `Priorities` = `NeedsAttention` (top 3 open calls + pending indents, full list in a modal) + `MaintenanceCard` donut; `Asset health` = `AssetsWidget`; `Utilization` = `UtilizationWidget`; `Service & PM` = `MaintenanceWidget` + `TicketsWidget`; `Procurement` = `ProcurementWidget` (PO value masked as "Restricted" unless `ACCOUNTS_ADMIN`/`SUPER_ADMIN`); `Stock & transfers` = `SparesWidget` + `TransfersWidget`.
+
+### 14.3 `Asset health` layout
+
+- `src/pages/dashboard/EquipmentWidgets.tsx` + `buildAssetHealthModel()` in `dashboardModel.ts`:
+  - **Two-column breakdown** on desktop (`lg:grid-cols-12`): left `AssetRegistryCard` (`lg:col-span-5`) shows the interactive asset-registry donut (Active / Inactive / High risk / Verified) with hover/focus/click tooltip breakdowns; right `AssetBreakdownCard` (`lg:col-span-7`) shows the "By department" breakdown (falls back to "By location" when there is only one department; top 6 groups plus an "Other" row, active-of-total bars) and below it a two-column **Operational status** (all five statuses) and **Risk tier** (High/Medium/Low/Unassigned) list.
+  - **Bottom verification/contract strip:** `AssetReadinessStrip` is a 4-column full-width strip below the grid: **Pending verification** (linked to `/assets`), **Warranty expiring**, **AMC / CMC expiring** and **Insurance expiring**, each counting expired + within-next-30-days records using local date keys.
+- Other dashboard widgets are composed from `EquipmentWidgets.tsx` (`AssetsWidget`, `MaintenanceWidget`), `DashboardWidgets.tsx` (`TicketsWidget`, `ProcurementWidget`, `SparesWidget`, `TransfersWidget`) and `DashboardWidgets.tsx`'s re-exports (`UtilizationWidget`, `AssetsWidget`, `MaintenanceWidget`). `MaintenanceWidget` renders the PM buckets, escalation count and calibration summary on the `Service & PM` tab.
+
+### 14.4 Canonical display glossary (`src/lib/display.ts`)
+
+- Single source of enum labels and badge tones for the whole app: `ROLE_LABELS`/`ROLE_TONES`, `RISK_*`, `STATUS_TONES`/`OPERATIONAL_LABELS`, `INDENT_*`, `PAYMENT_*`, `AMC_*`, `VENDOR_TYPE_LABELS`, `FUNDING_LABELS`, `PM_SCHEDULE_*`, `TICKET_PRIORITY_*`, `TICKET_STATUS_*`, `GATE_PASS_PURPOSE_LABELS`, `GATE_PASS_STATUS_*`, `CALIBRATION_*`, `TRANSFER_*`, `DECOMMISSION_*`, `SPARE_TXN_*`, `SHIFT_LABELS`, `CUSTOM_FIELD_TYPE_LABELS`/`_TONES` (including `BOOLEAN` = "Yes / No").
+- `labelOrHumanize(value)` maps a DB token to its glossary label (falling back to `humanizeEnum`); `displayMessage(message)` translates enum/column tokens and human-readable labels inside error/system messages without changing stored text. `ROLE_LABELS` is re-exported from `navigation.ts` and used by `NotificationBell`, `Topbar`, auth errors and widgets. Reuse these helpers instead of adding per-page label maps.
+
+### 14.5 IST / local-time date windowing
+
+- Date-window comparisons use the browser's local calendar date rather than UTC `toISOString().slice(0, 10)`: `todayIso()`, `addMonthsIso()` and `expiryState()` in `src/lib/format.ts`; `localIsoInDays(30)` in `useDashboardStats`; `toLocalDateKey`, `parseLocalDateKey` and `addDaysToDateKey` in `src/pages/dashboard/dashboardModel.ts`.
+- `UtilizationWidget.tsx` has `useLocalToday()`, which re-evaluates at local midnight; 7-day and 14-day utilization windows are anchored on today's local date and stay empty when no logs exist instead of reaching backward to older records. `"all"` shows all logged dates.
+- This gives IST calendar behavior for users whose browser is set to IST, but the code does **not** hardcode `Asia/Kolkata` or an IST offset — it follows the device timezone. Formatting for display uses `toLocaleDateString`/`toLocaleString` (`en-GB` in some dashboard labels, device locale in `formatDate`/`formatDateTime`).
+
+### 14.6 Stale-while-revalidate & tab-focus behaviour
+
+- `src/hooks/useInitialLoad.ts` returns `loading = true` only until the first load for the current memoized loader settles; manual refresh or post-mutation reload calls keep the existing data mounted (no skeleton swap) while the new request is in flight, and errors remain owned by each hook's `error` state. Every data hook now uses this pattern.
+- **Important:** there is no `window` `focus`/`visibilitychange` listener and no automatic data refetch on returning to a tab in the current codebase. Tab/visibility recovery affects auth only: Supabase replays `SIGNED_IN` on visibility recovery, and `AuthContext` (`applySession(..., reuseProfile = true)`) keeps the cached linked profile and unchanged user while accepting refreshed session tokens (see §10.3 item 5). Refreshing data after tab focus still requires the manual refresh button or a route/mutation reload.
+
+### 14.7 Recharts focus-outline suppression CSS
+
+- `src/index.css` suppresses the browser focus outline and tap highlight on Recharts internals (`recharts-wrapper`, `recharts-surface`, `recharts-pie-sector`, `recharts-sector` and SVG descendants) because Recharts makes SVG layers/sectors focusable on pointer click.
+- Keyboard accessibility is preserved: `:focus-visible` on the wrapper or any focused descendant draws the clinical outline (`outline-2 outline-offset-2 outline-clinical-800`), alongside a global `:focus-visible` rule.
+- The same stylesheet defines `.kpi-strip`, `.scrollbar-slim`/`.scrollbar-thin`, `.nav-glass`, `.nav-glide`, `.overview-card`, `.overview-link`, `.overview-glass`, `.dashboard-panel-enter` and reduced-motion overrides for transitions/animations.
