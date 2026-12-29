@@ -1,3 +1,4 @@
+import { HospitalScopeProvider } from "@/context/HospitalScopeContext";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProtectedRoute, RequireModule } from "@/components/auth/ProtectedRoute";
@@ -24,7 +25,7 @@ export default function App() {
       <Route
         element={
           <ProtectedRoute>
-            <AppShell />
+            <HospitalScopeProvider><AppShell /></HospitalScopeProvider>
           </ProtectedRoute>
         }
       >

@@ -3,7 +3,7 @@ import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import { nextGatePassNumber } from "@/lib/docNumbers";
 import { createBreakdownTicket } from "@/lib/tickets";
 import type {
@@ -265,11 +265,12 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       const { error: updateError } = await supabase
         .from("breakdown_tickets")
         .update({ assigned_to: userId, status })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("ticket_id", ticket.ticket_id);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const addVendorNote = useCallback(
@@ -284,11 +285,12 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       const { error: updateError } = await supabase
         .from("breakdown_tickets")
         .update({ vendor_communication_notes: combined })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("ticket_id", ticket.ticket_id);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const resolveTicket = useCallback(
@@ -305,11 +307,12 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           downtime_hours: downtimeHours,
           resolved_at: new Date().toISOString(),
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("ticket_id", ticket.ticket_id);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const closeTicket = useCallback(
@@ -319,6 +322,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       const { data: openPasses, error: passError } = await supabase
         .from("gate_passes")
         .select("gate_pass_id")
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("ticket_id", ticket.ticket_id)
         .eq("status", "OUTWARD")
         .eq("is_deleted", false)
@@ -337,16 +341,18 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           closed_by: appUser.user_id,
           closed_at: new Date().toISOString(),
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("ticket_id", ticket.ticket_id);
       if (updateError) throw new Error(updateError.message);
 
       await supabase
         .from("assets")
         .update({ operational_status: "ACTIVE" })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", ticket.asset_id);
       await load();
     },
-    [appUser, load],
+    [hospitalId, appUser, load],
   );
 
   const issueSpare = useCallback(
@@ -402,12 +408,14 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
           await supabase
             .from("assets")
             .update({ operational_status: "EXTERNAL_SERVICE" })
+            .eq("hospital_id", workspaceId(hospitalId))
             .eq("asset_id", input.ticket.asset_id);
 
           if (!RESOLVED_STATUSES.includes(input.ticket.status)) {
             await supabase
               .from("breakdown_tickets")
               .update({ status: "EXTERNAL_SERVICE" })
+              .eq("hospital_id", workspaceId(hospitalId))
               .eq("ticket_id", input.ticket.ticket_id);
           }
 
@@ -429,6 +437,7 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       const { error: updateError } = await supabase
         .from("gate_passes")
         .update({ status: "RETURNED", inward_date: new Date().toISOString() })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("gate_pass_id", gatePass.gate_pass_id);
       if (updateError) throw new Error(updateError.message);
 
@@ -441,10 +450,11 @@ export function useTicketsData(hospitalId: string | null, appUser: UserRow | nul
       await supabase
         .from("assets")
         .update({ operational_status: assetStatus })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", gatePass.asset_id);
       await load();
     },
-    [load, tickets],
+    [hospitalId, load, tickets],
   );
 
   return {

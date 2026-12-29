@@ -124,10 +124,14 @@ function UserModal({
             <select
               id="user-role"
               value={form.role}
-              onChange={(event) => setForm((prev) => ({ ...prev, role: event.target.value as UserRole }))}
+              onChange={event => {
+                const role = event.target.value as UserRole;
+                setForm(prev => ({ ...prev, role, department_id: role === "TECHNICIAN"
+                  ? data.departments.find(d => d.dept_code === "BME")?.department_id ?? "" : prev.department_id }));
+              }}
               className={selectClass}
             >
-              {ROLES.map((role) => (
+              {ROLES.filter(r => user.role === "SUPER_ADMIN" ? r === "SUPER_ADMIN" : r !== "SUPER_ADMIN").map((role) => (
                 <option key={role} value={role}>
                   {ROLE_LABELS[role]}
                 </option>
@@ -137,6 +141,8 @@ function UserModal({
           <Field label="Department" htmlFor="user-department" hint="Drives default scope for department roles.">
             <select
               id="user-department"
+              disabled={form.role === "TECHNICIAN"}
+              required={form.role === "DEPT_HOD" || form.role === "DEPT_USER"}
               value={form.department_id}
               onChange={(event) => setForm((prev) => ({ ...prev, department_id: event.target.value }))}
               className={selectClass}
@@ -156,6 +162,7 @@ function UserModal({
             >
               <input
                 id="user-active"
+                disabled={user.role === "SUPER_ADMIN"}
                 type="checkbox"
                 checked={form.is_active}
                 onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
@@ -193,6 +200,7 @@ function UsersContent({ data }: { data: SettingsData }) {
   const [editing, setEditing] = useState<UserRow | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
 
+  const { role: viewerRole } = useAuth();
   const departmentMap = useMemo(
     () => new Map(data.departments.map((department) => [department.department_id, department])),
     [data.departments],
@@ -227,7 +235,7 @@ function UsersContent({ data }: { data: SettingsData }) {
       <Card>
         <CardHeader
           title="Application users"
-          description="Roles, departments and account state. Each profile shows its linked login account."
+          description="Edit existing profiles here. A trusted administrator must provision new login credentials in Supabase Auth and a matching hospital profile."
         />
         <CardBody>
           <div className="overflow-x-auto rounded-lg border border-slate-100">
@@ -289,6 +297,7 @@ function UsersContent({ data }: { data: SettingsData }) {
                             size="sm"
                             variant="secondary"
                             icon={<Pencil className="size-3" aria-hidden="true" />}
+                            disabled={user.role === "SUPER_ADMIN" && viewerRole !== "SUPER_ADMIN"}
                             onClick={() => setEditing(user)}
                           >
                             Edit

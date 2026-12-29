@@ -1,5 +1,5 @@
 import { formatCount } from "@/lib/display";
-import { HOSPITAL_NAME } from "@/lib/constants";
+import { useAuth } from "@/context/AuthContext";
 import { stickerPdf } from "@/lib/exports";
 import { useRef, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
@@ -37,7 +37,8 @@ export function AssetDetailModal({
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  const qrValue = buildQrPayload(asset.permanent_asset_code);
+  const { hospitalName, hospitalCode } = useAuth();
+  const qrValue = buildQrPayload(hospitalCode, asset.permanent_asset_code);
 
   const customAttributes = normalizeAttributes(asset.custom_attributes);
   const customKeys = Array.from(
@@ -48,7 +49,7 @@ export function AssetDetailModal({
   function printSticker() {
     if (!stickerRef.current) return;
     try {
-      const blob = stickerPdf(stickerRef.current.toDataURL("image/png"), HOSPITAL_NAME,
+      const blob = stickerPdf(stickerRef.current.toDataURL("image/png"), hospitalName,
         asset.permanent_asset_code, asset.catalog?.equipment_name ?? "Biomedical asset",
         asset.department?.dept_name ?? "Department not set", asset.serial_number);
       const url = URL.createObjectURL(blob);
@@ -187,8 +188,8 @@ export function AssetDetailModal({
 
             <aside className="flex flex-col items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
               <div className="rounded-lg bg-white p-2">
-                <QRCodeCanvas ref={stickerRef} value={qrValue} size={740} style={{ width: 148, height: 148 }}
-                  level="M" marginSize={4} minVersion={3} boostLevel={false} />
+                <QRCodeCanvas ref={stickerRef} value={qrValue} size={820} style={{ width: 164, height: 164 }}
+                  level="M" marginSize={4} minVersion={4} boostLevel={false} />
               </div>
               <Button size="sm" variant="secondary" icon={<Printer className="size-3.5" aria-hidden="true" />} onClick={printSticker}>
                 Open QR sticker

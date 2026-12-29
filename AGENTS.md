@@ -1,23 +1,23 @@
 # AGENTS.md — BMAMMS
 
-**Biomedical Asset & Maintenance Management System** — Phase 1 (single hospital), Stage 5 complete.
-This file is the contract between the database (done) and the React frontend (Stages 2–5 built).
+**Biomedical Asset & Maintenance Management System** · Phase 2 multi-hospital platform.
+Sections 10–14 preserve earlier implementation notes. Follow §§5 and 15 for current scope and access.
 
 | Item | Value |
 |---|---|
 | Supabase project ref | `kyqhxivgcewsnzsklexi` |
 | Region / engine | ap-southeast-1 / PostgreSQL 17.12 |
 | Frontend env | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` (see `.env`) |
-| Schema state | 23 tables, 21 enums, 52 triggers, 66 policies, 1 private bucket |
-| Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql`, `005_custom_field_boolean.sql` |
-| Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004), `20261210213234` (005) |
-| Frontend | Stage 5 complete + post-Stage-5 UI/reliability updates — the Stage 3 masters/procurement/asset registry, Stage 4 maintenance modules, and the Stage 5 reports + settings/governance layer. All twelve navigation routes are live. See §10–§14. |
+| Schema state | 23 tables, 21 enums, 81 triggers, 66 policies, 1 private bucket |
+| Migrations | `001_initial_schema.sql`, `002_seed_data.sql`, `003_auth_rls_bridge.sql`, `004_api_grants.sql`, `005_custom_field_boolean.sql`, `006_multi_hospital_phase2.sql`, `007_hospital_onboarding.sql` |
+| Applied versions | `20261210182836` (001), `20261210182931` (002), `20261210191020` (003), `20261210191129` (004), `20261210213234` (005), `20261229192657` (006), `20261229192756` (007) |
+| Frontend | Phase 2 hospital switcher, executive overview, hospital onboarding, scoped operations, audit and all 13 reports. |
 
 ---
 
 ## 1. Non-negotiable rules
 
-1. **No hard deletes, ever.** `DELETE` is blocked by a `BEFORE DELETE` trigger on every table, no `DELETE` RLS policy exists, and `DELETE` is revoked from `anon` / `authenticated`. Soft-delete with `UPDATE ... SET is_deleted = true`.
+1. **No hard deletes, ever.** `DELETE` is blocked by a `BEFORE DELETE` trigger on every table, no `DELETE` RLS policy exists, and `DELETE` is revoked from `anon` / `authenticated`. Use the authorized `archive_hospital_record` RPC for supported soft deletes.
 2. **Every operational row carries `hospital_id`.** `hospitals` itself is the only exception (it is the anchor). Do not insert child rows without it — RLS will reject them.
 3. **`public.users` is not `auth.users`.** `users.auth_user_id` links to `auth.users.id`. Stage 2 provisioned matching auth identities for all 9 seeded users (migration 003) and linked them; they share the demo password documented in §10. New self-signups still need an admin-provisioned `public.users` row.
 4. **`permanent_asset_code` is immutable.** Never change it on transfer, relocation, or re-categorisation. Transfers update `current_department_id` / `current_location_id` only.
@@ -75,7 +75,7 @@ All tables: PK `uuid DEFAULT gen_random_uuid()`, `created_at` / `updated_at time
 
 Columns:
 ```
-hospitals                 hospital_id, name, code, address, city, state, is_active, is_deleted, ts
+hospitals                 hospital_id, name, code, address, city, state, contact_email, is_active, is_deleted, ts
 buildings_locations       location_id, hospital_id, building_name, floor, room_ward_name, is_deleted, ts
 departments               department_id, hospital_id, dept_code, dept_name, hod_user_id, is_deleted, ts
 users                     user_id, auth_user_id, hospital_id, department_id, full_name, email,
@@ -108,7 +108,7 @@ assets (31 cols)
   insurance_policy_no, insurance_expiry_date, operational_status,
   custom_attributes, is_verified, verified_by, is_deleted, ts
 ```
-- `permanent_asset_code` is globally `UNIQUE` and immutable (e.g. `CAR0028800`).
+- `permanent_asset_code` is unique per hospital and immutable (e.g. `CAR0028800`).
 - `pm_frequency_per_month` is nullable and `CHECK IN (1,2,4)`; `risk_level` drives the default when null.
 - `custom_attributes jsonb NOT NULL DEFAULT '{}'` — shape defined by `custom_field_definitions`.
 - `purchase_cost numeric(12,2)`, `operational_status` default `ACTIVE`.
@@ -133,7 +133,7 @@ asset_payments     payment_id, hospital_id, po_id, asset_id, milestone_label,
                    amount_paid, payment_date, payment_mode, reference_no,
                    payment_status, recorded_by, is_deleted, ts
 ```
-Indent flow: `PENDING_HOD → PENDING_PRINCIPAL → APPROVED_FOR_PURCHASE → PO_UPLOADED → FULFILLED` (or `REJECTED`). `indent_no` / `po_number` are unique.
+Indent flow: `PENDING_HOD → PENDING_PRINCIPAL → APPROVED_FOR_PURCHASE → PO_UPLOADED → FULFILLED` (or `REJECTED`). `indent_no` / `po_number` are unique per hospital.
 
 ### Maintenance, calibration & spares
 
@@ -171,7 +171,7 @@ spare_transactions  spare_txn_id, hospital_id, spare_id, ticket_id, txn_type,
 ```
 - `spare_transactions.quantity` is `CHECK (quantity <> 0)` — `ADJUSTMENT` may be negative.
 - `spares_inventory.current_stock >= 0` is enforced by CHECK **and** the trigger.
-- `ticket_no`, `gate_pass_no`, `spare_code` unique.
+- `ticket_no`, `gate_pass_no`, `spare_code` unique per hospital.
 
 ### Utilization, relocation, disposal & audit
 
@@ -210,7 +210,7 @@ notifications_alerts      notification_id, hospital_id, recipient_user_id,
 
 ## 4. Triggers
 
-### Generic (52 trigger objects / 58 event bindings, all in `public`)
+### Generic (81 public triggers including business and scope guards)
 
 | Trigger | Scope | Behaviour |
 |---|---|---|
@@ -245,26 +245,11 @@ notifications_alerts      notification_id, hospital_id, recipient_user_id,
 
 ## 5. RLS & auth model
 
-- **Table privileges (migration 004):** `authenticated` has `SELECT, INSERT, UPDATE` on all 23 tables; `DELETE` stays revoked. `anon` has no table privileges at all (only the `/auth/v1` endpoints). `TRUNCATE/REFERENCES/TRIGGER` were revoked from both roles — `TRUNCATE` bypasses RLS *and* row triggers, so it must never be reachable from the API roles. RLS policies alone are not enough: PostgreSQL checks GRANTs first.
-- RLS enabled on all 23 tables. No `DELETE` policy anywhere.
-- Phase-1 policies (20 tables): `hospital_scope_select`, `hospital_scope_insert`, `hospital_scope_update`, `TO authenticated`, scoped by `hospital_id = app_current_hospital_id()`. SELECT/UPDATE also require `NOT is_deleted` (soft-deleted rows disappear from the app).
-- `audit_logs`: SELECT only.
-- `notifications_alerts`: SELECT / INSERT / UPDATE (to flip `is_read`).
-- `spare_transactions`: SELECT / INSERT only (ledger).
-- `hospitals`: 3 policies; `hospital_id = app_current_hospital_id()`.
-
-**`public.app_current_hospital_id()`** — `STABLE SECURITY DEFINER`, still returns `hospitals.hospital_id` where `code = 'GMCH-01'` (defined in `001_initial_schema.sql`; migrations 002–005 do not replace it — 003 only comments on it). **It is still hardcoded to `GMCH-01`.** Swapping the body to a user-scoped `auth.uid()` lookup is a **Phase 2 prerequisite** (it has not been applied):
-
-```sql
--- Phase 2 prerequisite: replace the function body only; all 66 policies follow automatically.
-CREATE OR REPLACE FUNCTION public.app_current_hospital_id()
-RETURNS uuid LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = public, pg_temp AS $$
-  SELECT u.hospital_id FROM public.users u WHERE u.auth_user_id = auth.uid() LIMIT 1;
-$$;
-```
-
-To use the user-scoped version from the frontend, `public.users.auth_user_id` must be populated — it now is for all 9 seeded accounts plus any self-signup the auth context links. Phase 1 deliberately keeps the code-based body so the login-time auto-link can still read/update the unlinked `users` row; swapping first would deadlock (no `auth.uid()` → no hospital → no SELECT/UPDATE policy). Swap only in Phase 2 once provisioning is admin-only.
+- RLS is enabled on all 23 tables. The 66 policies in migration 006 combine tenant and role checks. No anonymous table access or client DELETE/TRUNCATE. Audit is read-only and the stock ledger allows inserts only alongside reads.
+- Call `link_current_auth_user()` without arguments. It verifies the current UID and confirmed email, locks the matching active profile, and links only an unclaimed profile. Never link by browser UPDATE. An administrator must provision the app profile. Keep privileged Auth operations outside the client.
+- `app_current_hospital_id()`, `app_current_role()` and `app_current_department_id()` resolve an active, non-deleted profile by `auth.uid()`. Only `app_is_super_admin()` permits cross-hospital access. The central user's home stays GMCH-01. Department roles have restricted operational visibility, including HOD transfer receipt access. Technicians see their whole hospital.
+- Triggers check hospital references and enforce protected fields, immutable codes and workflow rules. The audit hospital comes from the affected record. Preserve the signed-in actor even when working in another hospital.
+- The six business identifiers (asset, indent, PO, ticket, gate pass and spare) are unique within each hospital including archived rows. Hospital codes and case-insensitive user emails are global. Only one non-deleted SUPER_ADMIN is allowed.
 
 ---
 
@@ -283,7 +268,7 @@ bmamms-documents/{hospital_id}/decommissioning_records/condemnation-<id>.pdf
 bmamms-documents/{hospital_id}/indents/<indent_no>-support.pdf
 ```
 
-Policies: `bmamms_documents_select` / `_insert` / `_update` on `storage.objects`, checking `bucket_id = 'bmamms-documents'` and `(storage.foldername(name))[1] = app_current_hospital_id()::text`. No DELETE policy — storage objects are also never hard-deleted.
+Policies: `bmamms_documents_select` / `_insert` / `_update` on `storage.objects`, checking `bucket_id = 'bmamms-documents'` and requiring the home hospital UUID as the first folder, or an existing visible hospital UUID for the central administrator. No DELETE policy — storage objects are also never hard-deleted.
 
 Private bucket ⇒ use signed URLs (`createSignedUrl`) for PDFs/certificates.
 
@@ -344,7 +329,7 @@ npx supabase gen types typescript --project-id kyqhxivgcewsnzsklexi > src/types/
 
 **Client:** `@supabase/supabase-js` with the two `VITE_` vars. No service-role key in the browser.
 
-**Auth bootstrap:** create/link `auth.users` accounts, then `UPDATE public.users SET auth_user_id = ... WHERE email = ...`. Until then, `app_current_hospital_id()` still resolves by hospital code, so RLS returns data for any authenticated session — but role-based UI needs the `users` mapping.
+**Auth bootstrap** follows §5. Regenerate types after every applied schema change.
 
 **Gotchas that bite during UI work:**
 
@@ -391,7 +376,7 @@ select spare_code, spare_name, current_stock, reorder_level
 Add a new file, never edit an applied migration:
 
 ```
-supabase/migrations/006_<change>.sql
+supabase/migrations/008_<change>.sql
 ```
 
 Apply with the Supabase MCP `apply_migration` tool, then update this file and the seed reference. Use `execute_sql` for read-only queries; `apply_migration` for DDL.
@@ -422,7 +407,7 @@ D:\Hosptal_Asset_Management_System
 ├── .env                           # VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY
 ├── .env.example                   # adds VITE_ENABLE_DEMO_LOGIN
 ├── public/images/{slide-pm,slide-registry,slide-spares}.jpg  # login carousel images
-├── supabase/migrations/           # 001 … 005
+├── supabase/migrations/           # 001 … 007
 └── src/
     ├── main.tsx                   # StrictMode → BrowserRouter → AuthProvider → App
     ├── App.tsx                    # every route + guards
@@ -451,7 +436,7 @@ D:\Hosptal_Asset_Management_System
     │   ├── supabase.ts            # ← import { supabase } from "@/lib/supabase"
     │   ├── env.ts                 # fails fast on missing VITE_ vars
     │   ├── constants.ts           # hospital name/code, demo password, dept-scoped roles
-    │   ├── demoAccounts.ts        # 9 seeded accounts for the login panel
+    │   ├── demoAccounts.ts        # 17 seeded accounts for the login panel
     │   ├── display.ts             # canonical enum label/tone glossary + displayMessage
     │   ├── errors.ts              # PostgREST/Postgres → user-facing copy
     │   ├── storage.ts             # upload + signed URL helpers (bmamms-documents)
@@ -528,8 +513,8 @@ type AuthContextValue = {
   role: UserRole | null;
   hospitalId: string | null;
   departmentId: string | null;
-  hospitalName: string;               // "Govt. Medical College Hospital"
-  hospitalCode: string;               // "GMCH-01"
+  hospitalName: string;               // active hospital or All Hospitals
+  hospitalCode: string;               // active hospital code or empty
   demoLoginEnabled: boolean;
   notice: string | null;
   signInWithPassword(email: string, password: string): Promise<AuthResult>;
@@ -544,18 +529,14 @@ type AuthContextValue = {
 
 Behaviour:
 1. `getSession()` + `onAuthStateChange` (deferred via `setTimeout(0)` so Supabase's auth lock is released).
-2. On a session, `SELECT * FROM public.users WHERE email = <auth email>`.
-   - `auth_user_id IS NULL` → `UPDATE users SET auth_user_id = auth.uid()` (allowed by the existing scope policy).
-   - already linked to this uid → proceed.
-   - linked to a different uid → sign out with an explicit message.
-   - no row → `status = "profile_missing"` screen.
+2. Resolve the authenticated profile via `link_current_auth_user()` as described in §5.
 3. Sign-up creates the auth user only. If no `public.users` row exists, the user sees "no profile — contact an admin" and is signed out. Email confirmation may be enabled in the project; seeded accounts are pre-confirmed so the role tester never hits it.
 4. Demo login = `signOut({ scope: "local" })` → `signInWithPassword(email, DEMO_PASSWORD)`.
 5. On sign-in replay (`SIGNED_IN` / `TOKEN_REFRESHED` / `INITIAL_SESSION` — including Supabase's visibility-recovery replay when returning to a tab), `applySession` reuses the cached `public.users` profile when `auth_user_id` and email match and accepts refreshed session tokens without re-querying or re-linking the profile. No dashboard data is re-fetched by a focus/visibility listener.
 
 ### 10.4 Seeded login accounts (Quick Role Login panel)
 
-Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, shipped in the bundle).
+Demo password for both hospitals in §7 and §15: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, shipped in the bundle).
 
 | Role | Email | Department |
 |---|---|---|
@@ -569,7 +550,7 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 | `PURCHASE_DEPT` | `purchase.officer@gmch.example.org` | BME |
 | `ACCOUNTS_ADMIN` | `accounts.officer@gmch.example.org` | BME |
 
-`VITE_ENABLE_DEMO_LOGIN=false` hides the panel (panel is visible when unset). Before any real deployment: rotate/disable these accounts.
+Only `VITE_ENABLE_DEMO_LOGIN=true` enables Quick Role Login. Disable it and rotate or disable all demo accounts before deployment.
 
 ### 10.5 Dashboard data & scoping
 
@@ -595,7 +576,7 @@ Password for all nine: **`Bmamms#2026`** (constant `DEMO_PASSWORD`, demo-only, s
 
 - **Migration 003** created 9 confirmed `auth.users` + `auth.identities` rows (bcrypt via `extensions.crypt`) and linked `public.users.auth_user_id`. Idempotent; only touches unlinked users. `confirmed_at` is a **generated column** — insert `email_confirmed_at` only.
 - **Migration 004** granted `SELECT/INSERT/UPDATE` to `authenticated` on all 23 tables (Stage 1 had revoked `DELETE` but never granted the rest, so every REST call returned `42501 permission denied`). It also revoked `TRUNCATE/REFERENCES/TRIGGER` from `anon`/`authenticated` and left `anon` with no table privileges.
-- `app_current_hospital_id()` is still the **hardcoded code-based `GMCH-01`** body (checked across migrations 001–005; 003 only adds a comment). RLS is therefore hospital-scoped, not user-scoped: a DEPT_HOD can still read other departments via direct API calls, and role gating is UI-level. Swapping the function body to the `auth.uid()` lookup is a **Phase 2 prerequisite** and has not been applied (see §5).
+- Migrations 006 and 007 supersede the original scope and linking logic. See §5.
 - `audit_logs` and `spare_transactions` remain read-only from the client by policy; the client never writes audit rows.
 - Types are generated, not hand-written: `npx supabase gen types typescript --project-id kyqhxivgcewsnzsklexi > src/types/database.ts` (needs a Supabase access token) or MCP `generate_typescript_types`.
 
@@ -687,7 +668,7 @@ All hooks use the same pattern: `requestRef` to discard stale responses, `loadin
 
 - **Register** (`BME_STAFF`, `BME_ENGINEER`): optional link to a `PO_UPLOADED` indent (prefills catalogue/department and stores `indent_id`/`po_id`), catalogue, vendor, custodian department, location, serial, cost, installation date, risk, calibration cycle (6/12), warranty/AMC/CMC/insurance dates and all `custom_field_definitions` (values converted into `custom_attributes` JSONB).
 - **Permanent code:** `<dept_code><7-digit sequence>` generated by scanning existing codes; retried up to 3 times on a unique violation. Never editable in the UI.
-- **QR payload:** new assets store JSON `{v:1, code, hospital, equipment, department, serial}` in `qr_code_payload`. The seeded legacy rows still contain `BMAMMS|GMCH-01|CODE`; the detail modal renders whatever payload exists and falls back to the code. Stage 4 scanners must accept both forms.
+- **QR payload** uses `BMAMMS|<hospital code>|<asset code>`. Preserve existing stickers.
 - **PM schedules:** the client never inserts `pm_schedules`. `pm_frequency_per_month` is set explicitly from risk (`HIGH` 4, `MEDIUM` 2, `LOW` 1) and the `trg_assets_generate_pm` trigger creates the schedule rows.
 - **Indent fulfilment:** after a successful register, the hook counts non-deleted `assets` with that `indent_id`; when `count >= equipment_indents.quantity`, it updates the indent to `FULFILLED`. Direct stock-in (no indent) never changes indent status.
 - **Verify:** `BME_ENGINEER` only → `is_verified = true`, `verified_by = appUser.user_id`.
@@ -868,7 +849,7 @@ npm run build       # tsc -b && vite build - clean, dist/ emitted
 
 Build note: `xlsx`, Supabase and every Stage-4 page were in the single main chunk (~1.3 MB raw / ~380 kB gzip) after Stage 4, so Vite warned about the 500 kB threshold. It is a size warning, not an error; Stage 5 grew the chunk further — see §13.7 for the current figure and the suggested `React.lazy` split.
 
-What must not be rebuilt: these six pages, their hooks and `createBreakdownTicket`. Reporting queries the same tables read-only. If the Phase 2 `app_current_hospital_id()` swap is applied later (a Phase 2 prerequisite, not yet applied), every policy here follows automatically — only the function body changes.
+What must not be rebuilt: these six pages, their hooks and `createBreakdownTicket`. Reporting queries the same tables read-only.
 
 ---
 
@@ -917,7 +898,7 @@ ALTER TYPE public.custom_field_type ADD VALUE IF NOT EXISTS 'BOOLEAN';
 
 **Data flow.** `useReportsData(hospitalId, appUser)` loads every operational table once, builds `catalog/department/vendor/user/asset` maps and a department-scoped subset, then each `ReportDefinition.build(data)` returns `{ kpis, chart, columns, rows, note }` synchronously. Switching reports never re-queries Supabase; the refresh button reloads the whole dataset.
 
-- Scope: `DEPT_HOD` is filtered to their department (assets, indents, POs/payments, tickets, transfers, utilisation, gate passes, calibrations, PM, decommissions); the other reporting roles are hospital-wide. `audit_logs` is hospital-scoped with a 2,000-row sample for RPT-13.
+- Scope: `DEPT_HOD` is filtered to their department (assets, indents, POs/payments, tickets, transfers, utilisation, gate passes, calibrations, PM, decommissions); the other reporting roles are hospital-wide. RPT-13 uses paginated reads across the authorized scope.
 - Charts use Recharts (`bar`, `stackedBar`, `line`, `area`, `pie`) in `ReportChart.tsx`.
 - Detail tables and exports share the same `columns` / `rows`; long tables are not truncated except RPT-13 (first 100 events on screen — the audit diff viewer lives in Settings).
 
@@ -945,7 +926,7 @@ For admins, `useSettingsData(hospitalId)` loads the hospital, departments, locat
 | Audit logs | `AuditLogsTab.tsx` | Read-only for both admins and `BME_ENGINEER`. Paginated (25/page) `audit_logs` read with entity/action/date filters, joined actor names and the JSON diff viewer. The engineer view skips the admin data loader. |
 
 - No hard deletes: department/location/field removal is `UPDATE ... SET is_deleted = true`. Users are deactivated (`is_active = false`), never deleted.
-- `hospitals.code` is immutable because `app_current_hospital_id()` (and therefore almost every RLS policy) depends on it.
+- Migration 006 enforces immutable hospital codes. RLS resolves the home hospital UUID from the active profile.
 - Changing a department code changes only future asset-code prefixes; existing `permanent_asset_code` values are immutable.
 - Auth identities are provisioned outside this UI; role changes take effect on the next profile load.
 
@@ -1016,3 +997,33 @@ Live-data safety: Stage 5 introduced no write path into reporting tables. If you
 - `src/index.css` suppresses the browser focus outline and tap highlight on Recharts internals (`recharts-wrapper`, `recharts-surface`, `recharts-pie-sector`, `recharts-sector` and SVG descendants) because Recharts makes SVG layers/sectors focusable on pointer click.
 - Keyboard accessibility is preserved: `:focus-visible` on the wrapper or any focused descendant draws the clinical outline (`outline-2 outline-offset-2 outline-clinical-800`), alongside a global `:focus-visible` rule.
 - The same stylesheet defines `.kpi-strip`, `.scrollbar-slim`/`.scrollbar-thin`, `.nav-glass`, `.nav-glide`, `.overview-card`, `.overview-link`, `.overview-glass`, `.dashboard-panel-enter` and reduced-motion overrides for transitions/animations.
+
+## 15. Phase 2 operations and regression checks
+
+### Hospital scope
+
+- `HospitalScopeContext.tsx` wraps the protected shell. Use `useHospitalScope()` for the selected hospital and list. The inner `useAuth().hospitalId` is the workspace UUID or null in ALL. Use `appUser.user_id` for actor IDs. Filter reads, writes, lookups, document paths and number generators by workspace. The keyed provider discards stale data on switch.
+- All roles land on /dashboard. Only SUPER_ADMIN starts in ALL. This allows the executive overview, reports and read-only global audit. Other operational routes redirect until a hospital is selected. Sign-out clears the selection. The other eight roles have no switcher.
+- `ExecutiveOverview.tsx` and `useDirectorate.ts` aggregate per hospital. Count upcoming PM over 30 local dates, show overdue separately and use the latest calibration. Low use means one or two distinct logged dates in the last 30 days for active equipment. Missing logs are separate. Transfers remain intra-hospital.
+- `HospitalModal.tsx` calls the invoker RPC `onboard_hospital` for atomic creation with optional BME. Only the central administrator manages hospitals, structure and fields. Hospital admins can edit local users and read structure, fields and audit. Engineers see only audit in Settings. Hospital status is metadata. Disable user profiles to revoke their access.
+- Only BME_STAFF and BME_ENGINEER register and import assets. Engineers verify assets and archive unverified assets. Only the central administrator archives verified assets. New codes use GMCH02-CAR0000001 format outside GMCH-01. Utilization accepts nullable hours or cases with at least one positive value. Leave the unused measure null.
+- Reports load in pages via `lib/paging.ts`. In ALL, the hospital filter changes the report scope independently of navigation. Combined reports include a Hospital column on screen and in CSV, XLSX and PDF. Compare counts and grouped totals with individual views.
+
+### Second demo hospital
+
+GMCH-02 is Govt. Medical College Hospital, Kozhikode, Kerala (`20000000-0000-4000-8000-000000000002`). Migration 006 seeds CAR, NEU, RAD and BME, four locations, nine catalog items, three vendors, nine assets and 48 generated PM schedules. User IDs use the prefix `62000000-0000-4000-8000-` with the number below padded to 12 digits. The original GMCH-01 administrator serves both hospitals.
+
+| ID | Email | Name | Role | Dept |
+|---|---|---|---|---|
+| 21 | hospital.admin@gmch2.example.org | Dr. Devika Nambiar | HOSPITAL_ADMIN | BME |
+| 22 | bme.engineer@gmch2.example.org | Faisal Basheer | BME_ENGINEER | BME |
+| 23 | bme.staff@gmch2.example.org | Anjana Das | BME_STAFF | BME |
+| 24 | car.hod@gmch2.example.org | Dr. Leena Joseph | DEPT_HOD | CAR |
+| 25 | car.user@gmch2.example.org | Rishi Varghese | DEPT_USER | CAR |
+| 26 | biomed.tech@gmch2.example.org | Sajith P K | TECHNICIAN | BME |
+| 27 | purchase.officer@gmch2.example.org | Asha Mathew | PURCHASE_DEPT | BME |
+| 28 | accounts.officer@gmch2.example.org | Vivek Raj | ACCOUNTS_ADMIN | BME |
+
+### Verification
+
+Run `supabase/tests/006_hospital_isolation.sql` as one transaction after 007 on the demo dataset. It impersonates seeded profiles and rolls back all changes, including the onboarding fixture. Check the central overview, both workspaces, combined reports and the technician login. Run `npm run typecheck`, `npm run build` and `git diff --check`.

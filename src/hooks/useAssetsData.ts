@@ -2,11 +2,11 @@ import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import {
-  buildQrPayload,
-  formatAssetCode,
+  buildQrPayload, assetPrefix, initialSequence, parseAssetSequence,
+  formatAssetCode, hospitalAssetCodes,
   nextPermanentAssetCode,
 } from "@/lib/assetCodes";
 import type {
@@ -68,7 +68,7 @@ export type IndentOption = IndentRow & { po: PurchaseOrderRow | null };
 
 const PM_FREQUENCY: Record<RiskLevel, number> = { HIGH: 4, MEDIUM: 2, LOW: 1 };
 
-export function useAssetsData(hospitalId: string | null, appUser: UserRow | null) {
+export function useAssetsData(hospitalId: string | null, hospitalCode: string, appUser: UserRow | null) {
   const [assets, setAssets] = useState<AssetWithRefs[]>([]);
   const [catalogs, setCatalogs] = useState<MasterCatalogRow[]>([]);
   const [departments, setDepartments] = useState<DepartmentRow[]>([]);
@@ -229,6 +229,7 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     const { data: indent, error: indentError } = await supabase
       .from("equipment_indents")
       .select("indent_id, quantity, status")
+      .eq("hospital_id", workspaceId(hospitalId))
       .eq("indent_id", indentId)
       .maybeSingle();
     if (indentError || !indent) return;
@@ -236,15 +237,16 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
     const { count, error: countError } = await supabase
       .from("assets")
       .select("*", { count: "exact", head: true })
+      .eq("hospital_id", workspaceId(hospitalId))
       .eq("indent_id", indentId)
       .eq("is_deleted", false);
 
     if (countError || count === null) return;
 
     if (count >= indent.quantity && indent.status !== "FULFILLED") {
-      await supabase.from("equipment_indents").update({ status: "FULFILLED" }).eq("indent_id", indentId);
+      await supabase.from("equipment_indents").update({ status: "FULFILLED" }).eq("hospital_id", workspaceId(hospitalId)).eq("indent_id", indentId);
     }
-  }, []);
+  }, [hospitalId]);
 
   const registerAsset = useCallback(
     async (input: RegisterAssetInput): Promise<AssetRow> => {
@@ -259,16 +261,15 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
       if (!department) throw new Error("Select a custodian department.");
       if (!catalog) throw new Error("Select a catalogue item.");
 
-      let lastError: Error | null = null;
-
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        const code = await nextPermanentAssetCode(hospitalId, department.dept_code);
+      const prefix = assetPrefix(hospitalCode, department.dept_code);
+      let code = await nextPermanentAssetCode(hospitalId, hospitalCode, department.dept_code);
+      for (let attempt = 0; ; attempt++) {
         const { data, error: insertError } = await supabase
           .from("assets")
           .insert({
             hospital_id: hospitalId,
             permanent_asset_code: code,
-            qr_code_payload: buildQrPayload(code),
+            qr_code_payload: buildQrPayload(hospitalCode, code),
             catalog_id: input.catalog_id,
             indent_id: input.indent_id,
             po_id: input.po_id,
@@ -302,13 +303,14 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
           return data;
         }
 
-        lastError = new Error(insertError?.message ?? "Could not register the asset.");
-        if (insertError?.code !== "23505") break;
+        if (insertError?.code !== "23505" || attempt >= 4) {
+          throw new Error(insertError?.message ?? "Could not register the asset.");
+        }
+        // Archived codes still occupy their unique key but are hidden by RLS.
+        code = formatAssetCode(prefix, parseAssetSequence(code, prefix)! + 1);
       }
-
-      throw lastError ?? new Error("Could not register the asset.");
     },
-    [appUser, catalogs, departments, hospitalId, load, markIndentFulfilledIfComplete],
+    [appUser, catalogs, departments, hospitalCode, hospitalId, load, markIndentFulfilledIfComplete],
   );
 
   const bulkRegister = useCallback(
@@ -319,36 +321,32 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
       for (const row of rows) {
         if (row.purchase_cost !== null) assertNumber(row.purchase_cost, { ...limits.purchase, min: 0 });
       }
-      const { data: codeRows, error: codeError } = await supabase
-        .from("assets")
-        .select("permanent_asset_code")
-        .eq("hospital_id", hospitalId);
-      if (codeError) throw new Error(`Could not reserve asset codes: ${codeError.message}`);
+      const codeRows = await hospitalAssetCodes(hospitalId);
 
       const highestByPrefix = new Map<string, number>();
-      for (const row of codeRows ?? []) {
-        const match = /^([A-Z]+)(\d+)$/.exec(row.permanent_asset_code.toUpperCase());
-        if (!match) continue;
-        const prefix = match[1];
-        const sequence = Number.parseInt(match[2], 10);
-        if (!Number.isFinite(sequence)) continue;
-        highestByPrefix.set(prefix, Math.max(highestByPrefix.get(prefix) ?? -1, sequence));
+      for (const department of departments) {
+        const prefix = assetPrefix(hospitalCode, department.dept_code);
+        let highest = initialSequence(hospitalCode) - 1;
+        for (const row of codeRows ?? []) {
+          highest = Math.max(highest, parseAssetSequence(row.permanent_asset_code, prefix) ?? 0);
+        }
+        highestByPrefix.set(prefix, highest);
       }
 
-      const inserts = rows.map((row) => {
+      const makeBatch = () => rows.map((row) => {
         const department = departments.find((entry) => entry.department_id === row.department_id);
         const catalog = catalogs.find((entry) => entry.catalog_id === row.catalog_id);
         if (!department || !catalog) throw new Error("A row references a catalogue item or department that no longer exists.");
 
-        const prefix = department.dept_code.toUpperCase();
-        const next = (highestByPrefix.get(prefix) ?? 2_8799) + 1;
+        const prefix = assetPrefix(hospitalCode, department.dept_code);
+        const next = (highestByPrefix.get(prefix) ?? initialSequence(hospitalCode) - 1) + 1;
         highestByPrefix.set(prefix, next);
         const code = formatAssetCode(prefix, next);
 
         return {
           hospital_id: hospitalId,
           permanent_asset_code: code,
-          qr_code_payload: buildQrPayload(code),
+          qr_code_payload: buildQrPayload(hospitalCode, code),
           catalog_id: row.catalog_id,
           vendor_id: row.vendor_id,
           current_department_id: row.department_id,
@@ -365,12 +363,17 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
         };
       });
 
-      const { error: insertError } = await supabase.from("assets").insert(inserts);
-      if (insertError) throw new Error(insertError.message);
+      // A conflicting insert rolls the entire batch back. Use fresh numbers and
+      // matching QR payloads on retry, including when another operator imported.
+      for (let attempt = 0; ; attempt++) {
+        const { error } = await supabase.from("assets").insert(makeBatch());
+        if (!error) break;
+        if (error.code !== "23505" || attempt >= 4) throw new Error(error.message);
+      }
       await load();
-      return inserts.length;
+      return rows.length;
     },
-    [appUser, catalogs, departments, hospitalId, load],
+    [appUser, catalogs, departments, hospitalCode, hospitalId, load],
   );
 
   const verifyAsset = useCallback(
@@ -379,23 +382,23 @@ export function useAssetsData(hospitalId: string | null, appUser: UserRow | null
       const { error: updateError } = await supabase
         .from("assets")
         .update({ is_verified: true, verified_by: appUser.user_id })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", assetId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [appUser, load],
+    [hospitalId, appUser, load],
   );
 
   const softDeleteAsset = useCallback(
     async (assetId: string) => {
-      const { error: updateError } = await supabase
-        .from("assets")
-        .update({ is_deleted: true })
-        .eq("asset_id", assetId);
+      const { error: updateError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "assets", target_id: assetId,
+      });
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   return {

@@ -16,3 +16,9 @@ export const supabase = createClient<Database>(env.supabaseUrl, env.supabaseKey,
 });
 
 export type SupabaseClient = typeof supabase;
+
+/** Fail before sending an operational request from a missing or composite scope. */
+export function workspaceId(id: string | null) {
+  if (!id || id === "ALL") throw new Error("Select a hospital first.");
+  return id;
+}

@@ -1,3 +1,4 @@
+import { useHospitalScope } from "@/context/HospitalScopeContext";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -18,6 +19,7 @@ import { friendlyError } from "@/lib/errors";
 import { todayIso } from "@/lib/format";
 import { ReportChartView } from "@/pages/reports/ReportChart";
 import {
+  combinedReport,
   REPORT_CATEGORIES,
   REPORT_DEFINITIONS,
 } from "@/pages/reports/reportDefinitions";
@@ -33,7 +35,20 @@ function slugify(value: string): string {
 }
 
 export function ReportsPage() {
-  const { appUser, hospitalId } = useAuth();
+  const { isAllHospitals, hospitals, activeHospitalId } = useHospitalScope();
+  const [filter, setFilter] = useState(activeHospitalId);
+  return <ReportView key={filter} hospitalId={filter} selector={isAllHospitals && (
+    <label className="ml-auto flex items-center gap-2 text-sm">Hospital
+      <select className="max-w-[50vw] rounded-lg border border-stone-200 bg-white/85 px-2 py-2 text-sm" value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="ALL">All hospitals</option>
+        {hospitals.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.code} · {h.name}</option>)}
+      </select>
+    </label>)} />;
+}
+
+function ReportView({ hospitalId, selector }: { hospitalId: string; selector: React.ReactNode }) {
+  const { appUser } = useAuth();
+  const { hospitals } = useHospitalScope();
   const { data, loading, error, refresh } = useReportsData(hospitalId, appUser);
   const [params, setParams] = useSearchParams();
   const [busyExport, setBusyExport] = useState<ExportKind | null>(null);
@@ -42,7 +57,7 @@ export function ReportsPage() {
   const selectedCode = params.get("report") ?? REPORT_DEFINITIONS[0]!.code;
   const definition =
     REPORT_DEFINITIONS.find((entry) => entry.code === selectedCode) ?? REPORT_DEFINITIONS[0]!;
-  const result = data ? definition.build(data) : null;
+  const result = data ? hospitalId === "ALL" ? combinedReport(definition, data, hospitals) : definition.build(data) : null;
 
   function selectReport(code: string) {
     const next = new URLSearchParams(params);
@@ -59,8 +74,8 @@ export function ReportsPage() {
       fileBase: fileBase(),
       pdfSections: result?.pdfSections,
       title: definition.title,
-      hospital: data?.hospital?.name ?? "Govt. Medical College Hospital",
-      subtitle: data ? `Scope: ${data.scope.mode === "hospital" ? "Hospital-wide" : data.scope.label}` : undefined,
+      hospital: data?.hospital?.name ?? "All Hospitals",
+      subtitle: hospitalId === "ALL" ? undefined : data ? `Scope: ${data.scope.mode === "hospital" ? "Hospital-wide" : data.scope.label}` : undefined,
       note: result?.note,
       columns: result?.columns ?? [],
       rows: result?.rows ?? [],
@@ -103,6 +118,7 @@ export function ReportsPage() {
             {data && <span className="text-sm text-stone-500">{data.scope.label}</span>}
           </div>
         </div>
+        {selector}
         <RefreshButton onRefresh={refresh} disabled={loading} label="Refresh data" />
       </header>
 

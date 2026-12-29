@@ -48,7 +48,7 @@ export function useAuditLogs(
       let query = supabase
         .from("audit_logs")
         .select("*, actor:users!audit_logs_actor_user_id_fkey(full_name)", { count: "exact" })
-        .eq("hospital_id", hospitalId);
+        .match(hospitalId === "ALL" ? {} : { hospital_id: hospitalId });
 
       if (entityTable) query = query.eq("entity_table", entityTable);
       if (action) query = query.eq("action_type", action);

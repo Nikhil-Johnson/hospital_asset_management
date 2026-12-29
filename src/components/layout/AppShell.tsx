@@ -1,9 +1,12 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { Topbar } from "@/components/layout/Topbar";
-import { HOSPITAL_CODE } from "@/lib/constants";
+import { useHospitalScope } from "@/context/HospitalScopeContext";
+import { ExecutiveOverview } from "@/pages/ExecutiveOverview";
 
 export function AppShell() {
+  const { activeHospital, isAllHospitals } = useHospitalScope();
   const { pathname } = useLocation();
+  if (isAllHospitals && !["/dashboard", "/reports", "/settings"].includes(pathname)) return <Navigate to="/dashboard" replace />;
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-[#F7F7F5] text-stone-900">
       <a
@@ -18,13 +21,13 @@ export function AppShell() {
       <div key={pathname} className="page-scroll flex min-h-0 flex-1 flex-col overflow-y-auto">
         <main id="main" className="flex-1">
           <div className="mx-auto w-full max-w-[1360px] px-4 py-6 lg:px-8">
-            <Outlet />
+            {isAllHospitals && pathname === "/dashboard" ? <ExecutiveOverview /> : <Outlet />}
           </div>
         </main>
 
         <footer className="mt-auto border-t border-stone-200/80 px-4 py-4 text-xs text-stone-500 lg:px-8">
           <div className="mx-auto w-full max-w-[1360px]">
-            BMAMMS · {HOSPITAL_CODE}
+            BMAMMS · {activeHospital?.code ?? "All Hospitals"}
           </div>
         </footer>
       </div>

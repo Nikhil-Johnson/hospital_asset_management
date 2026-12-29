@@ -213,7 +213,7 @@ export function UtilizationPage() {
                         {(log.operating_hours ?? 0) > 0 ? `${log.operating_hours} h` : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-xs font-semibold text-slate-800">
-                        {log.cases_or_scans_count || "Not set"}
+                        {(log.cases_or_scans_count ?? 0) > 0 ? log.cases_or_scans_count : "Not set"}
                       </td>
                       <td className="px-3 py-2.5 text-[11px] text-slate-600">
                         {log.logger?.full_name ?? "Not set"}

@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/paging";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
@@ -34,7 +35,7 @@ export type ReportMaps = {
   asset: Map<string, AssetRow>;
 };
 
-export type ReportScope = { mode: "hospital" | "department"; label: string };
+export type ReportScope = { mode: "hospital" | "department" | "all"; label: string };
 
 export type ReportsData = {
   hospital: HospitalRow | null;
@@ -89,6 +90,8 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
         setData(null);
         throw new Error("A department assignment is required.");
       }
+      const combined = hospitalId === "ALL" && viewerRole === "SUPER_ADMIN";
+      const scope = combined ? {} : { hospital_id: hospitalId };
       const [
         hospitalResult,
         assetResult,
@@ -112,152 +115,59 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
         utilizationResult,
         auditResult,
       ] = await Promise.all([
-        supabase.from("hospitals").select("*").eq("hospital_id", hospitalId).maybeSingle(),
-        supabase
-          .from("assets")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("permanent_asset_code", { ascending: true }),
-        supabase
-          .from("master_equipment_catalog")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase
-          .from("departments")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase
-          .from("buildings_locations")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase
-          .from("vendors_agencies")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase.from("users").select("*").eq("hospital_id", hospitalId).eq("is_deleted", false),
-        supabase
-          .from("equipment_indents")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("purchase_orders")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("po_date", { ascending: false }),
-        supabase
-          .from("asset_payments")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase
-          .from("pm_schedules")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("scheduled_date", { ascending: true }),
-        supabase
-          .from("pm_logs")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false),
-        supabase
-          .from("breakdown_tickets")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("reported_at", { ascending: false }),
-        supabase
-          .from("gate_passes")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("outward_date", { ascending: false }),
-        supabase
-          .from("calibration_records")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("calibrated_date", { ascending: false }),
-        supabase
-          .from("spares_inventory")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("spare_name", { ascending: true }),
-        supabase
-          .from("spare_transactions")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .order("transacted_at", { ascending: false }),
-        supabase
-          .from("asset_transfers")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("effective_from", { ascending: false }),
-        supabase
-          .from("decommissioning_records")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("daily_utilization_logs")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .eq("is_deleted", false)
-          .order("log_date", { ascending: false }),
-        supabase
-          .from("audit_logs")
-          .select("*")
-          .eq("hospital_id", hospitalId)
-          .order("created_at", { ascending: false })
-          .limit(2000),
+        combined ? null : supabase.from("hospitals").select("*").eq("hospital_id", hospitalId).maybeSingle(),
+        allPages((start, end) => supabase.from("assets").select("*")
+          .match(scope).eq("is_deleted", false).order("permanent_asset_code", { ascending: true }).order("asset_id").range(start, end)),
+        allPages((start, end) => supabase.from("master_equipment_catalog").select("*")
+          .match(scope).eq("is_deleted", false).order("catalog_id").range(start, end)),
+        allPages((start, end) => supabase.from("departments").select("*")
+          .match(scope).eq("is_deleted", false).order("department_id").range(start, end)),
+        allPages((start, end) => supabase.from("buildings_locations").select("*")
+          .match(scope).eq("is_deleted", false).order("location_id").range(start, end)),
+        allPages((start, end) => supabase.from("vendors_agencies").select("*")
+          .match(scope).eq("is_deleted", false).order("vendor_id").range(start, end)),
+        allPages((start, end) => supabase.from("users").select("*")
+          .match(scope).eq("is_deleted", false).order("user_id").range(start, end)),
+        allPages((start, end) => supabase.from("equipment_indents").select("*")
+          .match(scope).eq("is_deleted", false).order("created_at", { ascending: false }).order("indent_id").range(start, end)),
+        allPages((start, end) => supabase.from("purchase_orders").select("*")
+          .match(scope).eq("is_deleted", false).order("po_date", { ascending: false }).order("po_id").range(start, end)),
+        allPages((start, end) => supabase.from("asset_payments").select("*")
+          .match(scope).eq("is_deleted", false).order("payment_id").range(start, end)),
+        allPages((start, end) => supabase.from("pm_schedules").select("*")
+          .match(scope).eq("is_deleted", false).order("scheduled_date", { ascending: true }).order("schedule_id").range(start, end)),
+        allPages((start, end) => supabase.from("pm_logs").select("*")
+          .match(scope).eq("is_deleted", false).order("pm_log_id").range(start, end)),
+        allPages((start, end) => supabase.from("breakdown_tickets").select("*")
+          .match(scope).eq("is_deleted", false).order("reported_at", { ascending: false }).order("ticket_id").range(start, end)),
+        allPages((start, end) => supabase.from("gate_passes").select("*")
+          .match(scope).eq("is_deleted", false).order("outward_date", { ascending: false }).order("gate_pass_id").range(start, end)),
+        allPages((start, end) => supabase.from("calibration_records").select("*")
+          .match(scope).eq("is_deleted", false).order("calibrated_date", { ascending: false }).order("calibration_id").range(start, end)),
+        allPages((start, end) => supabase.from("spares_inventory").select("*")
+          .match(scope).eq("is_deleted", false).order("spare_name", { ascending: true }).order("spare_id").range(start, end)),
+        allPages((start, end) => supabase.from("spare_transactions").select("*")
+          .match(scope).order("transacted_at", { ascending: false }).order("spare_txn_id").range(start, end)),
+        allPages((start, end) => supabase.from("asset_transfers").select("*")
+          .match(scope).eq("is_deleted", false).order("effective_from", { ascending: false }).order("transfer_id").range(start, end)),
+        allPages((start, end) => supabase.from("decommissioning_records").select("*")
+          .match(scope).eq("is_deleted", false).order("created_at", { ascending: false }).order("decommission_id").range(start, end)),
+        allPages((start, end) => supabase.from("daily_utilization_logs").select("*")
+          .match(scope).eq("is_deleted", false).order("log_date", { ascending: false }).order("utilization_id").range(start, end)),
+        allPages((start, end) => supabase.from("audit_logs").select("*")
+          .match(scope).order("created_at", { ascending: false }).order("audit_id").range(start, end)),
       ]);
 
-      for (const result of [
-        hospitalResult,
-        assetResult,
-        catalogResult,
-        departmentResult,
-        locationResult,
-        vendorResult,
-        userResult,
-        indentResult,
-        poResult,
-        paymentResult,
-        pmScheduleResult,
-        pmLogResult,
-        ticketResult,
-        gatePassResult,
-        calibrationResult,
-        spareResult,
-        spareTxnResult,
-        transferResult,
-        decommissionResult,
-        utilizationResult,
-        auditResult,
-      ]) {
-        if (result.error) throw new Error(result.error.message);
-      }
-
+      if (hospitalResult?.error) throw new Error(hospitalResult.error.message);
       if (requestId !== requestRef.current) return;
 
-      const catalogRows = catalogResult.data ?? [];
-      const departmentRows = departmentResult.data ?? [];
-      const vendorRows = vendorResult.data ?? [];
-      const userRows = userResult.data ?? [];
-      const assetRows = assetResult.data ?? [];
-      const indentRows = indentResult.data ?? [];
-      const poRows = poResult.data ?? [];
+      const catalogRows = catalogResult;
+      const departmentRows = departmentResult;
+      const vendorRows = vendorResult;
+      const userRows = userResult;
+      const assetRows = assetResult;
+      const indentRows = indentResult;
+      const poRows = poResult;
 
       const deptScoped = viewerRole === "DEPT_HOD" && viewerDepartment;
       const departmentId = deptScoped ? viewerDepartment : null;
@@ -278,46 +188,46 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
       const scopedPoIds = new Set(scopedPos.map((po) => po.po_id));
 
       const scopedTickets = departmentId
-        ? (ticketResult.data ?? []).filter((ticket) => ticket.department_id === departmentId)
-        : (ticketResult.data ?? []);
+        ? (ticketResult).filter((ticket) => ticket.department_id === departmentId)
+        : (ticketResult);
 
       const scopedTransfers = departmentId
-        ? (transferResult.data ?? []).filter(
+        ? (transferResult).filter(
             (transfer) =>
               transfer.from_department_id === departmentId || transfer.to_department_id === departmentId,
           )
-        : (transferResult.data ?? []);
+        : (transferResult);
 
       const scopedUtilization = departmentId
-        ? (utilizationResult.data ?? []).filter((log) => log.department_id === departmentId)
-        : (utilizationResult.data ?? []);
+        ? (utilizationResult).filter((log) => log.department_id === departmentId)
+        : (utilizationResult);
 
       const scopedGatePasses = departmentId
-        ? (gatePassResult.data ?? []).filter((pass) => scopedAssetIds.has(pass.asset_id))
-        : (gatePassResult.data ?? []);
+        ? (gatePassResult).filter((pass) => scopedAssetIds.has(pass.asset_id))
+        : (gatePassResult);
 
       const scopedCalibrations = departmentId
-        ? (calibrationResult.data ?? []).filter((record) => scopedAssetIds.has(record.asset_id))
-        : (calibrationResult.data ?? []);
+        ? (calibrationResult).filter((record) => scopedAssetIds.has(record.asset_id))
+        : (calibrationResult);
 
       const scopedPmSchedules = departmentId
-        ? (pmScheduleResult.data ?? []).filter((schedule) => scopedAssetIds.has(schedule.asset_id))
-        : (pmScheduleResult.data ?? []);
+        ? (pmScheduleResult).filter((schedule) => scopedAssetIds.has(schedule.asset_id))
+        : (pmScheduleResult);
 
       const scopedPmLogs = departmentId
-        ? (pmLogResult.data ?? []).filter((log) => scopedAssetIds.has(log.asset_id))
-        : (pmLogResult.data ?? []);
+        ? (pmLogResult).filter((log) => scopedAssetIds.has(log.asset_id))
+        : (pmLogResult);
 
       const scopedPayments = departmentId
-        ? (paymentResult.data ?? []).filter((payment) => scopedPoIds.has(payment.po_id))
-        : (paymentResult.data ?? []);
+        ? (paymentResult).filter((payment) => scopedPoIds.has(payment.po_id))
+        : (paymentResult);
 
       const scopedDecommissions = departmentId
-        ? (decommissionResult.data ?? []).filter((record) => scopedAssetIds.has(record.asset_id))
-        : (decommissionResult.data ?? []);
+        ? (decommissionResult).filter((record) => scopedAssetIds.has(record.asset_id))
+        : (decommissionResult);
 
       const assetMap = new Map(scopedAssets.map((asset) => [asset.asset_id, asset]));
-      const auditRows = auditResult.data ?? [];
+      const auditRows = auditResult;
       const visibleEntities: Record<string, Set<string>> = {
         assets: scopedAssetIds,
         equipment_indents: scopedIndentIds,
@@ -328,11 +238,11 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
       const departmentMap = new Map(departmentRows.map((row) => [row.department_id, row]));
 
       setData({
-        hospital: hospitalResult.data ?? null,
+        hospital: hospitalResult?.data ?? null,
         assets: scopedAssets,
         catalogs: catalogRows,
         departments: departmentRows,
-        locations: locationResult.data ?? [],
+        locations: locationResult,
         vendors: vendorRows,
         users: userRows,
         indents: scopedIndents,
@@ -343,8 +253,8 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
         tickets: scopedTickets,
         gatePasses: scopedGatePasses,
         calibrations: scopedCalibrations,
-        spares: spareResult.data ?? [],
-        spareTransactions: spareTxnResult.data ?? [],
+        spares: spareResult,
+        spareTransactions: spareTxnResult,
         transfers: scopedTransfers,
         decommissions: scopedDecommissions,
         utilization: scopedUtilization,
@@ -359,10 +269,10 @@ export function useReportsData(hospitalId: string | null, appUser: UserRow | nul
           asset: assetMap,
         },
         scope: {
-          mode: departmentId ? "department" : "hospital",
-          label: departmentId
+          mode: combined ? "all" : departmentId ? "department" : "hospital",
+          label: combined ? "All Hospitals" : departmentId
             ? (departmentMap.get(departmentId)?.dept_name ?? "Your department")
-            : (hospitalResult.data?.name ?? "Hospital-wide"),
+            : (hospitalResult?.data?.name ?? "Hospital-wide"),
         },
       });
     } catch (cause) {

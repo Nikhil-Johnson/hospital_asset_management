@@ -1,3 +1,4 @@
+import { type HospitalRow } from "@/types/bmamms";
 import { formatCount } from "@/lib/display";
 import {
   Activity,
@@ -1256,9 +1257,9 @@ const auditReport: ReportDefinition = {
     return {
       kpis: [
         {
-          label: "Audit rows (sample)",
+          label: "Audit rows",
           value: data.auditLogs.length,
-          hint: "Visible events in the latest sample",
+          hint: "Visible events in this report",
           tone: "clinical",
         },
         { label: "Entities tracked", value: entities.size, hint: "Distinct tables", tone: "neutral" },
@@ -1292,7 +1293,7 @@ const auditReport: ReportDefinition = {
         { key: "entityId", label: "Entity id", weight: 1.1 },
         { key: "changes", label: "Changed fields", align: "right" },
       ],
-      rows: data.auditLogs.slice(0, 100).map((log) => ({
+      rows: data.auditLogs.map((log) => ({
         when: formatDateTime(log.created_at),
         actor: log.actor_user_id
           ? (data.maps.user.get(log.actor_user_id)?.full_name ?? "Unknown user")
@@ -1341,3 +1342,50 @@ export const REPORT_CATEGORY_TONES: Record<
   Inventory: "success",
   Governance: "neutral",
 };
+
+// Compute network KPIs and charts once. Build each hospital’s rows separately
+// so even grouped reports and multi-section PDFs retain hospital attribution.
+export function combinedReport(definition: ReportDefinition, data: ReportsData, hospitals: HospitalRow[]): ReportResult {
+  // Distinguish identically named departments on the combined charts.
+  const codes = new Map(hospitals.map(h => [h.hospital_id, h.code]));
+  const department = new Map(data.departments.map(d => [
+    d.department_id, { ...d, dept_name: (codes.get(d.hospital_id) ?? "Unknown") + " · " + d.dept_name },
+  ]));
+  const overall = definition.build({ ...data, maps: { ...data.maps, department } });
+  const parts = hospitals.map(hospital => {
+    const belongs = (row: { hospital_id: string }) => row.hospital_id === hospital.hospital_id;
+    const result = definition.build({
+      ...data, hospital,
+      assets: data.assets.filter(belongs),
+      catalogs: data.catalogs.filter(belongs),
+      departments: data.departments.filter(belongs),
+      locations: data.locations.filter(belongs),
+      vendors: data.vendors.filter(belongs),
+      users: data.users.filter(belongs),
+      indents: data.indents.filter(belongs),
+      purchaseOrders: data.purchaseOrders.filter(belongs),
+      payments: data.payments.filter(belongs),
+      pmSchedules: data.pmSchedules.filter(belongs),
+      pmLogs: data.pmLogs.filter(belongs),
+      tickets: data.tickets.filter(belongs),
+      gatePasses: data.gatePasses.filter(belongs),
+      calibrations: data.calibrations.filter(belongs),
+      spares: data.spares.filter(belongs),
+      spareTransactions: data.spareTransactions.filter(belongs),
+      transfers: data.transfers.filter(belongs),
+      decommissions: data.decommissions.filter(belongs),
+      utilization: data.utilization.filter(belongs),
+      auditLogs: data.auditLogs.filter(belongs),
+    });
+    const identify = (row: ReportResult["rows"][number]) => ({ hospital: hospital.code, ...row });
+    return { rows: result.rows.map(identify), sections: result.pdfSections?.map(section => section.rows.map(identify)) };
+  });
+  return {
+    ...overall,
+    columns: [{ key: "hospital", label: "Hospital", weight: 1.2 }, ...overall.columns],
+    rows: parts.flatMap(part => part.rows),
+    pdfSections: overall.pdfSections?.map((section, i) => ({
+      title: section.title, rows: parts.flatMap(part => part.sections?.[i] ?? []),
+    })),
+  };
+}

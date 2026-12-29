@@ -1,3 +1,5 @@
+import { useHospitalScope } from "@/context/HospitalScopeContext";
+import { HospitalSwitcher } from "@/components/layout/HospitalSwitcher";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
@@ -25,6 +27,7 @@ function sectionItems(section: NavSection, role: Parameters<typeof canAccessNav>
 
 export function Topbar() {
   const { appUser, role, hospitalName, hospitalCode, signOut } = useAuth();
+  const { isAllHospitals, canSwitchHospitals } = useHospitalScope();
   const location = useLocation();
 
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -35,10 +38,12 @@ export function Topbar() {
 
   const sections = useMemo(
     () =>
-      NAV_SECTIONS.map((section) => ({ ...section, items: sectionItems(section, role) })).filter(
+      NAV_SECTIONS.map((section) => ({ ...section, items: sectionItems(section, role)
+        .filter(item => !isAllHospitals || item.key === "dashboard" || item.key === "reports")
+        .map(item => isAllHospitals ? { ...item, label: item.key === "dashboard" ? "All Hospitals" : "Reports" } : item) })).filter(
         (section) => section.items.length > 0,
       ),
-    [role],
+    [role, isAllHospitals],
   );
 
   const navRef = useRef<HTMLElement>(null);
@@ -151,11 +156,13 @@ export function Topbar() {
 
         <Link
           to="/dashboard"
-          className="flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80"
+          className={"flex shrink-0 items-center gap-2 transition-opacity hover:opacity-80 " + (canSwitchHospitals ? "max-sm:[&>span>span:last-child]:hidden" : "")}
           aria-label="BMAMMS home"
         >
           <BrandLogo />
         </Link>
+
+        {canSwitchHospitals && <HospitalSwitcher />}
 
         <nav
           ref={navRef}
@@ -193,7 +200,7 @@ export function Topbar() {
             };
             return section.items.length === 1 ? (
               <NavLink key={section.id} to={section.items[0]!.path} {...trigger}>
-                {section.id === "overview" ? section.label : section.items[0]!.label}
+                {section.id === "overview" && !isAllHospitals ? section.label : section.items[0]!.label}
               </NavLink>
             ) : (
               <button
@@ -279,7 +286,7 @@ export function Topbar() {
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#115E59]/10 text-[11px] font-semibold text-[#115E59]">
                 {appUser ? initials(appUser.full_name) : "?"}
               </span>
-              <span className="hidden text-left xl:block">
+              <span className={canSwitchHospitals ? "hidden text-left min-[1400px]:block" : "hidden text-left xl:block"}>
                 <span className="block max-w-[9rem] truncate text-xs font-semibold text-stone-900">
                   {appUser?.full_name ?? "Unknown user"}
                 </span>
@@ -293,16 +300,16 @@ export function Topbar() {
                   <p className="truncate text-sm font-semibold text-stone-900">{appUser?.full_name ?? "Unknown user"}</p>
                   <p className="mt-0.5 text-xs text-stone-600">{roleLabel}</p>
                   <p className="mt-1 truncate text-[11px] text-stone-500">
-                    {hospitalName} · {hospitalCode}
+                    {[hospitalName, hospitalCode].filter(Boolean).join(" · ")}
                   </p>
                 </div>
                 {canAccessNav(role, "settings") ? (
                   <Link
-                    to={role === "BME_ENGINEER" ? "/settings?tab=audit" : "/settings"}
+                    to={role === "BME_ENGINEER" || isAllHospitals ? "/settings?tab=audit" : "/settings"}
                     onClick={() => setUserOpen(false)}
                     className="block px-4 py-2.5 text-sm text-stone-700 hover:bg-stone-900/[0.05]"
                   >
-                    {role === "BME_ENGINEER" ? "Audit logs" : "Settings"}
+                    {role === "BME_ENGINEER" || isAllHospitals ? "Audit logs" : "Settings"}
                   </Link>
                 ) : null}
                 <button

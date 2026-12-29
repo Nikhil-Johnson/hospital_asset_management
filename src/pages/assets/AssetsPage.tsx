@@ -32,8 +32,8 @@ const STATUS_OPTIONS: OperationalStatus[] = [
 ];
 
 export function AssetsPage() {
-  const { appUser, role, hospitalId } = useAuth();
-  const data = useAssetsData(hospitalId, appUser);
+  const { appUser, role, hospitalId, hospitalCode } = useAuth();
+  const data = useAssetsData(hospitalId, hospitalCode, appUser);
 
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");

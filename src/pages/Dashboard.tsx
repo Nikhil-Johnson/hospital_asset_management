@@ -33,7 +33,7 @@ const DASHBOARD_TABS: ReadonlyArray<DashboardTab> = [
 
 export function Dashboard() {
   const { appUser, role, hospitalId, hospitalName, canAccess } = useAuth();
-  const { stats, loading, error, refresh } = useDashboardStats(appUser);
+  const { stats, loading, error, refresh } = useDashboardStats(hospitalId, appUser);
   const overview = useDashboardOverview(hospitalId, appUser);
 
   const [selectedTab, setSelectedTab] = useState<DashboardTabKey>("priorities");

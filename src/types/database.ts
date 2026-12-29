@@ -725,7 +725,7 @@ export type Database = {
       daily_utilization_logs: {
         Row: {
           asset_id: string
-          cases_or_scans_count: number
+          cases_or_scans_count: number | null
           created_at: string
           department_id: string
           hospital_id: string
@@ -741,7 +741,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           asset_id: string
-          cases_or_scans_count?: number
+          cases_or_scans_count?: number | null
           created_at?: string
           department_id: string
           hospital_id: string
@@ -756,7 +756,7 @@ export type Database = {
         }
         Update: {
           asset_id?: string
-          cases_or_scans_count?: number
+          cases_or_scans_count?: number | null
           created_at?: string
           department_id?: string
           hospital_id?: string
@@ -1142,6 +1142,7 @@ export type Database = {
           address: string | null
           city: string | null
           code: string
+          contact_email: string | null
           created_at: string
           hospital_id: string
           is_active: boolean
@@ -1155,6 +1156,7 @@ export type Database = {
           address?: string | null
           city?: string | null
           code: string
+          contact_email?: string | null
           created_at?: string
           hospital_id?: string
           is_active?: boolean
@@ -1167,6 +1169,7 @@ export type Database = {
           address?: string | null
           city?: string | null
           code?: string
+          contact_email?: string | null
           created_at?: string
           hospital_id?: string
           is_active?: boolean
@@ -1761,8 +1764,63 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      app_current_department_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       app_current_hospital_id: {
         Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      app_current_role: {
+        Args: Record<PropertyKey, never>
+        Returns: Database["public"]["Enums"]["user_role"]
+      }
+      app_is_super_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      archive_hospital_record: {
+        Args: {
+          target_hospital: string
+          target_id: string
+          target_table: string
+        }
+        Returns: undefined
+      }
+      link_current_auth_user: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auth_user_id: string | null
+          created_at: string
+          department_id: string | null
+          designation: string | null
+          email: string
+          full_name: string
+          hospital_id: string
+          is_active: boolean
+          is_deleted: boolean
+          last_login_at: string | null
+          mobile: string | null
+          role: Database["public"]["Enums"]["user_role"]
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "users"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      onboard_hospital: {
+        Args: {
+          active: boolean
+          city_name: string
+          contact: string
+          hospital_code: string
+          hospital_name: string
+          starter_bme: boolean
+          state_name: string
+          street_address: string
+        }
         Returns: string
       }
     }

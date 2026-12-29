@@ -1,7 +1,24 @@
+import { allPages } from "@/lib/paging";
 import { HOSPITAL_CODE } from "@/lib/constants";
 import { supabase } from "@/lib/supabase";
 
-const BASELINE_SEQUENCE = 2_8800;
+export function assetPrefix(hospitalCode: string, department: string) {
+  const code = hospitalCode.trim().toUpperCase();
+  const dept = department.trim().toUpperCase();
+  if (!code || !dept) throw new Error("Select a hospital and department.");
+  return code === HOSPITAL_CODE ? dept : code.replace(/[^A-Z0-9]/g, "") + "-" + dept;
+}
+
+export const initialSequence = (code: string) => code === HOSPITAL_CODE ? 28800 : 1;
+
+/** Page through one hospital only, even when an import spans many departments. */
+export function hospitalAssetCodes(hospitalId: string, prefix = "") {
+  return allPages((start, end) => {
+    let query = supabase.from("assets").select("permanent_asset_code").eq("hospital_id", hospitalId);
+    if (prefix) query = query.like("permanent_asset_code", prefix + "%");
+    return query.order("permanent_asset_code").range(start, end);
+  });
+}
 
 /** Extracts the numeric suffix from a permanent asset code, e.g. CAR0028801 → 28801. */
 export function parseAssetSequence(code: string, prefix: string): number | null {
@@ -20,19 +37,12 @@ export function formatAssetCode(prefix: string, sequence: number): string {
  * Builds the next immutable code for a department, e.g. CAR0028802. Reads the
  * hospital's existing codes for the prefix and increments the highest suffix.
  */
-export async function nextPermanentAssetCode(hospitalId: string, deptCode: string): Promise<string> {
-  const prefix = deptCode.trim().toUpperCase();
-  if (!prefix) throw new Error("A department code is required to generate the asset code.");
+export async function nextPermanentAssetCode(hospitalId: string, hospitalCode: string, deptCode: string): Promise<string> {
+  const prefix = assetPrefix(hospitalCode, deptCode);
 
-  const { data, error } = await supabase
-    .from("assets")
-    .select("permanent_asset_code")
-    .eq("hospital_id", hospitalId)
-    .like("permanent_asset_code", `${prefix}%`);
+  const data = await hospitalAssetCodes(hospitalId, prefix);
 
-  if (error) throw new Error(`Could not generate an asset code: ${error.message}`);
-
-  let highest = BASELINE_SEQUENCE - 1;
+  let highest = initialSequence(hospitalCode) - 1;
   for (const row of data ?? []) {
     const sequence = parseAssetSequence(row.permanent_asset_code, prefix);
     if (sequence !== null && sequence > highest) highest = sequence;
@@ -41,8 +51,8 @@ export async function nextPermanentAssetCode(hospitalId: string, deptCode: strin
 }
 
 // Use the same stable payload for legacy stickers, registration and import.
-export function buildQrPayload(code: string): string {
-  return ["BMAMMS", HOSPITAL_CODE, code].join("|");
+export function buildQrPayload(hospitalCode: string, code: string): string {
+  return ["BMAMMS", hospitalCode, code].join("|");
 }
 
 /** IND-2026-0042 using the current year and the highest existing suffix. */

@@ -17,6 +17,5 @@ function required(name: "VITE_SUPABASE_URL" | "VITE_SUPABASE_PUBLISHABLE_KEY"): 
 export const env: Env = {
   supabaseUrl: required("VITE_SUPABASE_URL"),
   supabaseKey: required("VITE_SUPABASE_PUBLISHABLE_KEY"),
-  // Phase-1 default: visible unless explicitly disabled.
-  demoLoginEnabled: import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false",
+  demoLoginEnabled: import.meta.env.VITE_ENABLE_DEMO_LOGIN === "true",
 };

@@ -25,7 +25,7 @@ export type LogShiftInput = {
   logDate: string;
   shift: ShiftName;
   operatingHours: number | null;
-  casesOrScans: number;
+  casesOrScans: number | null;
   remarks: string | null;
 };
 
@@ -130,10 +130,11 @@ export function useUtilizationData(hospitalId: string | null, appUser: UserRow |
       if (!asset) throw new Error("Select the machine being logged.");
       if (!input.logDate) throw new Error("Enter the log date.");
       if (input.operatingHours === null) {
+        if (input.casesOrScans === null) throw new Error("Choose a usage metric.");
         assertNumber(input.casesOrScans, limits.cases);
       } else {
         assertNumber(input.operatingHours, limits.hours);
-        if (input.casesOrScans !== 0) throw new Error("Choose one usage metric per shift.");
+        if (input.casesOrScans !== null) throw new Error("Choose one usage metric per shift.");
       }
 
       const { error: insertError } = await supabase.from("daily_utilization_logs").insert({

@@ -113,7 +113,6 @@ export function useSparesData(hospitalId: string | null, appUser: UserRow | null
         spare_code: code,
         spare_name: name,
         compatible_catalog_id: input.compatibleCatalogId,
-        current_stock: 0,
         reorder_level: input.reorderLevel,
         unit_cost: input.unitCost,
       });

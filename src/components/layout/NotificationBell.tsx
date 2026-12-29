@@ -7,8 +7,8 @@ import { EmptyState, Spinner } from "@/components/ui/Feedback";
 import { formatRelativeTime } from "@/lib/format";
 
 export function NotificationBell() {
-  const { authUser, role } = useAuth();
-  const { items, unread, loading, error, markAllRead } = useNotifications(authUser?.id ?? null, role);
+  const { hospitalId, appUser, role } = useAuth();
+  const { items, unread, loading, error, markAllRead } = useNotifications(hospitalId, appUser?.user_id ?? null, role);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 

@@ -1,7 +1,7 @@
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import type {
   BuildingLocationRow,
   CustomFieldDefinitionRow,
@@ -21,6 +21,7 @@ export type SettingsAsset = {
 };
 
 export type HospitalInput = {
+  contact_email: string | null;
   name: string;
   address: string | null;
   city: string | null;
@@ -155,6 +156,7 @@ export function useSettingsData(hospitalId: string | null) {
         .from("hospitals")
         .update({
           name: input.name.trim(),
+          contact_email: input.contact_email?.trim() || null,
           address: input.address?.trim() || null,
           city: input.city?.trim() || null,
           state: input.state?.trim() || null,
@@ -163,7 +165,7 @@ export function useSettingsData(hospitalId: string | null) {
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [hospital, load],
+    [hospitalId, hospital, load],
   );
 
   const createDepartment = useCallback(
@@ -194,11 +196,12 @@ export function useSettingsData(hospitalId: string | null) {
           dept_name: input.dept_name.trim(),
           hod_user_id: input.hod_user_id,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("department_id", departmentId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const softDeleteDepartment = useCallback(
@@ -209,14 +212,13 @@ export function useSettingsData(hospitalId: string | null) {
           "This department still owns assets. Transfer them to another department before soft-deleting it.",
         );
       }
-      const { error: deleteError } = await supabase
-        .from("departments")
-        .update({ is_deleted: true })
-        .eq("department_id", departmentId);
+      const { error: deleteError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "departments", target_id: departmentId,
+      });
       if (deleteError) throw new Error(deleteError.message);
       await load();
     },
-    [assets, load],
+    [hospitalId, assets, load],
   );
 
   const createLocation = useCallback(
@@ -244,23 +246,23 @@ export function useSettingsData(hospitalId: string | null) {
           floor: input.floor?.trim() || null,
           room_ward_name: input.room_ward_name?.trim() || null,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("location_id", locationId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const softDeleteLocation = useCallback(
     async (locationId: string) => {
-      const { error: deleteError } = await supabase
-        .from("buildings_locations")
-        .update({ is_deleted: true })
-        .eq("location_id", locationId);
+      const { error: deleteError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "buildings_locations", target_id: locationId,
+      });
       if (deleteError) throw new Error(deleteError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const createCustomField = useCallback(
@@ -304,23 +306,23 @@ export function useSettingsData(hospitalId: string | null) {
           is_required: input.is_required,
           options_json: input.field_type === "DROPDOWN" ? input.options : null,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("field_id", fieldId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const softDeleteCustomField = useCallback(
     async (fieldId: string) => {
-      const { error: deleteError } = await supabase
-        .from("custom_field_definitions")
-        .update({ is_deleted: true })
-        .eq("field_id", fieldId);
+      const { error: deleteError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "custom_field_definitions", target_id: fieldId,
+      });
       if (deleteError) throw new Error(deleteError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const updateUser = useCallback(
@@ -336,11 +338,12 @@ export function useSettingsData(hospitalId: string | null) {
           department_id: input.department_id,
           is_active: input.is_active,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("user_id", userId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   return {

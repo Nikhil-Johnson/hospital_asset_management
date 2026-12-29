@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { useNavigate } from "react-router-dom";
 import { displayMessage } from "@/lib/display";
 import {
@@ -12,7 +13,7 @@ import {
 } from "react";
 import type { Session, User as AuthUser } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { DEMO_PASSWORD, HOSPITAL_CODE, HOSPITAL_NAME } from "@/lib/constants";
+import { DEMO_PASSWORD } from "@/lib/constants";
 import { canAccessNav, type NavKey } from "@/config/navigation";
 import type { UserRole, UserRow } from "@/types/bmamms";
 
@@ -51,7 +52,7 @@ type ProfileLookup =
   | { kind: "conflict" }
   | { kind: "error"; message: string };
 
-const AuthContext = createContext<AuthContextValue | null>(null);
+export const AuthContext = createContext<AuthContextValue | null>(null);
 
 function mapAuthError(message: string): string {
   const m = message.toLowerCase();
@@ -66,49 +67,15 @@ function mapAuthError(message: string): string {
   return displayMessage(message);
 }
 
-/**
- * Resolve public.users by email and claim it for this auth user when unlinked.
- * This is the Stage-2 bridge described in AGENTS.md §5.
- */
 async function resolveProfile(email: string, authUserId: string): Promise<ProfileLookup> {
-  const { data: existing, error: selectError } = await supabase
-    .from("users")
-    .select("*")
-    .eq("email", email)
-    .maybeSingle();
-
-  if (selectError) return { kind: "error", message: selectError.message };
-  if (!existing) return { kind: "missing" };
-  if (existing.auth_user_id && existing.auth_user_id !== authUserId) return { kind: "conflict" };
-
-  if (!existing.auth_user_id) {
-    const { data: linked, error: updateError } = await supabase
-      .from("users")
-      .update({ auth_user_id: authUserId })
-      .eq("user_id", existing.user_id)
-      .is("auth_user_id", null)
-      .select("*")
-      .maybeSingle();
-
-    if (linked) return { kind: "ok", row: linked };
-
-    // The conditional update matched nothing: another tab/session linked it
-    // first. Re-read and accept the winner instead of failing the login.
-    const { data: retry, error: retryError } = await supabase
-      .from("users")
-      .select("*")
-      .eq("email", email)
-      .maybeSingle();
-
-    if (retryError) return { kind: "error", message: retryError.message };
-    if (retry) {
-      if (retry.auth_user_id === authUserId) return { kind: "ok", row: retry };
-      if (retry.auth_user_id) return { kind: "conflict" };
-    }
-    return { kind: "error", message: updateError?.message ?? "Could not link your profile." };
+  const { data, error } = await supabase.rpc("link_current_auth_user");
+  if (error) {
+    if (error.message.includes("different login")) return { kind: "conflict" };
+    if (error.message.includes("No active hospital profile")) return { kind: "missing" };
+    return { kind: "error", message: error.message };
   }
-
-  return { kind: "ok", row: existing };
+  if (!data || data.auth_user_id !== authUserId || data.email.toLowerCase() !== email.toLowerCase()) return { kind: "conflict" };
+  return { kind: "ok", row: data };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -289,6 +256,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signInAsDemoRole = useCallback(
     async (email: string): Promise<AuthResult> => {
+      if (!env.demoLoginEnabled) return { ok: false, message: "Demo sign-in is disabled." };
       await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
       return signInWithPassword(email, DEMO_PASSWORD);
     },
@@ -338,9 +306,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role: appUser?.role ?? null,
       hospitalId: appUser?.hospital_id ?? null,
       departmentId: appUser?.department_id ?? null,
-      hospitalName: HOSPITAL_NAME,
-      hospitalCode: HOSPITAL_CODE,
-      demoLoginEnabled: import.meta.env.VITE_ENABLE_DEMO_LOGIN !== "false",
+      hospitalName: "",
+      hospitalCode: "",
+      demoLoginEnabled: env.demoLoginEnabled,
       notice,
       signInWithPassword,
       signUpWithPassword,

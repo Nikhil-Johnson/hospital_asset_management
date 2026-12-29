@@ -11,8 +11,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
-import { DEMO_ACCOUNTS } from "@/lib/demoAccounts";
-import { DEMO_PASSWORD, HOSPITAL_CODE, HOSPITAL_NAME } from "@/lib/constants";
+import { demoAccounts } from "@/lib/demoAccounts";
+import { DEMO_PASSWORD } from "@/lib/constants";
 import { Banner, FullPageLoader, Spinner } from "@/components/ui/Feedback";
 import { initials } from "@/lib/format";
 
@@ -55,6 +55,7 @@ const ambientGrid: React.CSSProperties = {
 };
 
 export function Login() {
+  const [demoHospital, setDemoHospital] = useState("GMCH-01");
   const { status, signInWithPassword, signUpWithPassword, signInAsDemoRole, demoLoginEnabled } = useAuth();
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -117,6 +118,12 @@ export function Login() {
           to { opacity: 1; transform: translateX(0); }
         }
         .bmamms-slide { animation: bmamms-slide-in 0.45s ease both; }
+        @media (max-width: 767px) {
+          .login-auth:has(.login-roles) { height: clamp(620px, 92svh, 806px); }
+          .login-auth:has(.login-roles) > div { flex: 1; min-height: 0; overflow-y: auto; }
+          .login-roles { flex: 1; min-height: 140px; }
+          .login-roles ul { flex: 1; overflow-y: auto; }
+        }
         @media (min-width: 768px) {
           .login-auth { padding-block: clamp(12px, calc(50svh - 368px), 40px); }
         }
@@ -196,14 +203,13 @@ export function Login() {
 
             <div className="mt-10 lg:mt-0">
               <p className="text-xs font-medium uppercase tracking-wider text-slate-300">
-                {HOSPITAL_CODE} | {HOSPITAL_NAME}
+                Medical College Hospitals<span className="mt-1 block text-xs font-medium normal-case tracking-normal">Biomedical Department</span>
               </p>
               <h1 className="mt-4 max-w-sm text-3xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
                 Biomedical Asset & Maintenance Management System
               </h1>
               <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-300">
-                BMAMMS is a single hospital management dashboard for the asset management system at {HOSPITAL_NAME}.
-                
+                Manage biomedical assets, service calls and maintenance across participating hospitals.
               </p>
             </div>
 
@@ -364,11 +370,14 @@ export function Login() {
               <div className="login-roles mt-6 flex min-h-0 flex-col border-t border-slate-200 pt-5 md:mt-4 md:min-h-[104px] md:flex-1 md:pt-3">
                 <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-1">
                   <h3 className="text-sm font-semibold text-slate-800">Quick Role Login</h3>
+                  <select aria-label="Demo hospital" value={demoHospital} onChange={e => setDemoHospital(e.target.value)} className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs">
+                    <option>GMCH-01</option><option>GMCH-02</option>
+                  </select>
                   <p className="text-xs text-slate-500">Password: {DEMO_PASSWORD}</p>
                 </div>
 
                 <ul className="scrollbar-slim mt-2 grid min-h-0 grid-cols-1 content-start gap-1.5 border-y border-slate-100 py-1 pr-1 sm:grid-cols-2 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pl-1 md:[scrollbar-gutter:stable]">
-                  {DEMO_ACCOUNTS.map((account) => (
+                  {demoAccounts(demoHospital).map((account) => (
                     <li key={account.email}>
                       <button
                         type="button"
@@ -405,7 +414,7 @@ export function Login() {
             ) : null}
           </div>
           <p className="mt-6 shrink-0 text-center text-[11px] text-slate-400 md:mt-3">
-            {HOSPITAL_CODE} · Biomedical Asset &amp; Maintenance Management System
+            BMAMMS · Biomedical Asset &amp; Maintenance Management System
           </p>
         </section>
       </div>

@@ -2,7 +2,7 @@ import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import type {
   AssetRow,
   AssetTransferRow,
@@ -245,11 +245,12 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
           from_hod_ack_by: appUser.user_id,
           from_hod_ack_at: new Date().toISOString(),
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("transfer_id", transfer.transfer_id);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [appUser, load],
+    [hospitalId, appUser, load],
   );
 
   const completeTransfer = useCallback(
@@ -269,6 +270,7 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
           to_hod_ack_by: appUser.user_id,
           to_hod_ack_at: new Date().toISOString(),
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("transfer_id", transfer.transfer_id);
       if (updateError) throw new Error(updateError.message);
 
@@ -279,12 +281,13 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
           current_department_id: transfer.to_department_id,
           current_location_id: transfer.to_location_id,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", transfer.asset_id);
       if (assetError) throw new Error(assetError.message);
 
       await load();
     },
-    [appUser, load],
+    [hospitalId, appUser, load],
   );
 
   const initiateDecommission = useCallback(
@@ -319,18 +322,20 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
           approved_by: appUser.user_id,
           approved_at: new Date().toISOString(),
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("decommission_id", record.decommission_id);
       if (updateError) throw new Error(updateError.message);
 
       const { error: assetError } = await supabase
         .from("assets")
         .update({ operational_status: "CONDEMNED" })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", record.asset_id);
       if (assetError) throw new Error(assetError.message);
 
       await load();
     },
-    [appUser, load],
+    [hospitalId, appUser, load],
   );
 
   const disposeAsset = useCallback(
@@ -347,18 +352,20 @@ export function useTransfersData(hospitalId: string | null, appUser: UserRow | n
           disposal_date: input.date,
           scrap_value: input.scrapValue,
         })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("decommission_id", record.decommission_id);
       if (updateError) throw new Error(updateError.message);
 
       const { error: assetError } = await supabase
         .from("assets")
         .update({ operational_status: "DISPOSED" })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("asset_id", record.asset_id);
       if (assetError) throw new Error(assetError.message);
 
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   return {

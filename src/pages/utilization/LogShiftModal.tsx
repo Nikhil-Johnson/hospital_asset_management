@@ -62,7 +62,7 @@ export function LogShiftModal({
         logDate,
         shift,
         operatingHours: isHours ? value : null,
-        casesOrScans: isHours ? 0 : value,
+        casesOrScans: isHours ? null : value,
         remarks: remarks.trim() || null,
       });
       onClose();

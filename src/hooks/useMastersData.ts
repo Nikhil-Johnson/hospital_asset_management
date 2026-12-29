@@ -2,7 +2,7 @@ import { assertNumber, limits } from "@/lib/numbers";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import type {
   AssetCategory,
   MasterCatalogRow,
@@ -140,23 +140,23 @@ export function useMastersData(hospitalId: string | null) {
       const { error: updateError } = await supabase
         .from("master_equipment_catalog")
         .update(input)
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("catalog_id", catalogId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const softDeleteCatalog = useCallback(
     async (catalogId: string) => {
-      const { error: deleteError } = await supabase
-        .from("master_equipment_catalog")
-        .update({ is_deleted: true })
-        .eq("catalog_id", catalogId);
+      const { error: deleteError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "master_equipment_catalog", target_id: catalogId,
+      });
       if (deleteError) throw new Error(deleteError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const createVendor = useCallback(
@@ -176,23 +176,23 @@ export function useMastersData(hospitalId: string | null) {
       const { error: updateError } = await supabase
         .from("vendors_agencies")
         .update(input)
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("vendor_id", vendorId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const softDeleteVendor = useCallback(
     async (vendorId: string) => {
-      const { error: deleteError } = await supabase
-        .from("vendors_agencies")
-        .update({ is_deleted: true })
-        .eq("vendor_id", vendorId);
+      const { error: deleteError } = await supabase.rpc("archive_hospital_record", {
+        target_hospital: workspaceId(hospitalId), target_table: "vendors_agencies", target_id: vendorId,
+      });
       if (deleteError) throw new Error(deleteError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   return {

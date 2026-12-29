@@ -1,4 +1,4 @@
-import { HOSPITAL_NAME } from "@/lib/constants";
+import { useAuth } from "@/context/AuthContext";
 import { exportReportPdf } from "@/lib/exports";
 import { TextField } from "@/components/ui/TextField";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -24,9 +24,9 @@ import type {
 } from "@/hooks/useProcurementData";
 import type { UserRow, VendorRow } from "@/types/bmamms";
 
-function downloadSummary(po: PurchaseOrderWithRefs) {
+function downloadSummary(po: PurchaseOrderWithRefs, hospital: string) {
   exportReportPdf({
-    hospital: HOSPITAL_NAME,
+    hospital,
     title: "Purchase order summary",
     fileBase: po.po_number.replace(/[^a-z0-9_-]/gi, "_") + "-summary",
     subtitle: po.po_number,
@@ -61,6 +61,7 @@ export function PurchaseOrdersTab({
   canUpload: boolean;
   onUpload: (input: PurchaseOrderInput) => Promise<void>;
 }) {
+  const { hospitalName } = useAuth();
   const [search, setSearch] = useState("");
   const [modalTarget, setModalTarget] = useState<IndentWithRefs | "new" | null>(null);
   const [feedback, setFeedback] = useState<{ tone: "success" | "danger"; message: string } | null>(null);
@@ -221,7 +222,7 @@ export function PurchaseOrdersTab({
                           {formatCurrency(po.total_amount)}
                         </td>
                         <td className="px-3 py-2.5">
-                          <button type="button" className="block text-xs font-semibold text-stone-800 hover:underline" onClick={() => downloadSummary(po)}>Download PO summary</button>
+                          <button type="button" className="block text-xs font-semibold text-stone-800 hover:underline" onClick={() => downloadSummary(po, hospitalName)}>Download PO summary</button>
                           <DocumentLink path={po.po_document_url} label="View uploaded PO" />
                         </td>
                       </tr>
@@ -267,6 +268,7 @@ function UploadPoModal({
   onClose: () => void;
   onSubmit: (input: PurchaseOrderInput) => Promise<void>;
 }) {
+  const { hospitalId } = useAuth();
   const [form, setForm] = useState({
     indent_id: preselect?.indent_id ?? "",
     vendor_id: "",
@@ -282,7 +284,7 @@ function UploadPoModal({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!appUser?.hospital_id) {
+    if (!appUser || !hospitalId) {
       setError("No hospital context is available.");
       return;
     }
@@ -311,7 +313,7 @@ function UploadPoModal({
     setError(null);
     try {
       const upload = await uploadHospitalDocument({
-        hospitalId: appUser.hospital_id,
+        hospitalId,
         folder: "purchase_orders",
         file,
         nameHint: form.po_number.trim(),

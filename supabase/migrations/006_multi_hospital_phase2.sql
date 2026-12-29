@@ -412,6 +412,43 @@ begin
 end
 $storage$;
 
+-- A filtered UPDATE also invokes SELECT's WITH CHECK on the new row. Keeping
+-- archived rows invisible therefore needs a narrow owner-run soft-delete path.
+create or replace function public.archive_hospital_record(
+  target_hospital uuid, target_table text, target_id uuid
+) returns void language plpgsql security definer set search_path = public as $$
+declare
+  actor public.user_role := public.app_current_role();
+  pk text;
+  changed integer;
+begin
+  if actor is null or target_hospital is null or
+     (actor <> 'SUPER_ADMIN' and target_hospital is distinct from public.app_current_hospital_id()) then
+    raise exception 'Hospital access denied.' using errcode = '42501';
+  end if;
+  if target_table = 'assets' then
+    update public.assets set is_deleted = true
+    where hospital_id = target_hospital and asset_id = target_id and not is_deleted
+      and ((actor = 'SUPER_ADMIN' and is_verified) or (actor = 'BME_ENGINEER' and not is_verified));
+  else
+    pk := case
+      when actor = 'SUPER_ADMIN' and target_table = 'departments' then 'department_id'
+      when actor = 'SUPER_ADMIN' and target_table = 'buildings_locations' then 'location_id'
+      when actor = 'SUPER_ADMIN' and target_table = 'custom_field_definitions' then 'field_id'
+      when actor in ('SUPER_ADMIN','HOSPITAL_ADMIN','BME_ENGINEER') and target_table = 'master_equipment_catalog' then 'catalog_id'
+      when actor in ('SUPER_ADMIN','HOSPITAL_ADMIN','BME_ENGINEER') and target_table = 'vendors_agencies' then 'vendor_id'
+    end;
+    if pk is null then raise exception 'Removal is restricted.' using errcode = '42501'; end if;
+    execute format('update public.%I set is_deleted = true where hospital_id = $1 and %I = $2 and not is_deleted',
+                   target_table, pk) using target_hospital, target_id;
+  end if;
+  get diagnostics changed = row_count;
+  if changed <> 1 then raise exception 'Record unavailable or removal restricted.' using errcode = '42501'; end if;
+end
+$$;
+revoke execute on function public.archive_hospital_record(uuid,text,uuid) from public, anon;
+grant execute on function public.archive_hospital_record(uuid,text,uuid) to authenticated;
+
 -- Seed once, atomically. A replay never resets passwords, edits existing stock,
 -- regenerates PM schedules, reactivates accounts, or restores archived records.
 do $kozhikode$

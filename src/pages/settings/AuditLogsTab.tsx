@@ -1,3 +1,4 @@
+import { useHospitalScope } from "@/context/HospitalScopeContext";
 import { formatCount } from "@/lib/display";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { RefreshButton } from "@/components/ui/RefreshButton";
@@ -63,6 +64,7 @@ export function AuditLogsTab({
   const [filters, setFilters] = useState<AuditLogFilters>({ ...EMPTY_AUDIT_FILTERS });
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<AuditEntry | null>(null);
+  const { hospitals } = useHospitalScope();
   const { logs, total, loading, error, refresh } = useAuditLogs(hospitalId, filters, page, PAGE_SIZE);
 
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -172,6 +174,7 @@ export function AuditLogsTab({
               <table className="min-w-full text-sm">
                 <thead className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
                   <tr>
+                    {hospitalId === "ALL" && <th className="px-3 py-2.5">Hospital</th>}
                     <th className="px-3 py-2.5">When</th>
                     <th className="px-3 py-2.5">Action</th>
                     <th className="px-3 py-2.5">Entity</th>
@@ -186,6 +189,7 @@ export function AuditLogsTab({
                     const changed = changedFieldCount(log.old_values, log.new_values);
                     return (
                       <tr key={log.audit_id} className="hover:bg-slate-50/70">
+                        {hospitalId === "ALL" && <td className="px-3 text-xs">{hospitals.find(h => h.hospital_id === log.hospital_id)?.code ?? log.hospital_id}</td>}
                         <td className="whitespace-nowrap px-3 py-2.5 text-[11px] text-slate-600">
                           {formatDateTime(log.created_at)}
                         </td>

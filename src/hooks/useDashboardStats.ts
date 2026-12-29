@@ -1,7 +1,7 @@
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import type { UserRow } from "@/types/bmamms";
 
@@ -54,13 +54,13 @@ function localIsoInDays(days: number): string {
  * Phase-1 dashboard counts. Hospital-wide for most roles; department-scoped for
  * DEPT_HOD / DEPT_USER.
  */
-export function useDashboardStats(appUser: UserRow | null) {
+export function useDashboardStats(hospitalId: string | null, appUser: UserRow | null) {
   const [stats, setStats] = useState<DashboardStats>(EMPTY_STATS);
   const [scope, setScope] = useState<DashboardScope>({ mode: "hospital", label: "Hospital-wide" });
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
 
-  const { user_id: viewerId, hospital_id: hospitalId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
+  const { user_id: viewerId, role: viewerRole, department_id: viewerDepartment } = appUser ?? {};
 
   const load = useCallback(async () => {
     if (!hospitalId || !viewerId || !viewerRole) {
@@ -84,7 +84,7 @@ export function useDashboardStats(appUser: UserRow | null) {
 
       if (deptId) {
         const [deptResult, assetIdResult] = await Promise.all([
-          supabase.from("departments").select("dept_name, dept_code").eq("department_id", deptId).maybeSingle(),
+          supabase.from("departments").select("dept_name, dept_code").eq("hospital_id", workspaceId(hospitalId)).eq("department_id", deptId).maybeSingle(),
           supabase
             .from("assets")
             .select("asset_id")

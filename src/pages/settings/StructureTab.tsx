@@ -1,3 +1,4 @@
+import { useHospitalScope } from "@/context/HospitalScopeContext";
 import { TextField } from "@/components/ui/TextField";
 import { useAuth } from "@/context/AuthContext";
 import { useMemo, useState, type FormEvent } from "react";
@@ -34,6 +35,7 @@ function HospitalProfileCard({
 }) {
   const [form, setForm] = useState({
     name: hospital.name,
+    email: hospital.contact_email ?? "",
     address: hospital.address ?? "",
     city: hospital.city ?? "",
     state: hospital.state ?? "",
@@ -41,6 +43,7 @@ function HospitalProfileCard({
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
 
+  const { refreshHospitals } = useHospitalScope();
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!onSave) return;
@@ -53,10 +56,12 @@ function HospitalProfileCard({
     try {
       await onSave({
         name: form.name,
+        contact_email: form.email,
         address: form.address || null,
         city: form.city || null,
         state: form.state || null,
       });
+      await refreshHospitals();
       setFeedback({ tone: "success", message: "Hospital profile saved." });
     } catch (cause) {
       setFeedback({ tone: "danger", message: friendlyError(cause) });
@@ -94,6 +99,10 @@ function HospitalProfileCard({
                 hint="Identifies the current hospital and cannot be edited."
               >
                 <input id="hospital-code" value={hospital.code} disabled className={inputClass} />
+              </Field>
+              <Field label="Contact email" htmlFor="hospital-email">
+                <TextField rule="email" type="email" id="hospital-email" value={form.email} className={inputClass}
+                  onValueChange={email => setForm(prev => ({ ...prev, email }))} />
               </Field>
               <Field label="Address" htmlFor="hospital-address">
                 <TextField rule="address"

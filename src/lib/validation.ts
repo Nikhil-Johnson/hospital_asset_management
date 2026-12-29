@@ -1,5 +1,5 @@
 export const bounds = {
-  name: [2, 100], title: [2, 120], person: [2, 80], address: [5, 300],
+  hospitalCode: [2, 20], name: [2, 100], title: [2, 120], person: [2, 80], address: [5, 300],
   identifier: [1, 60], spareCode: [2, 40], order: [1, 40], department: [1, 10],
   email: [5, 120], phone: [7, 20], floor: [2, 50], key: [1, 40],
   text: [1, 500], note: [2, 1000], description: [5, 1000], justification: [10, 1000],
@@ -15,6 +15,8 @@ export function validateText(raw: string, rule: Rule, required = false): string 
   if (value.length < min || raw.length > max) return "Use " + min + " to " + max + " characters.";
   if (/(.)\1{10}/u.test(value)) return "Avoid long runs of the same character.";
   switch (rule) {
+    case "hospitalCode":
+      return /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(value) && /[A-Z]/.test(value) ? "" : "Use letters, digits and single hyphens, such as GMCH-03.";
     case "floor": case "name": case "title": case "person": case "address":
       return /\p{L}[\s\S]*\p{L}/u.test(value) ? "" : "Include at least two letters.";
     case "department": case "identifier": case "spareCode": case "order":

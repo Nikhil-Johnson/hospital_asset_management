@@ -56,6 +56,7 @@ export async function createBreakdownTicket(
         await supabase
           .from("assets")
           .update({ operational_status: assetStatus })
+          .eq("hospital_id", input.hospitalId)
           .eq("asset_id", input.asset.asset_id);
       }
       return data;

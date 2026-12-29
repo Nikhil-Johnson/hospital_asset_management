@@ -104,5 +104,17 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
 ];
 
 export function findDemoAccount(email: string): DemoAccount | undefined {
-  return DEMO_ACCOUNTS.find((account) => account.email === email);
+  return demoAccounts(email.endsWith("@gmch2.example.org") ? "GMCH-02" : "GMCH-01").find((account) => account.email === email);
+}
+
+const secondNames: Partial<Record<UserRole, string>> = {
+  HOSPITAL_ADMIN: "Dr. Devika Nambiar", BME_ENGINEER: "Faisal Basheer", BME_STAFF: "Anjana Das",
+  DEPT_HOD: "Dr. Leena Joseph", DEPT_USER: "Rishi Varghese", TECHNICIAN: "Sajith P K",
+  PURCHASE_DEPT: "Asha Mathew", ACCOUNTS_ADMIN: "Vivek Raj",
+};
+
+export function demoAccounts(code: string) {
+  return DEMO_ACCOUNTS.map(account => account.role === "SUPER_ADMIN"
+    ? { ...account, deptCode: "All hospitals" }
+    : code === "GMCH-02" ? { ...account, email: account.email.replace("@gmch.", "@gmch2."), fullName: secondNames[account.role]! } : account);
 }

@@ -11,12 +11,13 @@ type NotificationState = {
 
 const INITIAL: NotificationState = { items: [], unread: 0, error: null };
 
-export function useNotifications(userId: string | null, role: UserRole | null) {
+export function useNotifications(hospitalId: string | null, userId: string | null, role: UserRole | null) {
   const [state, setState] = useState<NotificationState>(INITIAL);
   const requestRef = useRef(0);
 
-  const filter = userId && role ? `recipient_user_id.eq.${userId},recipient_role.eq.${role}` : null;
+  const recipient = userId && role ? `recipient_user_id.eq.${userId},recipient_role.eq.${role}` : null;
 
+  const filter = hospitalId ? recipient : role === "SUPER_ADMIN" ? recipient : null;
   const load = useCallback(async () => {
     if (!filter) {
       setState({ items: [], unread: 0, error: null });
@@ -30,12 +31,14 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
       supabase
         .from("notifications_alerts")
         .select("*")
+        .match(hospitalId ? { hospital_id: hospitalId } : {})
         .or(filter)
         .order("created_at", { ascending: false })
         .limit(8),
       supabase
         .from("notifications_alerts")
         .select("*", { count: "exact", head: true })
+        .match(hospitalId ? { hospital_id: hospitalId } : {})
         .or(filter)
         .eq("is_read", false),
     ]);
@@ -56,7 +59,7 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
       unread: countResult.count ?? 0,
       error: null,
     });
-  }, [filter]);
+  }, [hospitalId, filter]);
 
   const loading = useInitialLoad(load);
 
@@ -65,11 +68,12 @@ export function useNotifications(userId: string | null, role: UserRole | null) {
     const { error } = await supabase
       .from("notifications_alerts")
       .update({ is_read: true })
+      .match(hospitalId ? { hospital_id: hospitalId } : {})
       .or(filter)
       .eq("is_read", false);
 
     if (!error) await load();
-  }, [filter, load]);
+  }, [hospitalId, filter, load]);
 
   return { ...state, loading, markAllRead, refresh: load };
 }

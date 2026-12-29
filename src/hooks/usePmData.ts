@@ -2,7 +2,7 @@ import { DEPARTMENT_SCOPED_ROLES } from "@/lib/constants";
 import { friendlyError } from "@/lib/errors";
 import { useCallback, useRef, useState } from "react";
 import { useInitialLoad } from "./useInitialLoad";
-import { supabase } from "@/lib/supabase";
+import { supabase, workspaceId } from "@/lib/supabase";
 import { createBreakdownTicket } from "@/lib/tickets";
 import type {
   AssetRow,
@@ -158,11 +158,12 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
       const { error: updateError } = await supabase
         .from("pm_schedules")
         .update({ assigned_to: userId })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("schedule_id", scheduleId);
       if (updateError) throw new Error(updateError.message);
       await load();
     },
-    [load],
+    [hospitalId, load],
   );
 
   const completePm = useCallback(
@@ -209,6 +210,7 @@ export function usePmData(hospitalId: string | null, appUser: UserRow | null) {
       const { error: scheduleError } = await supabase
         .from("pm_schedules")
         .update({ status: input.faultDetected ? "ESCALATED_TO_BREAKDOWN" : "COMPLETED" })
+        .eq("hospital_id", workspaceId(hospitalId))
         .eq("schedule_id", input.schedule.schedule_id);
       if (scheduleError) throw new Error(scheduleError.message);
 

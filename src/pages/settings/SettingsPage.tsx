@@ -1,9 +1,8 @@
+import { useHospitalScope } from "@/context/HospitalScopeContext";
 import { RefreshButton } from "@/components/ui/RefreshButton";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Building2, ListChecks, ShieldCheck, Users } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useSettingsData } from "@/hooks/useSettingsData";
-import { Badge } from "@/components/ui/Badge";
 import { Card, CardBody } from "@/components/ui/Card";
 import { Banner, Spinner } from "@/components/ui/Feedback";
 import { Tabs, type TabDefinition } from "@/components/ui/Tabs";
@@ -19,6 +18,8 @@ const TAB_KEYS: SettingsTabKey[] = ["structure", "fields", "users", "audit"];
 export function SettingsPage() {
   const { role, hospitalId } = useAuth();
   const [params] = useSearchParams();
+  const { isAllHospitals } = useHospitalScope();
+  if (isAllHospitals) return <AuditLogsTab hospitalId="ALL" />;
   if (role === "BME_ENGINEER") {
     if (params.get("tab") !== "audit") return <Navigate replace to="/settings?tab=audit" />;
     return <AuditLogsTab hospitalId={hospitalId} />;
@@ -38,27 +39,21 @@ function AdminSettings({ hospitalId }: { hospitalId: string | null }) {
     {
       key: "structure",
       label: "Structure",
-      icon: <Building2 className="size-4" aria-hidden="true" />,
       description: "Hospital profile, departments and buildings/locations.",
     },
     {
       key: "fields",
       label: "Custom fields",
-      icon: <ListChecks className="size-4" aria-hidden="true" />,
-      badge: <Badge tone="neutral">{settings.customFields.length}</Badge>,
       description: "Dynamic asset attributes including boolean Yes/No fields.",
     },
     {
       key: "users",
       label: "Users & roles",
-      icon: <Users className="size-4" aria-hidden="true" />,
-      badge: <Badge tone="neutral">{settings.users.length}</Badge>,
       description: "Application users, role assignment and account state.",
     },
     {
       key: "audit",
       label: "Audit logs",
-      icon: <ShieldCheck className="size-4" aria-hidden="true" />,
       description: "Append-only audit trail with field-level JSON diffs.",
     },
   ];
