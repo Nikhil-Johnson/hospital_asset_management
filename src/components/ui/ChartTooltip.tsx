@@ -18,7 +18,7 @@ function ChartTooltip({ point, slice, total, unit, active }: {
           <span className="size-2 shrink-0 rounded-full" style={{ background: slice.color }} />
           <span className="truncate">{slice.label}</span>
         </div>
-        <div className="mt-1 flex justify-between gap-2">
+        <div className="mt-1 flex flex-wrap justify-between gap-x-2">
           <strong>{unit === "INR" ? "₹" + slice.value.toLocaleString("en-IN") : formatCount(slice.value, unit)}</strong>
           <span>{Number((100 * slice.value / total).toFixed(1))}%</span>
         </div>

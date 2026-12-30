@@ -85,7 +85,7 @@ export function AssetsPage() {
     <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Central Asset Registry</h1>
+          <h1 className="page-title">Central Asset Registry</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Register stock-in, print QR labels, verify records and import legacy Excel/CSV stock.
           </p>

@@ -38,8 +38,8 @@ export function ReportsPage() {
   const { isAllHospitals, hospitals, activeHospitalId } = useHospitalScope();
   const [filter, setFilter] = useState(activeHospitalId);
   return <ReportView key={filter} hospitalId={filter} selector={isAllHospitals && (
-    <label className="ml-auto flex items-center gap-2 text-sm">Hospital
-      <select className="max-w-[50vw] rounded-lg border border-stone-200 bg-white/85 px-2 py-2 text-sm" value={filter} onChange={e => setFilter(e.target.value)}>
+    <label className="flex min-w-0 items-center gap-2 text-sm">Hospital
+      <select className="h-9 min-w-0 max-w-[50vw] rounded-lg border border-stone-200 bg-white/85 px-2 py-2 text-sm" value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="ALL">All hospitals</option>
         {hospitals.map(h => <option key={h.hospital_id} value={h.hospital_id}>{h.code} · {h.name}</option>)}
       </select>
@@ -111,15 +111,15 @@ function ReportView({ hospitalId, selector }: { hospitalId: string; selector: Re
 
   return (
     <div data-refresh-scope className="space-y-5">
-      <header className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Reports &amp; Analytics</h1>
-            {data && <span className="text-sm text-stone-500">{data.scope.label}</span>}
-          </div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="page-title">Reports &amp; Analytics</h1>
+          {data && <p className="mt-1 text-sm text-stone-500">{data.scope.label}</p>}
         </div>
-        {selector}
-        <RefreshButton onRefresh={refresh} disabled={loading} label="Refresh data" />
+        <div className="flex max-w-full flex-wrap items-center gap-2">
+          {selector}
+          <RefreshButton onRefresh={refresh} disabled={loading} label="Refresh data" />
+        </div>
       </header>
 
       {error ? (
@@ -133,7 +133,7 @@ function ReportView({ hospitalId, selector }: { hospitalId: string; selector: Re
         </Banner>
       ) : null}
 
-      <div className="grid gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[290px_minmax(0,1fr)]">
         <aside className="space-y-3 self-start lg:sticky lg:top-4">
           <Card>
             <CardHeader title="Report library" />
@@ -237,7 +237,7 @@ function ReportView({ hospitalId, selector }: { hospitalId: string; selector: Re
             </Card>
           ) : (
             <>
-              <div className="kpi-strip">
+              <div className="kpi-strip lg:max-xl:grid-flow-row lg:max-xl:grid-cols-2 lg:max-xl:grid-rows-none">
                 {result.kpis.map((kpi) => (
                   <SummaryTile
                     key={kpi.label}
@@ -299,7 +299,7 @@ function ReportView({ hospitalId, selector }: { hospitalId: string; selector: Re
                                 <td
                                   key={column.key}
                                   className={`px-3 py-2 text-xs text-slate-700 ${
-                                    column.align === "right" ? "text-right tabular-nums" : ""
+                                    column.align === "right" ? "text-right whitespace-nowrap tabular-nums" : ""
                                   }`}
                                 >
                                   {reportCell(row[column.key])}

@@ -1,16 +1,17 @@
 import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import { NeedsAttention } from "@/pages/dashboard/NeedsAttention";
 import { MaintenanceCard } from "@/pages/dashboard/MaintenanceDonut";
+import type { AttentionItem } from "@/pages/dashboard/dashboardModel";
 
 export function PrioritiesTab({
   data,
-  departmentNames,
+  items,
   loading,
   showAttention,
   showMaintenance,
 }: {
   data: DashboardOverviewData;
-  departmentNames: Map<string, string>;
+  items: AttentionItem[];
   loading: boolean;
   showAttention: boolean;
   showMaintenance: boolean;
@@ -19,12 +20,12 @@ export function PrioritiesTab({
     <div
       className={
         showAttention && showMaintenance
-          ? "grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]"
-          : "grid grid-cols-1 gap-5"
+          ? "grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,58fr)_minmax(0,42fr)]"
+          : "grid grid-cols-1 gap-4"
       }
     >
       {showAttention ? (
-        <NeedsAttention data={data} departmentNames={departmentNames} loading={loading} />
+        <NeedsAttention items={items} loading={loading} />
       ) : null}
       {showMaintenance ? <MaintenanceCard data={data} loading={loading} /> : null}
     </div>

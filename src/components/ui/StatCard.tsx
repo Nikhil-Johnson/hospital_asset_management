@@ -15,19 +15,24 @@ export function StatCard({
   tone?: StatTone;
   loading?: boolean;
 }) {
+  // Inter tabular digits occupy about two thirds of an em. Fit the full amount to the cell.
+  const valueSize = 150 / Math.max(1, String(value).length);
   return (
-    <div className="grid min-w-0 grid-rows-subgrid row-span-3 px-5 py-4 transition-colors duration-150 hover:bg-[#FAFAF8] motion-reduce:transition-none">
-      <p className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.04em] text-stone-500">
+    <div className="@container flex min-w-0 flex-col gap-1.5 bg-white p-4 xl:px-5 transition-colors duration-150 hover:bg-[#FAFAF8] motion-reduce:transition-none">
+      <p className="flex items-end text-[11px] leading-4 font-medium uppercase tracking-[0.04em] text-stone-500 @max-[9rem]:min-h-8">
         {label}
       </p>
-      <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight text-stone-900 tabular-nums wrap-anywhere sm:text-[32px]">
+      <p
+        className="flex min-w-0 items-center text-[32px] leading-10 font-semibold tracking-tight whitespace-nowrap text-stone-900 tabular-nums"
+        style={{ fontSize: `min(2rem, ${valueSize}cqi)` }}
+      >
         {loading ? (
           <span className="inline-block h-8 w-12 motion-safe:animate-pulse bg-stone-200/70" />
         ) : (
           value
         )}
       </p>
-      {hint ? <p className="mt-1.5 text-xs text-stone-500">{hint}</p> : null}
+      {hint ? <p className="text-xs text-stone-500">{hint}</p> : null}
     </div>
   );
 }

@@ -31,7 +31,7 @@ export { AssetsWidget, MaintenanceWidget } from "./EquipmentWidgets";
 
 /* Service calls and procurement share three desktop grid rows. */
 
-const microLabel = "mb-4 text-[11px] font-medium uppercase tracking-[0.09em] text-[#666A6E]";
+const microLabel = "mb-3 text-[11px] font-medium uppercase tracking-[0.09em] text-[#666A6E]";
 const countStyle = "font-semibold tabular-nums text-[#141517]";
 const priorityColors = ["#A32F2B", "#B8610B", "#7B7D80"];
 const workflowColors = {
@@ -58,19 +58,24 @@ function BandHalf({ title, link, to, stats, children }: {
 }) {
   return (
     <section className="overview-card h-full text-[13px] text-[#2C2E30]">
-      <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[26px]">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[26px]">
           {title}
         </h2>
         <Link to={to} className="font-medium whitespace-nowrap text-[#0B6B5F] underline-offset-4 hover:text-[#085249] hover:underline">
           {link}
         </Link>
       </header>
-      <dl className="grid grid-cols-[minmax(0,1fr)_minmax(max-content,1fr)] items-start justify-items-center gap-x-6 gap-y-4 border-b border-[#E6E5E0] pb-6 sm:flex sm:justify-between">
+      <dl className={`grid gap-x-3 gap-y-3 border-b border-[#E6E5E0] pb-4 ${
+        stats.some(stat => stat.value.length > 8)
+          ? "@min-[340px]:grid-cols-2 @min-[540px]:grid-cols-[1fr_1fr_1fr_2fr]"
+          : "grid-cols-2 @min-[540px]:grid-cols-4"
+      }`}>
         {stats.map(stat => (
-          <div key={stat.label} className="flex flex-col items-center text-center">
+          <div key={stat.label} className="@container flex min-w-0 flex-col items-center text-center">
             <dt className="mt-1.5 text-[12.5px] leading-snug font-normal text-[#5F6368]">{stat.label}</dt>
-            <dd className={`order-first text-[26px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums lg:text-[28px] ${
+            <dd style={{ fontSize: `clamp(0.875rem, ${150 / Math.max(1, stat.value.length)}cqi, 1.75rem)` }}
+              className={`order-first w-full min-w-0 leading-9 font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums ${
               stat.label === "Critical" ? "text-[#A32F2B]"
                 : stat.label === "Unassigned" || stat.label === "Awaiting review" ? "text-[#B8610B]"
                 : "text-[#141517]"
@@ -78,7 +83,7 @@ function BandHalf({ title, link, to, stats, children }: {
           </div>
         ))}
       </dl>
-      <div className="min-w-0 pt-6">{children}</div>
+      <div className="min-w-0 pt-4">{children}</div>
     </section>
   );
 }
@@ -102,7 +107,7 @@ function PriorityRing({ model }: { model: ReturnType<typeof buildTicketModel> })
   return (
     <div>
       <h3 className={microLabel}>By priority</h3>
-      <div className="flex items-center gap-3 xl:gap-5">
+      <div className="flex flex-wrap items-center gap-3 xl:gap-5">
         <div className="relative size-32 shrink-0">
           <PieChart width={128} height={128} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
             <Pie {...hover.events}
@@ -116,7 +121,7 @@ function PriorityRing({ model }: { model: ReturnType<typeof buildTicketModel> })
           </PieChart>
           {hover.tooltip}
           <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-            <strong className="text-[24px] leading-none font-bold text-[#141517] tabular-nums">{model.openTotal}</strong>
+            <strong style={{ fontSize: Math.min(24, 114 / String(model.openTotal).length) }} className="leading-none font-bold text-[#141517] tabular-nums">{model.openTotal}</strong>
             <span className="mt-1 text-[11px] text-[#666A6E]">{model.openTotal === 1 ? "Open call" : "Open calls"}</span>
           </div>
         </div>
@@ -139,7 +144,7 @@ export function TicketsWidget({ data, loading }: { data: DashboardOverviewData; 
   return (
     <BandHalf title="Breakdown service calls" link="View calls" to="/tickets" stats={model.stats}>
       {loading ? <LoadingBlock height={190} /> : (
-        <div className="grid grid-cols-1 gap-8 sm:grid-cols-[minmax(236px,1.08fr)_minmax(0,1fr)] lg:gap-4 xl:gap-8">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[minmax(236px,1.08fr)_minmax(0,1fr)] xl:gap-x-6">
           <PriorityRing model={model} />
           <div>
             <h3 className={microLabel}>Workflow status</h3>
@@ -191,7 +196,7 @@ export function ProcurementWidget({
       {loading ? <LoadingBlock height={170} /> : (
         <>
           <h3 className={microLabel}>Indent pipeline</h3>
-          <ul className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3.5 sm:grid-cols-[minmax(155px,195px)_minmax(0,1fr)_auto] sm:gap-x-4">
+          <ul className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2.5 sm:grid-cols-[minmax(155px,195px)_minmax(0,1fr)_auto] sm:gap-x-4">
             {model.items.map(item => {
               const percent = total ? Math.round(item.count / total * 100) : 0;
               const color = pipelineColors[item.key];
@@ -217,7 +222,7 @@ export function ProcurementWidget({
 
 /* Spares and transfers */
 
-const sectionTitle = "font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[26px]";
+const sectionTitle = "text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[26px]";
 const columnTitle = "text-[11px] font-medium uppercase tracking-[0.07em] text-[#666A6E]";
 const stageLink = "group -ml-2.5 sm:-mr-2.5 rounded-md px-2.5 py-2 hover:bg-[#F5F5F1] motion-safe:transition-colors duration-150";
 
@@ -301,7 +306,7 @@ export function SparesWidget({ data, loading }: { data: DashboardOverviewData; l
   const model = buildSpareModel(data.spares);
   return (
     <section className="overview-card h-full tabular-nums">
-      <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-3">
         <h2 className={sectionTitle}>Spares stock health</h2>
         {!loading && <StockSummary model={model} />}
         <ViewLink to="/spares">View inventory</ViewLink>
@@ -338,7 +343,7 @@ export function TransfersWidget({ data, loading }: { data: DashboardOverviewData
   const { stages, pending, condemned, disposed } = buildTransferModel(data.transfers, data.decommissions);
   return (
     <section className="overview-card h-full tabular-nums">
-      <header className="mb-5 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
         <h2 className={sectionTitle}>Transfers and condemnation</h2>
         <ViewLink to="/transfers">View transfers</ViewLink>
       </header>
@@ -362,7 +367,7 @@ export function TransfersWidget({ data, loading }: { data: DashboardOverviewData
               })}
             </div>
           </div>
-          <div className="mt-5 border-t border-[#E6E5E0] pt-5 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
+          <div className="mt-4 border-t border-[#E6E5E0] pt-4 lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7">
             <h3 className={`${columnTitle} mb-4`}>Condemnation and disposal</h3>
             <Link to="/transfers" className={`${stageLink} flex items-center gap-2`}>
               {!pending && <Check aria-hidden strokeWidth={2.2} className="size-4 shrink-0 self-start mt-1 text-[#0B6B5F]" />}

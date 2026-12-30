@@ -23,7 +23,7 @@ export function Badge({
     ? `before:size-[5px] before:shrink-0 before:rounded-full ${tones[tone]}`
     : "text-stone-600";
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-medium leading-none tracking-[-0.005em] ${style} ${className}`}>
+    <span className={`inline-flex items-center align-middle gap-1.5 whitespace-nowrap text-[12.5px] font-medium leading-none tracking-[-0.005em] ${style} ${className}`}>
       {children}
     </span>
   );

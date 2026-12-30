@@ -69,7 +69,7 @@ function AdminSettings({ hospitalId }: { hospitalId: string | null }) {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">System Settings &amp; Audit Logs</h1>
+            <h1 className="page-title">System Settings &amp; Audit Logs</h1>
           </div>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Hospital structure, custom device fields, user access and audit history.

@@ -1,10 +1,12 @@
 import { TextField } from "@/components/ui/TextField";
 import { BrandLogo } from "@/components/ui/BrandLogo";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate } from "react-router-dom";
 import {
   BadgeCheck,
   CalendarCheck2,
+  Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   PackageSearch,
@@ -53,6 +55,89 @@ const ambientGrid: React.CSSProperties = {
   maskImage: "radial-gradient(85% 75% at 50% 35%, #000 0%, rgba(0,0,0,0.35) 60%, transparent 90%)",
   WebkitMaskImage: "radial-gradient(85% 75% at 50% 35%, #000 0%, rgba(0,0,0,0.35) 60%, transparent 90%)",
 };
+
+function DemoHospitalPicker({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    const button = trigger.current;
+    const panel = menu.current;
+    if (!open || !button || !panel) return;
+
+    // The login panel scrolls independently. Keep the menu outside its clipping bounds.
+    const position = () => {
+      const rect = button.getBoundingClientRect();
+      const bounds = button.closest(".login-auth")?.getBoundingClientRect();
+      if (rect.bottom < Math.max(0, bounds?.top ?? 0) || rect.top > Math.min(innerHeight, bounds?.bottom ?? innerHeight)) {
+        setOpen(false);
+        return;
+      }
+      const above = rect.bottom + panel.offsetHeight + 16 > window.innerHeight;
+      panel.style.top = `${above ? rect.top - panel.offsetHeight - 6 : rect.bottom + 6}px`;
+      panel.style.left = `${Math.max(8, rect.right - panel.offsetWidth)}px`;
+      panel.style.transformOrigin = above ? "bottom right" : "top right";
+    };
+    const dismiss = (event: Event) => {
+      if (!button.contains(event.target as Node) && !panel.contains(event.target as Node)) setOpen(false);
+    };
+    position();
+    panel.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+    };
+  }, [open]);
+
+  function close() {
+    setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
+
+  return (
+    <div onKeyDown={event => {
+      if (event.key === "Escape" && open) close();
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (!open) setOpen(true);
+        else {
+          const options = Array.from(menu.current?.querySelectorAll("button") ?? []);
+          const index = options.findIndex(option => option === document.activeElement);
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          options[(index + step + options.length) % options.length]?.focus();
+        }
+      }
+    }}>
+      <button ref={trigger} type="button" aria-label={`Demo hospital, ${value}`} aria-expanded={open} aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="flex h-8 cursor-pointer items-center gap-2 rounded-md border border-stone-200 bg-white/75 px-2.5 text-xs font-semibold text-teal-900 transition-colors hover:bg-stone-50 aria-expanded:border-teal-800/30 aria-expanded:bg-teal-50/60">
+        {value}
+        <ChevronDown aria-hidden className={`size-3.5 motion-safe:transition-transform motion-safe:duration-200 ${open ? "rotate-180" : ""}`} />
+      </button>
+      <div ref={menu} id={id} inert={!open} role="group" aria-label="Demo hospital"
+        className={`nav-glass fixed z-50 w-36 p-1.5 motion-safe:transition-[opacity,scale] motion-safe:duration-200 motion-safe:ease-out ${
+          open ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
+        }`}>
+        {["GMCH-01", "GMCH-02"].map(code => (
+          <button type="button" key={code} aria-pressed={value === code}
+            onClick={() => { onChange(code); close(); }}
+            className="flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-medium text-stone-700 transition-colors hover:bg-stone-900/5 aria-pressed:bg-teal-900/5 aria-pressed:font-semibold aria-pressed:text-teal-800">
+            {code}
+            {code === value && <Check aria-hidden className="size-3.5" />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function Login() {
   const [demoHospital, setDemoHospital] = useState("GMCH-01");
@@ -264,7 +349,7 @@ export function Login() {
 
         {/* Authentication panel */}
         <section className="login-auth flex min-w-0 flex-col bg-white px-5 py-8 sm:px-8 sm:py-10 md:h-full md:min-h-0 md:overflow-hidden md:px-5 lg:px-10">
-          <div className="scrollbar-slim mx-auto flex w-full max-w-md flex-col md:min-h-0 md:flex-1 md:overflow-y-auto">
+          <div className="scrollbar-slim mx-auto flex w-full max-w-md flex-col md:px-1 md:min-h-0 md:flex-1 md:overflow-y-auto">
             <div className={demoLoginEnabled ? "shrink-0" : "my-auto shrink-0 md:min-h-[min(480px,100%)]"}>
               <div className="md:min-h-16">
                 <h2 className="text-xl font-semibold text-slate-900">
@@ -296,7 +381,7 @@ export function Login() {
                 ))}
               </div>
 
-              <form className="mt-5 space-y-3 md:mt-4 md:px-1" onSubmit={(event) => void handleSubmit(event)}>
+              <form className="mt-5 space-y-3 md:mt-4" onSubmit={(event) => void handleSubmit(event)}>
                 {mode === "signup" ? (
                   <div>
                     <label htmlFor="fullName" className="mb-1 block text-xs font-medium text-slate-600">
@@ -368,22 +453,20 @@ export function Login() {
 
             {demoLoginEnabled ? (
               <div className="login-roles mt-6 flex min-h-0 flex-col border-t border-slate-200 pt-5 md:mt-4 md:min-h-[104px] md:flex-1 md:pt-3">
-                <div className="flex shrink-0 flex-wrap items-baseline justify-between gap-1">
+                <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
                   <h3 className="text-sm font-semibold text-slate-800">Quick Role Login</h3>
-                  <select aria-label="Demo hospital" value={demoHospital} onChange={e => setDemoHospital(e.target.value)} className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs">
-                    <option>GMCH-01</option><option>GMCH-02</option>
-                  </select>
+                  <DemoHospitalPicker value={demoHospital} onChange={setDemoHospital} />
                   <p className="text-xs text-slate-500">Password: {DEMO_PASSWORD}</p>
                 </div>
 
-                <ul className="scrollbar-slim mt-2 grid min-h-0 grid-cols-1 content-start gap-1.5 border-y border-slate-100 py-1 pr-1 sm:grid-cols-2 md:flex-1 md:overflow-y-auto md:overscroll-contain md:pl-1 md:[scrollbar-gutter:stable]">
+                <ul className="scrollbar-slim mt-2 grid min-h-0 grid-cols-1 content-start gap-1.5 border-y border-slate-100 py-1 pr-1 sm:grid-cols-2 md:flex-1 md:overflow-y-auto md:overscroll-contain md:[scrollbar-gutter:stable]">
                   {demoAccounts(demoHospital).map((account) => (
                     <li key={account.email}>
                       <button
                         type="button"
                         onClick={() => void handleDemoLogin(account.email)}
                         disabled={busy !== null}
-                        className="group/role flex w-full items-center gap-2.5 rounded-md border border-slate-200/80 bg-white px-2.5 py-2 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                        className="group/role focus-visible:-outline-offset-2 flex w-full items-center gap-2.5 rounded-md border border-slate-200/80 bg-white px-2.5 py-2 text-left transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-slate-100 text-xs font-medium text-slate-700">
                           {initials(account.fullName)}

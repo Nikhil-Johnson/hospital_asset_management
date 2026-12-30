@@ -20,7 +20,7 @@ import {
 } from "@/pages/dashboard/DashboardWidgets";
 import { DashboardKpiStrip, type DashboardKpiMetric } from "@/pages/dashboard/DashboardKpiStrip";
 import { DashboardTabs, type DashboardTab, type DashboardTabKey } from "@/pages/dashboard/DashboardTabs";
-import type { Metric, Period } from "@/pages/dashboard/dashboardModel";
+import { buildAttentionModel, buildUtilizationModel, type Metric, type Period } from "@/pages/dashboard/dashboardModel";
 
 const DASHBOARD_TABS: ReadonlyArray<DashboardTab> = [
   { key: "priorities", label: "Priorities" },
@@ -36,7 +36,7 @@ export function Dashboard() {
   const { stats, loading, error, refresh } = useDashboardStats(hospitalId, appUser);
   const overview = useDashboardOverview(hospitalId, appUser);
 
-  const [selectedTab, setSelectedTab] = useState<DashboardTabKey>("priorities");
+  const [selectedTab, setSelectedTab] = useState<DashboardTabKey | null>(null);
   const [utilizationPeriod, setUtilizationPeriod] = useState<Period>(7);
   const [utilizationMetric, setUtilizationMetric] = useState<Metric>("hours");
 
@@ -46,7 +46,7 @@ export function Dashboard() {
   );
 
   const liveError = error ?? overview.error;
-  const busy = loading || overview.loading;
+  const busy = !hospitalId || loading || overview.loading;
   const showProcurementValue = role === "ACCOUNTS_ADMIN" || role === "SUPER_ADMIN";
   const canCreateCall = role ? CREATE_SERVICE_CALL_ROLES.includes(role) : false;
   const canOpen = (key: NavKey) => canAccess(key);
@@ -70,10 +70,28 @@ export function Dashboard() {
     procurement: showProcurement,
     "stock-transfers": showSpares || showTransfers,
   };
-  const visibleTabs = DASHBOARD_TABS.filter((tab) => visibility[tab.key]);
-  const activeTab: DashboardTabKey = visibleTabs.some((tab) => tab.key === selectedTab)
-    ? selectedTab
-    : (visibleTabs[0]?.key ?? "priorities");
+  const { data } = overview;
+  const attention = useMemo(() => buildAttentionModel(data, departmentNames), [data, departmentNames]);
+  const visibleTabs = DASHBOARD_TABS.filter(tab => visibility[tab.key]);
+
+  // An unresolved or failed snapshot is not an empty queue. Only move permitted tabs.
+  if (!overview.loading && !overview.error && attention.total === 0) {
+    const priorities = visibleTabs.findIndex(tab => tab.key === "priorities");
+    if (priorities >= 0) visibleTabs.push(...visibleTabs.splice(priorities, 1));
+
+    const firstUseful = visibleTabs.findIndex(({ key }) => {
+      switch (key) {
+        case "asset-health": return data.assets.length > 0;
+        case "utilization": return buildUtilizationModel(data, 7, "hours").totals.logs > 0;
+        case "service-pm": return data.tickets.length + data.pmSchedules.length + data.calibrations.length > 0;
+        case "procurement": return data.indents.length + data.purchaseOrders.length > 0;
+        case "stock-transfers": return data.spares.length + data.transfers.length + data.decommissions.length > 0;
+        case "priorities": return false;
+      }
+    });
+    if (firstUseful > 0) visibleTabs.unshift(...visibleTabs.splice(firstUseful, 1));
+  }
+  const activeTab = visibleTabs.find(tab => tab.key === selectedTab)?.key ?? visibleTabs[0]?.key;
 
   const refreshAll = async () => {
     const results = await Promise.all([refresh(), overview.refresh()]);
@@ -128,18 +146,18 @@ export function Dashboard() {
   const name = firstName(appUser?.full_name);
 
   return (
-    <div data-refresh-scope className="space-y-5">
+    <div data-refresh-scope className="space-y-4">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[11px] font-semibold tracking-[0.08em] text-[#115E59] uppercase">
-            {hospitalName}
+            {hospitalName || <span aria-hidden className="block h-4 w-64 max-w-full rounded bg-stone-200/70 motion-safe:animate-pulse" />}
             <span className="mt-1 block text-xs font-medium normal-case tracking-normal text-[#115E59]">Biomedical Department</span>
           </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 sm:text-4xl">
+          <h1 className="mt-1.5 page-title sm:text-4xl">
             {greeting()}
             {name ? `, ${name}` : ""}.
           </h1>
-          <p className="mt-1.5 text-sm text-stone-600">{todayEditorial()}</p>
+          <p className="mt-1 text-sm text-stone-600">{todayEditorial()}</p>
         </div>
 
         <div className="flex items-center gap-2">
@@ -156,7 +174,7 @@ export function Dashboard() {
         </div>
       </header>
 
-      <DashboardKpiStrip metrics={visibleMetrics} loading={loading} />
+      <DashboardKpiStrip metrics={visibleMetrics} loading={!hospitalId || loading} />
 
       {liveError ? (
         <Banner tone="danger" title="Live data could not be loaded">
@@ -164,76 +182,83 @@ export function Dashboard() {
         </Banner>
       ) : null}
 
-      <div className="min-w-0">
-        <DashboardTabs tabs={visibleTabs} active={activeTab} onChange={setSelectedTab} />
-
-        <div
-          key={activeTab}
-          id="dashboard-tabpanel"
-          role="tabpanel"
-          aria-labelledby={`dashboard-tab-${activeTab}`}
-          className="dashboard-panel-enter min-w-0 pt-5"
-        >
-          {activeTab === "priorities" ? (
-            <PrioritiesTab
-              data={overview.data}
-              departmentNames={departmentNames}
-              loading={overview.loading}
-              showAttention={showAttention}
-              showMaintenance={showMaintenance}
-            />
-          ) : null}
-
-          {activeTab === "asset-health" && showAssets ? (
-            <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
-          ) : null}
-
-          {activeTab === "utilization" && showUtilization ? (
-            <UtilizationWidget
-              data={overview.data}
-              loading={overview.loading}
-              period={utilizationPeriod}
-              metric={utilizationMetric}
-              onPeriodChange={setUtilizationPeriod}
-              onMetricChange={setUtilizationMetric}
-            />
-          ) : null}
-
-          {activeTab === "service-pm" ? (
-            <div
-              className={
-                showPm && showTickets
-                  ? "grid grid-cols-1 gap-5 xl:grid-cols-2"
-                  : "grid grid-cols-1 gap-5"
-              }
-            >
-              {showPm ? (
-                <MaintenanceWidget
-                  data={overview.data}
-                  showCalibration={showCalibration}
-                  loading={overview.loading}
-                />
-              ) : null}
-              {showTickets ? <TicketsWidget data={overview.data} loading={overview.loading} /> : null}
-            </div>
-          ) : null}
-
-          {activeTab === "procurement" && showProcurement ? (
-            <ProcurementWidget
-              data={overview.data}
-              showValue={showProcurementValue}
-              loading={overview.loading}
-            />
-          ) : null}
-
-          {activeTab === "stock-transfers" ? (
-            <div className="grid grid-cols-1 gap-5">
-              {showSpares ? <SparesWidget data={overview.data} loading={overview.loading} /> : null}
-              {showTransfers ? <TransfersWidget data={overview.data} loading={overview.loading} /> : null}
-            </div>
-          ) : null}
+      {!hospitalId || (overview.loading && selectedTab === null) ? (
+        <div role="status" aria-label="Loading dashboard sections" className="space-y-4 motion-safe:animate-pulse">
+          <div className="h-9 w-96 max-w-full rounded-lg bg-stone-200/60" />
+          <div className="h-44 rounded-xl bg-white/80" />
         </div>
-      </div>
+      ) : activeTab ? (
+        <div className="min-w-0">
+          <DashboardTabs tabs={visibleTabs} active={activeTab} onChange={setSelectedTab} />
+
+          <div
+            key={activeTab}
+            id="dashboard-tabpanel"
+            role="tabpanel"
+            aria-labelledby={`dashboard-tab-${activeTab}`}
+            className="dashboard-panel-enter min-w-0 pt-4"
+          >
+            {activeTab === "priorities" ? (
+              <PrioritiesTab
+                data={overview.data}
+                items={attention.items}
+                loading={overview.loading}
+                showAttention={showAttention}
+                showMaintenance={showMaintenance}
+              />
+            ) : null}
+
+            {activeTab === "asset-health" && showAssets ? (
+              <AssetsWidget data={overview.data} departmentNames={departmentNames} loading={overview.loading} />
+            ) : null}
+
+            {activeTab === "utilization" && showUtilization ? (
+              <UtilizationWidget
+                data={overview.data}
+                loading={overview.loading}
+                period={utilizationPeriod}
+                metric={utilizationMetric}
+                onPeriodChange={setUtilizationPeriod}
+                onMetricChange={setUtilizationMetric}
+              />
+            ) : null}
+
+            {activeTab === "service-pm" ? (
+              <div
+                className={
+                  showPm && showTickets
+                    ? "grid grid-cols-1 gap-4 xl:grid-cols-2"
+                    : "grid grid-cols-1 gap-4"
+                }
+              >
+                {showPm ? (
+                  <MaintenanceWidget
+                    data={overview.data}
+                    showCalibration={showCalibration}
+                    loading={overview.loading}
+                  />
+                ) : null}
+                {showTickets ? <TicketsWidget data={overview.data} loading={overview.loading} /> : null}
+              </div>
+            ) : null}
+
+            {activeTab === "procurement" && showProcurement ? (
+              <ProcurementWidget
+                data={overview.data}
+                showValue={showProcurementValue}
+                loading={overview.loading}
+              />
+            ) : null}
+
+            {activeTab === "stock-transfers" ? (
+              <div className="grid grid-cols-1 gap-4">
+                {showSpares ? <SparesWidget data={overview.data} loading={overview.loading} /> : null}
+                {showTransfers ? <TransfersWidget data={overview.data} loading={overview.loading} /> : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

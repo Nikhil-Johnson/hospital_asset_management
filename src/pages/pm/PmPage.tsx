@@ -134,7 +134,7 @@ export function PmPage() {
     <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Preventive Maintenance</h1>
+          <h1 className="page-title">Preventive Maintenance</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Scheduled preventive maintenance queue. Complete visits with a pass/fail checklist, attach service reports,
             or escalate detected faults to a breakdown call.

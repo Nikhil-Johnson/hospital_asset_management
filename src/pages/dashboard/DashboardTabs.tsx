@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent } from "react";
 
 export type DashboardTabKey =
   | "priorities"
@@ -23,6 +23,18 @@ export function DashboardTabs({
   onChange: (key: DashboardTabKey) => void;
 }) {
   const refs = useRef(new Map<DashboardTabKey, HTMLButtonElement>());
+  const scroller = useRef<HTMLDivElement>(null);
+
+  // KPI clicks can activate an off-screen tab without moving keyboard focus.
+  useLayoutEffect(() => {
+    const strip = scroller.current;
+    const button = refs.current.get(active);
+    if (!strip || !button) return;
+    const bounds = strip.getBoundingClientRect();
+    const tab = button.getBoundingClientRect();
+    if (tab.left < bounds.left) strip.scrollLeft += tab.left - bounds.left;
+    else if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right;
+  }, [active, tabs[0]?.key]);
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     let nextIndex: number | null = null;
@@ -40,11 +52,11 @@ export function DashboardTabs({
 
   return (
     <div className="border-b border-[#E6E5E0]">
-      <div className="scrollbar-slim -mx-1 -mb-px overflow-x-auto px-1">
+      <div ref={scroller} className="scrollbar-slim -mb-px overflow-x-auto">
         <div
           role="tablist"
           aria-label="Dashboard sections"
-          className="flex w-max min-w-full items-center justify-between gap-6 xl:gap-10"
+          className="flex w-max items-center gap-4 sm:gap-5"
         >
           {tabs.map((tab, index) => {
             const selected = tab.key === active;
@@ -63,7 +75,7 @@ export function DashboardTabs({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => onChange(tab.key)}
                 onKeyDown={(event) => handleKeyDown(event, index)}
-                className={`shrink-0 border-b-2 px-0.5 pt-1 pb-3 text-[15px] whitespace-nowrap motion-safe:transition-colors motion-safe:duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#115E59] motion-reduce:transition-none ${
+                className={`shrink-0 border-b-2 pt-1 pb-2.5 text-[15px] whitespace-nowrap motion-safe:transition-colors motion-safe:duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#115E59] motion-reduce:transition-none ${
                   selected
                     ? "border-[#0B6B5F] font-semibold text-[#0B6B5F]"
                     : "border-transparent font-normal text-[#2C2E30] hover:text-[#141517]"

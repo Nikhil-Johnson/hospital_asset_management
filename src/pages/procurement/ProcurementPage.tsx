@@ -27,7 +27,7 @@ export function ProcurementPage() {
     <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Indents & Procurement</h1>
+          <h1 className="page-title">Indents & Procurement</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Department indent → HOD review → Principal approval → purchase order upload → milestone payments.
           </p>

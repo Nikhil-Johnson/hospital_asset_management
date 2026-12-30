@@ -63,13 +63,26 @@ function SessionScope({ children }: { children: ReactNode }) {
     select(id);
     navigate("/dashboard");
   }
-  if (!isAllHospitals && !activeHospital) return <div className="p-8 text-sm">{error || "Opening hospital..."}
-    {error && <button className="ml-3 underline" onClick={refreshHospitals}>Retry</button>}
-    <button className="ml-3 underline" onClick={auth.signOut}>Sign out</button></div>;
+  if (!isAllHospitals && !activeHospital && error) {
+    return (
+      <main className="grid min-h-dvh place-items-center p-4">
+        <section role="alert" className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-6 shadow-panel">
+          <h1 className="text-lg font-semibold">Unable to load your hospital</h1>
+          <p className="mt-2 text-sm text-stone-600">
+            Please retry or contact your hospital administrator if the problem continues.
+          </p>
+          <div className="mt-5 flex items-center gap-4 text-sm font-medium">
+            <button className="rounded-lg bg-teal-800 px-4 py-2 text-white hover:bg-teal-900" onClick={refreshHospitals}>Retry</button>
+            <button className="text-teal-800 hover:underline" onClick={auth.signOut}>Sign out</button>
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   // Retain the real user for all actor IDs. Only workspace values change.
   const workspace = { ...auth, hospitalId: activeHospital?.hospital_id ?? null,
-    hospitalName: activeHospital?.name ?? "All Hospitals", hospitalCode: activeHospital?.code ?? "" };
+    hospitalName: isAllHospitals ? "All Hospitals" : activeHospital?.name ?? "", hospitalCode: activeHospital?.code ?? "" };
   return (
     <HospitalScope.Provider value={{ hospitals, activeHospital, activeHospitalId, isAllHospitals,
       canSwitchHospitals, setActiveHospital, refreshHospitals }}>

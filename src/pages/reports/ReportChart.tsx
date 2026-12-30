@@ -14,6 +14,7 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
+  type XAxisTickContentProps,
   YAxis,
 } from "recharts";
 import type { ReportChartSpec } from "@/pages/reports/reportDefinitions";
@@ -38,6 +39,22 @@ const tooltipStyle = {
 const tooltipLabelStyle = { fontSize: 11, color: "#78716C" } as const;
 
 const legendStyle = { fontSize: 11, paddingTop: 8, color: "#57534E" } as const;
+
+function labelLines(value: unknown) {
+  const label = String(value);
+  const separator = label.indexOf(" · ");
+  return separator < 0 ? [label] : [label.slice(0, separator), label.slice(separator + 3)];
+}
+
+function categoryTick({ x, y, payload }: XAxisTickContentProps) {
+  return (
+    <text x={x} y={y} textAnchor="middle" {...axisTick}>
+      {labelLines(payload.value).map((line, i) => (
+        <tspan key={i} x={x} dy={14}>{line}</tspan>
+      ))}
+    </text>
+  );
+}
 
 export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
   const hover = usePieHover(chart.kind === "pie" ? chart.data.map((row, i) => ({
@@ -64,8 +81,8 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
               nameKey={chart.xKey}
               cx="50%"
               cy="50%"
-              innerRadius={62}
-              outerRadius={102}
+              innerRadius="52%"
+              outerRadius="86%"
               paddingAngle={1}
               stroke="#FAFAF8"
               strokeWidth={2}
@@ -88,7 +105,7 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
         <ChartComponent data={chart.data} margin={{ top: 8, right: 16, left: -8, bottom: 0 }}>
           <CartesianGrid {...gridProps} />
           <XAxis dataKey={chart.xKey} tick={axisTick} tickLine={false} axisLine={axisLine} dy={4} />
-          <YAxis tick={axisTick} tickLine={false} axisLine={false} width={40} />
+          <YAxis tick={axisTick} tickLine={false} axisLine={false} width="auto" />
           <Tooltip contentStyle={tooltipStyle} labelStyle={tooltipLabelStyle} />
           <Legend wrapperStyle={legendStyle} />
           {chart.series.map((series) =>
@@ -122,29 +139,41 @@ export function ReportChartView({ chart }: { chart: ReportChartSpec }) {
   }
 
   const stacked = chart.kind === "stackedBar";
+  // Bar categories have equal widths. Reserve room for the widest label in each slot.
+  const lines = chart.data.flatMap(row => labelLines(row[chart.xKey]));
+  const context = document.createElement("canvas").getContext("2d");
+  if (context) context.font = `${axisTick.fontSize}px ${getComputedStyle(document.body).fontFamily}`;
+  const slotWidth = lines.reduce((width, line) =>
+    Math.max(width, Math.ceil(context?.measureText(line).width ?? line.length * 8) + 16), 64);
+  const axisAllowance = 84;
+  const rightMargin = 20;
+  const minWidth = axisAllowance + rightMargin + slotWidth * chart.data.length;
   return (
-    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-      <BarChart data={chart.data} barCategoryGap="18%" margin={{ top: 16, right: 20, left: 0, bottom: 6 }}>
-        <CartesianGrid {...gridProps} />
-        <XAxis dataKey={chart.xKey} tick={axisTick} tickLine={false} axisLine={axisLine} dy={4} />
-        <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width={40} />
-        <Tooltip
-          contentStyle={tooltipStyle}
-          labelStyle={tooltipLabelStyle}
-          cursor={{ fill: "rgba(120,113,108,0.07)" }}
-        />
-        <Legend wrapperStyle={legendStyle} />
-        {chart.series.map((series) => (
-          <Bar
-            key={series.key}
-            dataKey={series.key}
-            name={series.label}
-            fill={series.color}
-            stackId={stacked ? "stack" : undefined}
-            maxBarSize={72}
+    <div className="scrollbar-slim h-full overflow-x-auto">
+      <ResponsiveContainer width="100%" height="100%" minWidth={minWidth}>
+        <BarChart data={chart.data} barCategoryGap="18%" margin={{ top: 16, right: rightMargin, left: 0, bottom: 6 }}>
+          <CartesianGrid {...gridProps} />
+          <XAxis dataKey={chart.xKey} tick={categoryTick} interval={0} tickLine={false}
+            axisLine={axisLine} height={lines.length > chart.data.length ? 42 : 30} />
+          <YAxis tick={axisTick} tickLine={false} axisLine={false} allowDecimals={false} width="auto" />
+          <Tooltip
+            contentStyle={tooltipStyle}
+            labelStyle={tooltipLabelStyle}
+            cursor={{ fill: "rgba(120,113,108,0.07)" }}
           />
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+          <Legend wrapperStyle={legendStyle} />
+          {chart.series.map((series) => (
+            <Bar
+              key={series.key}
+              dataKey={series.key}
+              name={series.label}
+              fill={series.color}
+              stackId={stacked ? "stack" : undefined}
+              maxBarSize={72}
+            />
+          ))}
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
   );
 }

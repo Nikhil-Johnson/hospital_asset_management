@@ -73,7 +73,7 @@ export function CalibrationPage() {
     <div data-refresh-scope className="space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900">Calibration Tracking</h1>
+          <h1 className="page-title">Calibration Tracking</h1>
           <p className="mt-1 max-w-3xl text-sm text-slate-500">
             Certificates, calibration labs and next-due tracking. Due dates are derived from the asset cycle; certificate
             PDFs open through signed URLs from the private bucket.

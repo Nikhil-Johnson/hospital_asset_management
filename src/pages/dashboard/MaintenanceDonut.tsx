@@ -25,9 +25,9 @@ export function MaintenanceCard({
   const summary = items.map((item) => `${item.label}: ${item.count}`).join(", ");
 
   return (
-    <section aria-label="Maintenance" className="overview-card h-full lg:p-7">
+    <section aria-label="Maintenance" className="overview-card">
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[28px]">
+        <h2 className="text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[28px]">
           Maintenance
         </h2>
         <Link
@@ -46,7 +46,7 @@ export function MaintenanceCard({
         <div
           role="status"
           aria-label="Loading maintenance schedule"
-          className="flex flex-1 flex-col items-center justify-center gap-6 py-4 @min-[400px]:flex-row @min-[400px]:gap-5 @min-[450px]:gap-7"
+          className="flex flex-1 flex-col items-center justify-center gap-4 py-4 @min-[400px]:flex-row @min-[400px]:gap-5 @min-[450px]:gap-7"
         >
           <div className="size-44 shrink-0 motion-safe:animate-pulse rounded-full border-[22px] border-stone-200/60 motion-reduce:animate-none @min-[400px]:size-40 @min-[450px]:size-48" />
           <div className="w-full max-w-[15rem] space-y-4 @min-[400px]:w-auto @min-[400px]:max-w-none @min-[400px]:flex-1">
@@ -56,7 +56,7 @@ export function MaintenanceCard({
           </div>
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center gap-6 py-2 @min-[400px]:flex-row @min-[400px]:gap-5 @min-[450px]:gap-7">
+        <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2 @min-[400px]:flex-row @min-[400px]:gap-5 @min-[450px]:gap-7">
           <div
             className="relative size-44 shrink-0 @min-[400px]:size-40 @min-[450px]:size-48"
             role="img"
@@ -86,7 +86,7 @@ export function MaintenanceCard({
             </ResponsiveContainer>
             {hover.tooltip}
             <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
-              <strong className="text-[36px] leading-none font-semibold tracking-[-0.02em] text-[#141517] tabular-nums">
+              <strong style={{ fontSize: Math.min(36, 126 / String(total).length) }} className="leading-none font-semibold tracking-[-0.02em] text-[#141517] tabular-nums">
                 {total}
               </strong>
               <span className="mt-1.5 text-[13px] text-[#666A6E]">{total === 1 ? "visit" : "visits"}</span>

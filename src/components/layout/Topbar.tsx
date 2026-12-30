@@ -162,8 +162,6 @@ export function Topbar() {
           <BrandLogo />
         </Link>
 
-        {canSwitchHospitals && <HospitalSwitcher />}
-
         <nav
           ref={navRef}
           aria-label="Primary"
@@ -268,7 +266,8 @@ export function Topbar() {
           </div>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
+        <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
+          {canSwitchHospitals && <HospitalSwitcher />}
           <NotificationBell />
 
           <span className="mx-1 hidden h-6 w-px bg-stone-200 sm:block" aria-hidden="true" />

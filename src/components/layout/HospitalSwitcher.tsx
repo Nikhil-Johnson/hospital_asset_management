@@ -30,7 +30,7 @@ export function HospitalSwitcher() {
         onClick={() => { setQuery(""); toggle(!open); }}>
         <span className="max-w-24 truncate">{activeHospital?.code ?? "All Hospitals"}</span><ChevronDown className="size-3.5 shrink-0" />
       </button>
-      {open && <div className="nav-glass fixed inset-x-3 top-14 z-50 max-h-[70dvh] overflow-auto p-1.5 sm:absolute sm:inset-x-auto sm:left-0 sm:top-11 sm:w-80">
+      {open && <div className="nav-glass fixed inset-x-3 top-14 z-50 max-h-[70dvh] overflow-auto p-1.5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-80">
         {hospitals.length > 5 && <input autoFocus type="search" aria-label="Find hospital" placeholder="Search hospitals"
           className="mb-1 w-full border-b border-stone-200 p-2 text-sm outline-none" value={query} onChange={e => setQuery(e.target.value)} />}
         {options.filter(h => h.hospital_id === "ALL" || [h.name,h.code,h.city].join(" ").toLowerCase().includes(query.trim().toLowerCase())).map(h =>

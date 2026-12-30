@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 
 export const inputClass =
-  "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-[#0F6258] focus:outline-none focus:ring-2 focus:ring-[#0F6258]/15 disabled:bg-slate-50 disabled:text-slate-500";
+  "w-full min-w-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm placeholder:text-slate-400 focus:border-[#0F6258] focus:outline-none focus:ring-2 focus:ring-[#0F6258]/15 disabled:bg-slate-50 disabled:text-slate-500";
 
 export const selectClass = `${inputClass} form-select appearance-none pr-9`;
 
@@ -26,7 +26,7 @@ export function Field({
   children: ReactNode;
 }) {
   return (
-    <div className={className}>
+    <div className={`min-w-0 ${className}`}>
       <label htmlFor={htmlFor} className="mb-1 block text-xs font-semibold text-slate-700">
         {label}
         {required ? <span className="ml-0.5 text-rose-600">*</span> : null}
@@ -88,7 +88,7 @@ export function FormGrid({ children, columns = 2 }: { children: ReactNode; colum
 
 export function FormSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <fieldset className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+    <fieldset className="min-w-0 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
       <legend className="px-1 text-xs font-bold uppercase tracking-wide text-slate-500">{title}</legend>
       {description ? <p className="mb-3 text-[11px] text-slate-500">{description}</p> : null}
       <div className="space-y-4">{children}</div>

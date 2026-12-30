@@ -1,9 +1,8 @@
-import { useId, useMemo, useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronRight } from "lucide-react";
-import type { DashboardOverviewData } from "@/hooks/useDashboardOverview";
 import { Modal } from "@/components/ui/Modal";
-import { buildAttentionModel, type AttentionItem } from "@/pages/dashboard/dashboardModel";
+import type { AttentionItem } from "@/pages/dashboard/dashboardModel";
 
 function AttentionRow({ item }: { item: AttentionItem }) {
   return (
@@ -55,28 +54,23 @@ function AttentionSkeleton() {
  * shows the three most important items and the full list opens in a dialog.
  */
 export function NeedsAttention({
-  data,
-  departmentNames,
+  items,
   loading,
 }: {
-  data: DashboardOverviewData;
-  departmentNames: Map<string, string>;
+  items: AttentionItem[];
   loading: boolean;
 }) {
   const headingId = useId();
   const [open, setOpen] = useState(false);
-  const { items, total } = useMemo(
-    () => buildAttentionModel(data, departmentNames),
-    [data, departmentNames],
-  );
+  const total = items.length;
   const topRows = items.slice(0, 3);
 
   return (
-    <section aria-labelledby={headingId} className="overview-card h-full lg:p-7">
+    <section aria-labelledby={headingId} className="overview-card">
       <header className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2
           id={headingId}
-          className="font-serif text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[28px]"
+          className="text-[24px] leading-tight font-semibold tracking-[-0.015em] text-[#141517] lg:text-[28px]"
         >
           Needs attention
         </h2>
@@ -97,7 +91,7 @@ export function NeedsAttention({
       {loading ? (
         <AttentionSkeleton />
       ) : topRows.length === 0 ? (
-        <p className="py-6 text-sm text-[#666A6E]">
+        <p className="py-3 text-sm text-[#666A6E]">
           Nothing needs attention in your scope right now.
         </p>
       ) : (

@@ -125,7 +125,7 @@ export function AssetDetailModal({
           <div className="grid gap-4 lg:grid-cols-[1fr_220px]">
             <div className="space-y-4">
               <section>
-                <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Specifications</h3>
+                <h3 className="mb-2 text-base font-semibold text-stone-900">Specifications</h3>
                 <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 bg-slate-50/60 p-3 text-xs sm:grid-cols-2">
                   <Spec label="Serial number" value={asset.serial_number ?? "Not set"} mono />
                   <Spec label="Manufacturer" value={asset.catalog?.manufacturer ?? "Not set"} />
@@ -153,7 +153,7 @@ export function AssetDetailModal({
               </section>
 
               <section>
-                <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Coverage & expiry</h3>
+                <h3 className="mb-2 text-base font-semibold text-stone-900">Coverage & expiry</h3>
                 <dl className="grid gap-3 text-xs tabular-nums sm:grid-cols-3">
                   <Expiry label="Warranty" date={asset.warranty_end_date ?? (asset.amc_cmc_type === "WARRANTY" ? asset.amc_cmc_end_date : null)} />
                   {asset.amc_cmc_type === "AMC" || asset.amc_cmc_type === "CMC" ? (
@@ -168,7 +168,7 @@ export function AssetDetailModal({
 
               {customKeys.length > 0 && (
                 <section>
-                  <h3 className="mb-2 font-serif text-base font-semibold text-stone-900">Custom attributes</h3>
+                  <h3 className="mb-2 text-base font-semibold text-stone-900">Custom attributes</h3>
                   <dl className="grid gap-x-4 gap-y-2 rounded-xl border border-slate-100 p-3 text-xs sm:grid-cols-2">
                     {customKeys.map((key) => {
                       const definition = customFields.find((field) => field.field_key === key);

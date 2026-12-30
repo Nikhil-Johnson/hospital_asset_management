@@ -106,7 +106,7 @@ function useBreakdown(items: Breakdown[], total: number, preferRoom = false) {
 function Heading({ title, to, link }: { title: string; to: string; link: string }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="font-serif text-xl font-semibold tracking-tight">{title}</h2>
+      <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
       <Link className="overview-link" to={to}>{link}</Link>
     </div>
   );
@@ -142,7 +142,7 @@ function AssetRegistryCard({ data, departmentNames, loading }: Props & { departm
     <section aria-label="Asset registry" className="overview-card h-full lg:col-span-5">
       <Heading title="Asset registry" to="/assets" link="View assets" />
       {loading ? <p role="status">Loading assets...</p> : (
-        <div ref={group} className="relative mt-5 flex flex-1 flex-col items-center justify-center gap-5 @min-[390px]:flex-row @min-[480px]:gap-10">
+        <div ref={group} className="relative mt-4 flex flex-1 flex-col items-center justify-center gap-4 @min-[390px]:flex-row @min-[480px]:gap-10">
           <div className="relative size-44 shrink-0">
             <svg viewBox="0 0 180 180" className="size-full -rotate-90" aria-hidden="true">
               {!segments.length && <circle cx="90" cy="90" r="73" fill="none" stroke="#F5F5F4" strokeWidth="19" />}
@@ -198,7 +198,7 @@ function AssetRegistryCard({ data, departmentNames, loading }: Props & { departm
 function AssetBreakdownCard({ model, loading }: { model: AssetHealthModel; loading: boolean }) {
   return (
     <section aria-label="Asset breakdown" className="overview-card h-full lg:col-span-7">
-      <h2 className="font-serif text-xl font-semibold tracking-tight">Asset breakdown</h2>
+      <h2 className="text-xl font-semibold tracking-tight">Asset breakdown</h2>
       {loading ? <p role="status">Loading assets...</p> : (
         <div className="mt-2 flex flex-1 flex-col">
           {model.breakdown ? (
@@ -362,8 +362,8 @@ export function AssetsWidget({ data, departmentNames, loading }: Props & { depar
   );
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
         <AssetRegistryCard data={data} departmentNames={departmentNames} loading={loading} />
         <AssetBreakdownCard model={model} loading={loading} />
       </div>
@@ -381,7 +381,7 @@ export function MaintenanceWidget({ data, showCalibration, loading }: Props & { 
     <section className="overview-card">
       <Heading title="Preventive maintenance" to="/pm" link="View schedule" />
       {loading ? <p role="status">Loading schedules...</p> : <>
-        <div ref={group} className="relative my-auto py-6">
+        <div ref={group} className="relative py-4">
           <div className="grid grid-cols-2 gap-3 @min-[405px]:grid-cols-4">
             {items.map((item, i) => (
               <button type="button" key={item.label} {...trigger(i)} className="text-left">
@@ -395,7 +395,7 @@ export function MaintenanceWidget({ data, showCalibration, loading }: Props & { 
               </button>
             ))}
           </div>
-          <div className={`mt-5 flex h-3.5 gap-0.5 overflow-hidden rounded-md ${data.pmSchedules.length ? "bg-white" : "bg-stone-100"}`}>
+          <div className={`mt-3 flex h-3.5 gap-0.5 overflow-hidden rounded-md ${data.pmSchedules.length ? "bg-white" : "bg-stone-100"}`}>
             {items.map((item, i) => item.count > 0 && (
               <div key={item.label} {...trigger(i)} aria-hidden="true"
                 className="transition-opacity duration-200"

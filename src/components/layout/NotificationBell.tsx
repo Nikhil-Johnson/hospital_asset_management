@@ -48,7 +48,7 @@ export function NotificationBell() {
       </button>
 
       {open ? (
-        <div className="absolute right-0 z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden nav-glass">
+        <div className="fixed inset-x-4 top-14 z-50 mt-2 sm:absolute sm:inset-auto sm:right-0 sm:w-[22rem] overflow-hidden nav-glass">
           <div className="flex items-center justify-between border-b border-stone-100 px-4 py-3">
             <div>
               <p className="text-sm font-semibold text-stone-900">Notifications</p>
@@ -77,7 +77,7 @@ export function NotificationBell() {
               <EmptyState
                 icon={Inbox}
                 title="No alerts"
-                description="Trigger-generated alerts (low stock, PM escalation) will appear here."
+                description="Alerts like Low stock, PM Escalation will appear here."
               />
             ) : (
               <ul className="divide-y divide-stone-100">

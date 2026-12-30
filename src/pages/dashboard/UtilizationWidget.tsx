@@ -102,7 +102,7 @@ function MetricStrip({ model, metric, select }: { model: Model; metric: Metric; 
 
   return (
     <div ref={strip} role="group" aria-label="Utilization metric"
-      className="relative mt-5 grid grid-cols-[1fr_1fr_0.8fr_auto] gap-1 border-b border-stone-200/80 sm:flex sm:gap-10">
+      className="relative mt-3 grid grid-cols-[1fr_1fr_0.8fr_auto] gap-1 border-b border-stone-200/80 sm:flex sm:gap-10">
       {keys.map(key => (
         <button key={key} type="button" aria-pressed={key === metric} onClick={() => select(key)}
           className="flex min-w-0 flex-col justify-between gap-1 pb-3 text-left text-stone-500 transition-colors hover:text-stone-900 aria-pressed:text-[#115E59]">
@@ -136,9 +136,9 @@ function DayDetails({ model, date, metric }: { model: Model; date: string; metri
       {sorted.map(d => (
         <div key={d.id} className="mt-2 flex items-center gap-2">
           <span className="size-2 shrink-0 rounded-full" style={{ background: d.color }} />
-          <span className="mr-auto whitespace-normal">{d.name}</span>
+          <span className="mr-auto min-w-0 wrap-anywhere whitespace-normal">{d.name}</span>
           <strong>{format(d.value)}</strong>
-          <span className="w-9 text-right text-stone-500">{day.total ? Math.round(100 * d.value / day.total) : 0}%</span>
+          <span className="w-10 shrink-0 text-right text-stone-500">{day.total ? Math.round(100 * d.value / day.total) : 0}%</span>
         </div>
       ))}
     </div>
@@ -186,7 +186,7 @@ export function UtilizationWidget({
   return (
     <section className="overview-card h-auto">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-serif text-xl font-semibold tracking-tight">Daily utilization</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Daily utilization</h2>
         <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
           <PeriodPicker period={period} select={selectPeriod} range={range} />
         </div>
@@ -194,9 +194,9 @@ export function UtilizationWidget({
       {loading ? <p role="status">Loading utilization...</p> : <>
         <MetricStrip model={model} metric={metric} select={selectMetric} />
         {model.totals[metric] === 0 ? (
-          <div className="grid h-52 place-items-center text-sm text-stone-500">{model.totals.logs ? "No " + metrics[metric].toLowerCase() + " recorded for this period." : "No shift logs for this period."}</div>
+          <div className="py-6 text-center text-sm text-stone-500">{model.totals.logs ? "No " + metrics[metric].toLowerCase() + " recorded for this period." : "No shift logs for this period."}</div>
         ) : (
-          <div className="mt-5 h-60 min-w-0">
+          <div className="mt-4 h-60 min-w-0">
             <ResponsiveContainer width="100%" height="100%" onResize={width => setNarrow(width < 400)}>
               <BarChart data={daily} margin={{ top: 6, right: 12, bottom: 0, left: 0 }}>
                 <CartesianGrid vertical={false} stroke="#E7E5E4" strokeDasharray="3 4" />
@@ -208,7 +208,7 @@ export function UtilizationWidget({
                     return <text x={x} y={y} dy={13} textAnchor="middle" fontSize={11} fontWeight={current ? 700 : 400}
                       fill={current ? "#115E59" : "#78716C"}>{current ? "Today" : dateLabel(payload.value)}</text>;
                   }} />
-                <YAxis width={38} axisLine={false} tickLine={false} allowDecimals={metric === "hours"}
+                <YAxis width="auto" axisLine={false} tickLine={false} allowDecimals={metric === "hours"}
                   tick={{ fontSize: 11, fill: "#78716C" }} />
                 <Tooltip cursor={{ fill: "#115E5909" }} isAnimationActive={false}
                   content={({ active, label }) => active ? <DayDetails model={model} date={String(label)} metric={metric} /> : null} />
