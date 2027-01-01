@@ -1,5 +1,7 @@
 import { HospitalScopeProvider } from "@/context/HospitalScopeContext";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
+import { PortalLayout } from "@/components/layout/PortalLayout";
+import { Landing } from "@/pages/Landing";
 import { AppShell } from "@/components/layout/AppShell";
 import { ProtectedRoute, RequireModule } from "@/components/auth/ProtectedRoute";
 import { Dashboard } from "@/pages/Dashboard";
@@ -20,7 +22,10 @@ import { SettingsPage } from "@/pages/settings/SettingsPage";
 export default function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
+      <Route element={<PortalLayout />}>
+        <Route index element={<Landing />} />
+        <Route path="/login" element={<Login />} />
+      </Route>
 
       <Route
         element={
@@ -29,7 +34,6 @@ export default function App() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
 
         <Route
