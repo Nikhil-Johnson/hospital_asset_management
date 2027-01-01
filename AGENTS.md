@@ -1,7 +1,7 @@
 # AGENTS.md — BMAMMS
 
 **Biomedical Asset & Maintenance Management System** · Phase 2 multi-hospital platform.
-Sections 10–14 preserve earlier implementation notes. Follow §§5 and 15 for current scope and access.
+Sections 10–14 preserve earlier implementation notes. Follow §§5 and 15 for current scope and access. See §16 for the public portal and login layout.
 
 | Item | Value |
 |---|---|
@@ -481,8 +481,8 @@ D:\Hosptal_Asset_Management_System
 
 | Path | Component | Allowed roles |
 |---|---|---|
-| `/login` | `Login` | public |
-| `/` | redirect → `/dashboard` | authenticated |
+| `/` | `PortalLayout` → `Landing` | public, authenticated sessions redirect to `/dashboard` |
+| `/login` | `PortalLayout` → `Login` | public, authenticated sessions redirect to `/dashboard` |
 | `/dashboard` | `Dashboard` (live) | all 9 |
 | `/assets` | `AssetsPage` (live) | all 9 |
 | `/masters` | `MastersPage` (live) | SUPER_ADMIN, HOSPITAL_ADMIN, BME_ENGINEER, PURCHASE_DEPT |
@@ -1027,3 +1027,33 @@ GMCH-02 is Govt. Medical College Hospital, Kozhikode, Kerala (`20000000-0000-400
 ### Verification
 
 Run `supabase/tests/006_hospital_isolation.sql` as one transaction after 007 on the demo dataset. It impersonates seeded profiles and rolls back all changes, including the onboarding fixture. Check the central overview, both workspaces, combined reports and the technician login. Run `npm run typecheck`, `npm run build` and `git diff --check`.
+
+## 16. Public portal and login (2027-01-01)
+
+### Entry and shared layout
+
+- `CursorAura` in `PortalLayout.tsx` adds a soft mouse glow across the public landing and login pages. Keep the native cursor and `pointer-events: none` on the overlay. Hide it for keyboard input, touch, reduced motion and forced colors.
+- `src/App.tsx` nests both public routes under `src/components/layout/PortalLayout.tsx`. Wait for session restoration before rendering the public pages. Keep the protected shell, hospital scope and role checks in §§5 and 15 intact.
+- `portal.css` styles the shared fixed glass header, section offsets and footer. The header is 6rem with larger navigation controls, or 3.5rem on narrow or short screens. Links collapse into Menu below 64rem. Derive scroll clearance from the header height and inset. Global smooth scrolling in `src/index.css` respects reduced motion.
+- Use bundled Inter, warm stone surfaces and clinical teal. Keep public copy free of long dashes, decorative eyebrow labels and numbered prefixes. `src/components/ui/BrandLogo.tsx` uses `public/images/bmamms-logo.png` in the public layout, login slideshow and authenticated Topbar.
+- Home returns to `/`. Login opens `/login`. Capabilities and Workflow target landing sections. Contact Us targets the current footer. About and Notifications open in-page dialogs. Header and footer Notifications share the same dialog with Close and Escape. It displays the package version and an empty state because there is no public announcement feed. Keep signed-in alerts private.
+
+### Landing page
+
+- Core capabilities uses a full-width matte-black background and light text. The shared preview stays light with a layered teal border. Keep the fixed navigation readable over this section and preserve the internal scroll area and keyboard focus indicators.
+- `src/pages/Landing.tsx` rotates hero phrases every 4.4 seconds. `PortalVideo.tsx` plays muted inline footage while visible, pauses offscreen or in a hidden tab and uses posters for reduced motion or failed playback. The ward clip uses the original 1920×1080 framing. See `public/media/credits.txt` for the licensed ward and lobby sources.
+- `PortalPreviews.tsx` and `previews.css` provide five interactive, local teaching demos. Start on Asset registry, then Maintenance, Service calls, Procurement and Hospital oversight. The progress ribbon advances every two seconds while visible. Hover over the sample or use keyboard focus to pause. Preserve manual selection, per-preview state, reset and reduced motion.
+- The duplicate serial in the registry import example demonstrates validation. Keep Maintenance status and action columns aligned even when a completed check has no action. Align Service calls priority and status in the same way. On small screens the equipment name occupies its own row.
+- Workflow covers approvals, purchase orders and payments, registration, maintenance and spares, reports and transfers, then decommissioning and disposal. All six stages and the collapsed view share one continuous lobby video. The hero, Workflow and previews have no visible pause buttons.
+- At 80% visibility, Core capabilities slides in from the left and Workflow rises into focus with a typed description and temporary caret. Center the Workflow text block in its column with a common left edge. Each entrance resets only after a full viewport exit. Preserve stable layout and immediate text for screen readers and reduced motion.
+- Use the opening frame of the current lobby video for its poster. Keep it behind the video while playback fades in to avoid a brightness jump.
+- Replace the paired MP4 and JPG files in `public/media/` to change the footage and fallback posters. Home uses `ward` and Workflow uses `lobby`. Update `credits.txt` when changing sources.
+
+### Login layout and checks
+
+- Short desktop screens up to 49rem high use tighter sign-up padding and tab spacing to accommodate the extra name field and wrapped instructions. The desktop form column can scroll independently when its contents exceed the panel height.
+- `src/pages/Login.tsx` keeps sign-in and sign-up in one form. Switching tabs or demo hospitals clears stale messages. Quick Role Login requires `VITE_ENABLE_DEMO_LOGIN=true`. The keyboard-accessible hospital picker uses GMCH-01 and GMCH-02 from `src/lib/demoAccounts.ts`. Keep complete role names visible.
+- `src/pages/login.css` uses a 47% slideshow and 53% form split at widths of 48rem and above. Center the heading, tabs, fields, submit button and role grid together with a 30rem maximum on `.login-content > *`. Below 48rem the form stacks above the slides. The caption minimum is 4.5rem on desktop and 7rem on mobile. Content can increase its height.
+- `LoginShowcase.tsx` and `usePortalMotion.ts` rotate three darkened photos every 6.5 seconds unless reduced motion or manual selection stops rotation. Keep the pointer cursor, left/right click zones, arrow keys and slide selectors. There is no separate pause button.
+- `vite.config.ts` limits `optimizeDeps.entries` to `index.html` so Vite skips ignored QA snapshots such as `tmp/phase2-pg17/check.html`. Leave those snapshots and their ignore rules intact.
+- For public UI changes, run `npm run typecheck`, `npm run build` and `git diff --check`. Check both routes at desktop, 1024×576 and mobile sizes. Exercise navigation, dialogs, keyboard focus, reduced motion, demo rotation and hover, all five previews, all six stages, both form tabs, slide controls and both hospital selections. Also check the login page with demo login disabled.

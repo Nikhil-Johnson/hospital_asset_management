@@ -8,6 +8,46 @@ import "./portal.css";
 
 export const portalWidth = "mx-auto w-full max-w-7xl px-5 sm:px-8 lg:px-12";
 
+function CursorAura() {
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const aura = ref.current!;
+    const enabled = matchMedia(
+      "(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)",
+    );
+    function hide() {
+      aura.removeAttribute("data-visible");
+    }
+    function move(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return hide();
+      aura.style.translate = `${event.clientX}px ${event.clientY}px`;
+      aura.toggleAttribute("data-visible", true);
+    }
+    function sync() {
+      if (enabled.matches) window.addEventListener("pointermove", move);
+      else {
+        window.removeEventListener("pointermove", move);
+        hide();
+      }
+    }
+    sync();
+    enabled.addEventListener("change", sync);
+    document.documentElement.addEventListener("pointerleave", hide);
+    window.addEventListener("blur", hide);
+    window.addEventListener("keydown", hide);
+    return () => {
+      enabled.removeEventListener("change", sync);
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("pointerleave", hide);
+      window.removeEventListener("blur", hide);
+      window.removeEventListener("keydown", hide);
+    };
+  }, []);
+
+  return <span ref={ref} aria-hidden="true" className="portal-cursor" />;
+}
+
 export function LoginLink({ large = false }: { large?: boolean }) {
   return (
     <Link
@@ -19,7 +59,7 @@ export function LoginLink({ large = false }: { large?: boolean }) {
   );
 }
 
-function PortalHeader() {
+function PortalHeader({ showNotices }: { showNotices: () => void }) {
   const login = useMatch("/login");
   const { key } = useLocation();
   const [open, setOpen] = useState(false);
@@ -28,6 +68,25 @@ function PortalHeader() {
   const menu = useRef<HTMLButtonElement>(null);
 
   useEffect(() => setOpen(false), [key]);
+
+  useLayoutEffect(() => {
+    const bar = header.current;
+    const capabilities = document.getElementById("capabilities");
+    if (!bar || !capabilities) return;
+    const updateContrast = () => {
+      const section = capabilities.getBoundingClientRect();
+      const bounds = bar.getBoundingClientRect();
+      bar.toggleAttribute("data-over-dark", section.top <= bounds.bottom + 32 && section.bottom >= bounds.top);
+    };
+    updateContrast();
+    window.addEventListener("scroll", updateContrast, { passive: true });
+    window.addEventListener("resize", updateContrast);
+    return () => {
+      window.removeEventListener("scroll", updateContrast);
+      window.removeEventListener("resize", updateContrast);
+      bar.removeAttribute("data-over-dark");
+    };
+  }, [login?.pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -114,9 +173,18 @@ function PortalHeader() {
             <Link className="portal-nav-item" aria-current={mark("workflow")} to="/#workflow">
               Workflow
             </Link>
-            <Link className="portal-nav-item" aria-current={mark("notifications")} to="/#notifications">
+            <button
+              type="button"
+              className="portal-nav-item"
+              aria-haspopup="dialog"
+              onClick={() => {
+                if (open) menu.current?.focus();
+                setOpen(false);
+                showNotices();
+              }}
+            >
               Notifications
-            </Link>
+            </button>
             <Link className="portal-nav-item" aria-current={mark("contact")} to="#contact">
               Contact Us
             </Link>
@@ -148,6 +216,8 @@ function PortalHeader() {
 }
 
 export function PortalLayout() {
+  const notices = useRef<HTMLDialogElement>(null);
+  const showNotices = () => notices.current?.showModal();
   const { status } = useAuth();
   const { hash, key } = useLocation();
 
@@ -163,7 +233,24 @@ export function PortalLayout() {
 
   return (
     <div className="portal flex min-h-dvh flex-col">
-      <PortalHeader />
+      <CursorAura />
+      <PortalHeader showNotices={showNotices} />
+      <dialog
+        ref={notices}
+        aria-labelledby="notices-title"
+        className="m-auto w-[min(90%,30rem)] rounded-2xl border border-white bg-white/95 p-6 shadow-xl backdrop-blur-xl backdrop:bg-stone-950/30"
+      >
+        <h2 id="notices-title" className="text-2xl font-semibold tracking-tight">Notifications</h2>
+        <p className="mt-2 text-sm text-stone-600">Current version {version}</p>
+        <p className="mt-5 border-t border-stone-200 pt-5 text-stone-700">
+          No new version updates or hospital notices.
+        </p>
+        <form method="dialog" className="mt-6 text-right">
+          <button className="rounded-full bg-clinical-800 px-6 py-2 text-sm font-semibold text-white hover:bg-clinical-900">
+            Close
+          </button>
+        </form>
+      </dialog>
       <main className="flex flex-1 flex-col">
         <Outlet />
       </main>
@@ -181,7 +268,9 @@ export function PortalLayout() {
             <Link to="/">Home</Link>
             <Link to="/#capabilities">Capabilities</Link>
             <Link to="/#workflow">Workflow</Link>
-            <Link to="/#notifications">Notifications</Link>
+            <button type="button" aria-haspopup="dialog" onClick={showNotices}>
+              Notifications
+            </button>
             <Link to="/login">Login</Link>
           </nav>
           <div className="flex w-full justify-between border-t border-stone-200 pt-4">

@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { LoginLink, portalWidth } from "@/components/layout/PortalLayout";
 import { PortalVideo } from "./PortalVideo";
 import { usePortalMotion, useRotation } from "./usePortalMotion";
 
-import { Capabilities, Notifications } from "./PortalPreviews";
+import { Capabilities } from "./PortalPreviews";
 
 const phrases = [
   "built for hospital networks",
@@ -41,34 +41,32 @@ const stages = [
   ],
 ];
 
+const workflowIntro =
+  "Follow a piece of equipment from the first indent through maintenance, transfer and disposal.";
+
 function Workflow() {
   const [active, setActive] = useState<number | null>(0);
-  const ward = active === 2 || active === 3 || active === 4;
-  const { reduced, paused, setPaused } = usePortalMotion();
+  const { reduced } = usePortalMotion();
   return (
     <section id="workflow" className="portal-workflow relative">
-      <div className={`${portalWidth} grid gap-8 py-16 md:grid-cols-[2fr_3fr] lg:gap-20 lg:py-24`}>
-        <div>
+      <div className="workflow-frame" aria-hidden="true">
+        <PortalVideo clip="lobby" reduced={reduced} />
+      </div>
+      <div className={`${portalWidth} grid gap-6 py-12 md:grid-cols-[2fr_3fr] lg:gap-16`}>
+        <div className="workflow-intro w-full max-w-sm place-self-center text-left">
           <h2 className="portal-heading">Workflow</h2>
-          <p className="mt-4 max-w-sm text-lg leading-relaxed text-stone-600">
-            Follow a piece of equipment from the first indent through maintenance, transfer and disposal.
+          <p className="mt-4 text-lg leading-relaxed text-pretty text-stone-800">
+            <span className="sr-only">{workflowIntro}</span>
+            <span aria-hidden="true">
+              {Array.from(workflowIntro, (letter, index) => (
+                <span key={index} style={{ animationDelay: `${500 + index * 30}ms` }}>
+                  {letter}
+                </span>
+              ))}
+            </span>
           </p>
-          <div className="workflow-frame">
-            <PortalVideo clip="lobby" paused={paused || ward} reduced={reduced} />
-            <div
-              className="absolute inset-0 -z-10 motion-safe:transition-opacity motion-safe:duration-500"
-              style={{ opacity: ward ? 1 : 0 }}
-            >
-              <PortalVideo clip="ward" paused={paused || !ward} reduced={reduced} />
-            </div>
-            {!reduced && (
-              <button type="button" className="portal-motion" onClick={() => setPaused(!paused)}>
-                {paused ? "Play video" : "Pause video"}
-              </button>
-            )}
-          </div>
         </div>
-        <div className="divide-y divide-stone-300 border-y border-stone-300">
+        <div className="divide-y divide-stone-900/20 border-y border-stone-900/20">
           {stages.map(([title, detail], index) => {
             const open = active === index;
             return (
@@ -89,7 +87,7 @@ function Workflow() {
                 </h3>
                 <div id={`step-${index}`} className="fold" aria-hidden={!open}>
                   <div>
-                    <p className="pb-5 leading-relaxed text-stone-600">{detail}</p>
+                    <p className="pb-5 leading-relaxed text-stone-800">{detail}</p>
                   </div>
                 </div>
               </div>
@@ -102,11 +100,11 @@ function Workflow() {
 }
 
 function Hero() {
-  const { reduced, paused, setPaused } = usePortalMotion();
-  const [current] = useRotation(phrases.length, 4400, reduced || paused);
+  const { reduced } = usePortalMotion();
+  const [current] = useRotation(phrases.length, 4400, reduced);
   return (
     <section className="portal-hero relative isolate flex items-center">
-      <PortalVideo clip="ward" paused={paused} reduced={reduced} />
+      <PortalVideo clip="ward" reduced={reduced} />
       <div className={portalWidth}>
         <h1 className="font-semibold tracking-[-.055em]">
           <span className="hero-title">Biomedical Asset Maintenance &amp; Management System</span>
@@ -134,27 +132,27 @@ function Hero() {
           </Link>
         </div>
       </div>
-      {!reduced && (
-        <button type="button" className="portal-motion" onClick={() => setPaused(!paused)}>
-          {paused ? "Resume motion" : "Pause motion"}
-        </button>
-      )}
     </section>
   );
 }
 
 export function Landing() {
-  useEffect(() => {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver((entries) =>
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("portal-enter");
-          observer.unobserve(entry.target);
+  useLayoutEffect(() => {
+    if (!window.IntersectionObserver) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, isIntersecting, intersectionRatio } of entries) {
+          // Reset only after a full exit so small scrolls never restart the typing.
+          if (!isIntersecting) target.classList.replace("reveal-active", "reveal-pending");
+          else if (intersectionRatio >= 0.8) target.classList.replace("reveal-pending", "reveal-active");
         }
-      }),
+      },
+      { threshold: [0, 0.8] },
     );
-    document.querySelectorAll("main > section[id]").forEach((node) => observer.observe(node));
+    document.querySelectorAll("#capabilities .portal-heading, .workflow-intro").forEach((node) => {
+      node.classList.add("reveal-pending");
+      observer.observe(node);
+    });
     return () => observer.disconnect();
   }, []);
   return (
@@ -162,7 +160,6 @@ export function Landing() {
       <Hero />
       <Capabilities />
       <Workflow />
-      <Notifications />
     </>
   );
 }

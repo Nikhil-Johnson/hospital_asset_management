@@ -92,18 +92,6 @@ export function LoginShowcase() {
               <span className="h-1.5 w-1.5 rounded-full bg-white/60 group-aria-pressed:w-5 group-aria-pressed:bg-white motion-safe:transition-[width]" />
             </button>
           ))}
-          {!reduced && (
-            <button
-              type="button"
-              className="ml-auto rounded-full px-3 py-1.5 text-xs hover:bg-white/15"
-              onClick={(e) => {
-                e.stopPropagation();
-                setPaused(!paused);
-              }}
-            >
-              {paused ? "Play slides" : "Pause slides"}
-            </button>
-          )}
         </div>
       </div>
     </aside>

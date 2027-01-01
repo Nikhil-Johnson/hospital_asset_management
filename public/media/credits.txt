@@ -1,5 +1,7 @@
-Hospital footage and poster frames by Enrique Silva, used under the Pexels License.
+Original hospital footage by Enrique Silva, used under the Pexels License.
 https://www.pexels.com/license/
 ward: https://www.pexels.com/video/a-sharing-room-in-the-hospital-5203513/
-lobby: https://www.pexels.com/video/an-empty-hospital-lobby-5203514/
+previous lobby clip: https://www.pexels.com/video/an-empty-hospital-lobby-5203514/
 Adaptations: silent, trimmed, stabilized, cropped, desaturated and compressed for web playback with a reversing loop at the original frame rate.
+
+The current lobby.mp4 is a local replacement showing a treatment room. Its source and license are not documented here. lobby.jpg is its opening frame.

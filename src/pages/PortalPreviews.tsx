@@ -207,7 +207,7 @@ function Maintenance() {
       {rows
         .filter((r) => status === "All" || r.status === status)
         .map((r) => (
-          <div className="sample-row" key={r.id}>
+          <div className="sample-row sample-columns" key={r.id}>
             <strong>{r.name}</strong>
             <Dot label={r.status} />
             {r.status !== "Completed" && (
@@ -246,7 +246,7 @@ function Calls() {
           {assets.map(
             (a, i) =>
               (priority === "All" || priority === priorities[i % 3]) && (
-                <button key={a[0]} className="sample-row w-full text-left" onClick={() => view(i)}>
+                <button key={a[0]} className="sample-row sample-columns w-full text-left" onClick={() => view(i)}>
                   <strong>{a[1]}</strong>
                   <Dot label={priorities[i % 3]} />
                   <Dot label={states[i]} />
@@ -441,10 +441,10 @@ function Panel({ item, active }: { item: (typeof panels)[number]; active: boolea
   return (
     <div className="preview-panel" inert={!active}>
       <div>
-        <h3 className="text-3xl font-semibold tracking-tight text-balance text-clinical-900 lg:text-4xl">
+        <h3 className="text-3xl font-semibold tracking-tight text-balance text-teal-100 lg:text-4xl">
           {item.question}
         </h3>
-        <p className="mt-4 leading-relaxed text-stone-600">{item.copy}</p>
+        <p className="mt-4 leading-relaxed text-[#d5e5ed]">{item.copy}</p>
       </div>
       <div className="mini">
         <div className="sample-row">
@@ -482,14 +482,13 @@ function Panel({ item, active }: { item: (typeof panels)[number]; active: boolea
 export function Capabilities() {
   const [selected, select] = useState(0);
   const [backward, reverse] = useState(false);
-  const [hover, over] = useState(false);
   const [focus, inside] = useState(false);
   const [visible, show] = useState(false);
   const [cycle, restart] = useState(0);
-  const { reduced, paused, setPaused } = usePortalMotion();
+  const { reduced } = usePortalMotion();
   const picker = useRef<HTMLDivElement>(null);
   const ribbon = useRef<HTMLSpanElement>(null);
-  const stopped = paused || hover || focus || !visible || reduced;
+  const stopped = focus || !visible || reduced;
   useLayoutEffect(() => {
     const node = picker.current!;
     const button = node.querySelector<HTMLElement>("[aria-pressed=true]")!;
@@ -516,115 +515,52 @@ export function Capabilities() {
   }, [selected, reduced]);
   useEffect(() => {
     const observer = new IntersectionObserver(([entry]) => show(entry.isIntersecting));
-    observer.observe(picker.current!.parentElement!);
+    observer.observe(picker.current!);
     return () => observer.disconnect();
   }, []);
   return (
     <section
       id="capabilities"
-      className={portalWidth + " portal-capabilities"}
-      onMouseEnter={() => over(true)}
-      onMouseLeave={(event) => {
-        over(false);
-        if (!event.currentTarget.querySelector(":focus-visible")) inside(false);
-      }}
-      onFocusCapture={() => inside(true)}
+      className="portal-capabilities"
+      onFocusCapture={(event) => inside(event.target.matches(":focus-visible"))}
+      onKeyDownCapture={() => inside(true)}
       onBlurCapture={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) inside(false);
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="portal-heading">Core capabilities</h2>
-        {!reduced && (
-          <button
-            className="text-sm font-medium text-clinical-800 hover:underline"
-            onClick={() => setPaused(!paused)}
-          >
-            {paused ? "Resume rotation" : "Pause rotation"}
-          </button>
-        )}
-      </div>
-      <div className="cap-strip" ref={picker} role="group" aria-label="Explore capabilities">
-        {panels.map(({ label }, i) => (
-          <button
-            key={label}
-            aria-pressed={selected === i}
-            onClick={() => {
-              reverse(i < selected);
-              select(i);
-              restart(cycle + 1);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-        <span ref={ribbon} className="cap-ribbon">
-          {!reduced && (
-            <span
-              key={selected + "-" + cycle}
-              style={{ animationPlayState: stopped ? "paused" : "running" }}
-              onAnimationEnd={() => {
-                reverse(false);
-                select((selected + 1) % panels.length);
+      <div className={portalWidth}>
+        <h2 className="portal-heading"><span className="block w-fit">Core capabilities</span></h2>
+        <div className="cap-strip" ref={picker} role="group" aria-label="Explore capabilities">
+          {panels.map(({ label }, i) => (
+            <button
+              key={label}
+              aria-pressed={selected === i}
+              onClick={() => {
+                reverse(i < selected);
+                select(i);
+                restart(cycle + 1);
               }}
-            />
-          )}
-        </span>
-      </div>
-      <div className="preview-stack" data-backward={backward}>
-        {panels.map((item, i) => (
-          <Panel key={item.label} item={item} active={selected === i} />
-        ))}
-      </div>
-    </section>
-  );
-}
-
-const alerts = [
-  ["Low stock", "Ventilator filters have reached the reorder level.", "10:20"],
-  ["PM escalation", "A fault found during a preventive check was escalated to a service call.", "09:45"],
-  ["Calibration", "The ultrasound scanner is due for calibration this week.", "09:10"],
-  ["Service calls", "A Biomedical Engineer assigned a new repair ticket.", "08:35"],
-];
-export function Notifications() {
-  const [category, choose] = useState("All");
-  const [read, mark] = useState<string[]>([]);
-  const rows = alerts.filter(([type]) => !read.includes(type) && (category === "All" || category === type));
-  return (
-    <section id="notifications" className={portalWidth + " portal-capabilities"}>
-      <h2 className="portal-heading">Notifications</h2>
-      <div className="mini mt-8 p-5">
-        <div className="sample-row">
-          <strong>Sample alerts · Local preview only</strong>
-          <button disabled={read.length === alerts.length} onClick={() => mark(alerts.map((a) => a[0]))}>
-            Mark all read
-          </button>
-          <button
-            onClick={() => {
-              choose("All");
-              mark([]);
-            }}
-          >
-            Reset
-          </button>
-        </div>
-        <div className="my-3">
-          <Choices items={["All", ...alerts.map((a) => a[0])]} value={category} change={choose} />
-        </div>
-        <div aria-live="polite">
-          {rows.map(([type, message, time]) => (
-            <div className="sample-row" key={type}>
-              <div className="flex-1">
-                <strong className="sample-status">{type}</strong>
-                <p>{message}</p>
-              </div>
-              <time>{time}</time>
-              <button onClick={() => mark([...read, type])}>Mark read</button>
-            </div>
+            >
+              {label}
+            </button>
           ))}
-          {!rows.length && (
-            <p className="py-8 text-center">Alerts like Low stock, PM Escalation will appear here.</p>
-          )}
+          <span ref={ribbon} className="cap-ribbon">
+            {!reduced && (
+              <span
+                key={selected + "-" + cycle}
+                data-paused={stopped}
+                onAnimationEnd={() => {
+                  reverse(false);
+                  select((selected + 1) % panels.length);
+                }}
+              />
+            )}
+          </span>
+        </div>
+        <div className="preview-stack" data-backward={backward}>
+          {panels.map((item, i) => (
+            <Panel key={item.label} item={item} active={selected === i} />
+          ))}
         </div>
       </div>
     </section>

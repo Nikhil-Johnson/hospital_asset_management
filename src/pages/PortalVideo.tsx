@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
-// Source and license details for both clips are in public/media/credits.txt.
+// Local media notes are in public/media/credits.txt.
 export function PortalVideo({
   clip,
-  paused,
   reduced,
 }: {
   clip: "ward" | "lobby";
-  paused: boolean;
   reduced: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
@@ -16,7 +14,7 @@ export function PortalVideo({
 
   useEffect(() => {
     const video = ref.current;
-    if (!video || paused || !window.IntersectionObserver) return;
+    if (!video || !window.IntersectionObserver) return;
     let visible = false;
     const sync = () => {
       if (visible && !document.hidden) {
@@ -37,10 +35,10 @@ export function PortalVideo({
       observer.disconnect();
       video.pause();
     };
-  }, [clip, paused, reduced, failed]);
+  }, [clip, reduced, failed]);
 
   return (
-    <div aria-hidden="true" className="portal-film">
+    <div aria-hidden="true" className="portal-film" style={{ backgroundImage: `url(${poster})` }}>
       {failed || reduced ? (
         <img src={poster} alt="" />
       ) : (
@@ -51,6 +49,7 @@ export function PortalVideo({
           playsInline
           preload="metadata"
           poster={poster}
+          onPlaying={(event) => event.currentTarget.classList.add("is-playing")}
           onError={() => setFailed(true)}
         />
       )}
